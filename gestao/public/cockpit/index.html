@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@8c50ac5f.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@92df058a.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "8c50ac5f";
+  var VERSAO = "92df058a";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -2424,6 +2424,8 @@
   .fn3-passo>span{flex:none;font:700 11.5px var(--font-body);color:var(--muted);}
   .fn3-passo input[type=text]{flex:1 1 150px;}
   .fn3-passo input[type=date]{flex:0 1 140px;}
+  
+  .fn3-reg .fn3-passo{width:auto;height:auto;border:0;border-radius:0;background:none;cursor:default;place-items:initial;}
   .fn3-reg-aviso{background:var(--amber-soft);color:var(--amber-ink,var(--amber));
     border-radius:9px;padding:10px 12px;font:700 11.5px var(--font-body);line-height:1.55;
     margin-top:10px;}
