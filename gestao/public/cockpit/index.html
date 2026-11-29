@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@ea63393a.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@9c4ac32d.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "ea63393a";
+  var VERSAO = "9c4ac32d";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -54795,7 +54795,7 @@ TE.faixaDoHoje = function () {
   const nMarcos = Object.keys(prog.marcos).length;
   f.innerHTML = '<span class="te-faixa-ic">' + TE.ic.bandeira + '</span><span class="te-faixa-tx"><b>' + TE.e('Trilha de entrada · ' + fase.nome) + '</b><small>'
     + TE.e(prox ? 'Sua vez: ' + TE.etapas[prox].titulo + ' · ' + TE.metaDe(TE.etapas[prox]) : nMarcos + ' de ' + TE.marcos.length + ' marcos da rua batidos') + '</small></span>'
-    + '<button type="button" class="te-cta" data-te="ir' + (prox ? ':' + prox : ':marcos') + '">' + (prox ? 'Continuar' : 'Ver os marcos') + TE.ic.seta + '</button>';
+    + '<button type="button" class="te-cta" data-te="ir' + (prox ? ':' + prox : ':marcos') + '">' + (!prox ? 'Ver os marcos' : Object.keys(prog.feitas).length ? 'Continuar' : 'Começar') + TE.ic.seta + '</button>';
 };
 
 TE.sessao = function () {
