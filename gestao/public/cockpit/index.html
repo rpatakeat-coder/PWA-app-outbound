@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@002c90ca.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@204df21f.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "002c90ca";
+  var VERSAO = "204df21f";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -23226,8 +23226,10 @@ function pl6SlotProposito(v) {
 }
 
 
+
+
 const PL6_ACOES = {
-  prosp: 'Visita de prospecção', follow: 'Follow-up', reuniao: 'Reunião', demo: 'Demo',
+  prosp: 'Visita de prospecção', reativ: 'Visita de reativação', follow: 'Follow-up', reuniao: 'Reunião', demo: 'Demo',
   ligar: 'Ligar', cobrar: 'Cobrar pagamento', rel: 'Visita de relacionamento'
 };
 function pl6SlotAcao(v) {
@@ -40784,7 +40786,7 @@ GV2.mgComando = function (cmd, parte) {
 
 GV2.DIA_COR = ['#2563EB', '#16A34A', '#F5A524', '#8B5CF6', '#E23B3B'];
 
-GV2.ACOES = { prosp: 'Visita de prospecção', follow: 'Follow-up', reuniao: 'Reunião', demo: 'Demo', ligar: 'Ligar', cobrar: 'Cobrar pagamento', rel: 'Visita de relacionamento' };
+GV2.ACOES = { prosp: 'Visita de prospecção', reativ: 'Visita de reativação', follow: 'Follow-up', reuniao: 'Reunião', demo: 'Demo', ligar: 'Ligar', cobrar: 'Cobrar pagamento', rel: 'Visita de relacionamento' };
 GV2.rota = { cache: {} };
 GV2.rotaSegunda = function () { return GV2.somaDias(GV2.base.semanaAtual || GV2.segundaDe(GV2.base.agora.iso), 7 * (GV2.estado.rotaSem || 0)); };
 
