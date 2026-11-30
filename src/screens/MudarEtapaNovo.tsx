@@ -36,6 +36,7 @@ import {
 import { negocioAcao } from '../utils/negocioAcao';
 import EmitirCobranca from './EmitirCobranca';
 import { gravadoAgora } from '../utils/gravadoAgora';
+import { degrausAte, exigidosNaSubida } from '../utils/etapaDoPasso';
 
 type Props = {
   visivel: boolean;
@@ -50,6 +51,9 @@ type Props = {
   preenchido?: Record<string, string> | null;
   /** Cartão do lead › "falta · tocar para completar": só as armas, sem mudar a etapa. */
   soArmas?: boolean;
+  /** Veio do "Marcar o próximo passo" (30/11/26): a tarefa do passo acabou de nascer e a mudança
+      de etapa não pode fechá-la (o servidor fecha as tarefas ao entrar em algumas etapas). */
+  manterTarefas?: boolean;
 };
 
 // O que cada etapa pede, à direita da linha (handoff §6.5).
@@ -86,7 +90,7 @@ const juntar = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')}
 const UM_TOQUE: string[] = [ETAPA.demo, ETAPA.negociacao];
 const ddmm = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) : '');
 
-export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPino, onFechar, onMudou, destinoInicial = null, preenchido = null, soArmas = false }: Props) {
+export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPino, onFechar, onMudou, destinoInicial = null, preenchido = null, soArmas = false, manterTarefas = false }: Props) {
   const [destino, setDestino] = useState<string | null>(null);
   const [digitado, setDigitado] = useState<Record<string, string>>({});
   const [jaTem, setJaTem] = useState<Record<string, unknown>>({});
@@ -121,7 +125,9 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
     setDestino(soArmas ? null : destinoInicial); setDigitado(preenchido ? { ...preenchido } : {}); setErros({}); setRecusa(null);
     setArmas(null); setConhecidas(null); setTocadas({}); setOutroSistema(false); setAbertos(NADA_ABERTO); setJaTemPronto(false); setFichas(null); setDaFolha([]);
     setDecidido(!(UM_TOQUE.includes(destinoInicial ?? '') || soArmas) || !dealId);
-    setArmasAbertas(false); setOutraData(false);
+    setArmasAbertas(false);
+    /* a data que já veio (a Demo marcada para quinta) não é "Hoje" nem "Ontem": abre no calendário, com ela */
+    setOutraData(!!preenchido?.data_da_reuniao && ![hojeBRT(), ontemBRT()].includes(preenchido.data_da_reuniao));
     if (client.id) {
       void comPrazo(supabase.from('fichas_de_rua').select('ocorrido_em, decisor_nome, decisor_papel, horario_dono, sistema, dor')
         .eq('client_id', client.id).order('ocorrido_em', { ascending: false }).limit(10)
@@ -175,11 +181,13 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
 
   /* "O que pesou" aparece para QUALQUER motivo escolhido (14/10/26); só é exigido nos que não
      se explicam sozinhos — montarPropriedades decide, e manda o opcional quando vem escrito */
+  /* A SUBIDA (30/11/26): a Demo marcada em Prospecção sobe Visita → Decisor → Demo, um degrau por
+     vez (o servidor não pula fase). A folha pede de uma vez o que TODOS os degraus exigem e o
+     negócio ainda não tem; valor de lixo ("." no sistema) conta como vazio. */
+  const degraus = destino ? degrausAte(etapaAtual, destino) : [];
   const exigidos = destino
-    ? [...(PROPS_OBRIGATORIAS_POR_ETAPA[destino] ?? []),
+    ? [...exigidosNaSubida(degraus, jaTem),
       ...(destino === ETAPA.perdido && digitado.motivo_do_perdido ? ['observacao__desqualificado'] : [])]
-      /* valor de lixo ("." no sistema) conta como vazio: é o que se escrevia só para passar */
-      .filter((k) => k === 'motivo_do_perdido' || k === 'observacao__desqualificado' || !valorValido(jaTem[k]))
     : [];
   /* A DATA DA REUNIÃO JÁ VEM EM "HOJE" (o executivo troca se foi ontem ou outro dia) */
   useEffect(() => {
@@ -268,15 +276,29 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
     if (!destino || !dealId || enviando) return;
     // nome_do_sistema com a grafia acertada (14/10/26); a tela continua mostrando o que foi digitado
     const paraGravar = digitado.nome_do_sistema ? { ...digitado, nome_do_sistema: sistemaParaGravar(digitado.nome_do_sistema) } : digitado;
-    const { propriedades, erros: e, gargaloOutro } = montarPropriedades(destino, paraGravar, jaTem);
+    /* um corpo por degrau, na ordem; cada um leva só o que o degrau dele exige */
+    const e: Record<string, string> = {};
+    const propriedades: Record<string, string> = {};
+    const corpos: Array<Record<string, unknown> & { novaEtapa: string }> = [];
+    let acumulado: Record<string, unknown> = { ...jaTem };
+    let anterior = etapaAtual;
+    for (const d of degrausAte(etapaAtual, destino)) {
+      const m = montarPropriedades(d, paraGravar, acumulado);
+      Object.assign(e, m.erros);
+      Object.assign(propriedades, m.propriedades);
+      /* dor "Outra": fora de `propriedades` (enum do HubSpot); o servidor aceita no lugar do gargalo */
+      /* etapaEsperada: se a etapa real mudou desde a leitura, o servidor devolve 409 em vez de gravar por cima */
+      corpos.push({ op: 'mudar-etapa', dealId, novaEtapa: d, propriedades: m.propriedades, ...(m.gargaloOutro ? { gargaloOutro: m.gargaloOutro } : {}),
+        ...(anterior ? { etapaEsperada: anterior } : {}), ...(manterTarefas ? { fecharTarefas: false } : {}) });
+      acumulado = { ...acumulado, ...m.propriedades, ...(m.gargaloOutro ? { gargalo_operacional: m.gargaloOutro } : {}) };
+      anterior = d;
+    }
     setErros(e);
     if (Object.keys(e).length) { setDecidido(true); return; }
     setEnviando(true); setRecusa(null);
-    /* dor "Outra": fora de `propriedades` (enum do HubSpot); o servidor aceita no lugar do gargalo */
-    /* etapaEsperada: se a etapa real mudou desde a leitura, o servidor devolve 409 em vez de gravar por cima */
-    const corpo = { op: 'mudar-etapa', dealId, novaEtapa: destino, propriedades, ...(gargaloOutro ? { gargaloOutro } : {}), ...(etapaAtual ? { etapaEsperada: etapaAtual } : {}) };
+    let feitos = 0;
     try {
-      await negocioAcao(corpo);
+      for (const c of corpos) { await negocioAcao(c); feitos += 1; }
       onMudou(destino, propriedades as Record<string, unknown>);
       /* AS ARMAS VÃO DEPOIS DA ETAPA, pelas rotas da ficha de visita: a etapa é o que o
          executivo pediu; as armas são complemento e não podem segurá-la */
@@ -289,12 +311,18 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
         : `${nome} foi para ${ROTULO_ETAPA[destino]} · HubSpot + Cockpit`, destino, propriedades as Record<string, unknown>);
       onFechar();
     } catch (err) {
+      /* parou no meio da subida: o que já subiu vale, e a tela mostra a etapa em que ficou */
+      if (feitos > 0) onMudou(corpos[feitos - 1].novaEtapa, propriedades as Record<string, unknown>);
       if (ehErroDeRede(err)) {
-        await enfileirar({ acaoId: novoAcaoId(), tipo: 'negocio', rotulo: `Etapa → ${ROTULO_ETAPA[destino]} · ${nome}`, payload: { corpo } });
+        /* sem sinal, os degraus que faltam entram na fila na ordem em que sobem */
+        for (const c of corpos.slice(feitos)) {
+          await enfileirar({ acaoId: novoAcaoId(), tipo: 'negocio', rotulo: `Etapa → ${ROTULO_ETAPA[c.novaEtapa]} · ${nome}`, payload: { corpo: c } });
+        }
         Toast.mostrar(`Sem sinal · ${ROTULO_ETAPA[destino]} na fila, sobe sozinho`, 'fila');
         onFechar();
       } else {
-        setRecusa(String((err as Error)?.message ?? err));
+        const onde = feitos > 0 ? `Parou em ${ROTULO_ETAPA[corpos[feitos - 1].novaEtapa]}. ` : '';
+        setRecusa(onde + String((err as Error)?.message ?? err));
         setDecidido(true);
       }
     } finally {
@@ -405,11 +433,11 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
             onPress={() => confirmar('com')} disabled={enviando || faltamTudo > 0}>
             {enviando ? <ActivityIndicator color="#fff" /> : (
               <Text style={faltamTudo > 0 ? s.botaoInerteTexto : s.botaoPrinTexto}>
-                {faltamTudo > 0 ? `Falta ${juntar(faltando.map(rotuloFalta))} · acima` : `Mover para ${ROTULO_ETAPA[destino ?? ''] ?? 'a etapa'}`}
+                {faltamTudo > 2 ? `Faltam ${faltamTudo} campos · acima` : faltamTudo > 0 ? `Falta ${juntar(faltando.map(rotuloFalta))} · acima` : `Mover para ${ROTULO_ETAPA[destino ?? ''] ?? 'a etapa'}`}
               </Text>
             )}
           </Pressable>
-          {faltamTudo > 0 && <Text style={s.legendaRodape}>{`Com ${juntar(faltando.map(rotuloFalta))}, vira "Mover para ${ROTULO_ETAPA[destino ?? ''] ?? ''}"`}</Text>}
+          {faltamTudo > 0 && <Text style={s.legendaRodape}>{`Com ${faltamTudo > 2 ? 'os campos preenchidos' : juntar(faltando.map(rotuloFalta))}, vira "Mover para ${ROTULO_ETAPA[destino ?? ''] ?? ''}"`}</Text>}
         </>
       )}
     </View>

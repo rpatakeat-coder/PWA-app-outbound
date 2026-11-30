@@ -17,7 +17,10 @@ import { useMeetings } from '../hooks/useMeetings';
 import { supabase } from '../integrations/supabase/client';
 import type { Client, ClientMeeting } from '../types/client';
 import { ACOES, LIMITE_DO_DIA, acaoPorId, acaoSugerida, diaComEspaco, diaSugerido, ehReativacao, propositoDaAcao, rotuloDaAcao, type AcaoId } from '../utils/acoesDoPlano';
-import { ehErroDeRede } from '../utils/filaOffline';
+import { ehErroDeRede, enfileirar, novoAcaoId } from '../utils/filaOffline';
+import { etapaDoPasso } from '../utils/etapaDoPasso';
+import { ETAPA, ROTULO_ETAPA } from '../utils/fichaDeRua';
+import { negocioAcao } from '../utils/negocioAcao';
 import { ehDiaUtil, proximoDiaUtil } from '../utils/desfechoVisita';
 import { diasPlanejaveis, rotuloDoDia, vaiAoCockpit } from '../utils/planoNoMapa';
 import { entrarEmProspeccao } from '../utils/assumirLead';
@@ -37,6 +40,10 @@ type Props = {
   onFeito?: (dia: string) => void;
   /** o chip já escolhido por quem abriu (o "Reunião" ou o "Follow-up" da ficha) */
   acaoInicial?: AcaoId;
+  /** o passo trouxe o negócio de volta de Reciclagem/Perdido: o pino e o cartão mudam na hora */
+  onEtapaMudou?: (client: Client, codigo: string, etapaAntes: string | null) => void;
+  /** Demo marcada: depois do plano gravado, abre a folha que sobe o negócio até Demo/Proposta */
+  onSubirEtapa?: (p: { client: Client; etapaAtual: string | null; destino: string; preenchido: Record<string, string> }) => void;
 };
 
 const HORAS = ['09:00', '10:00', '11:00', '14:00', '15:00', '15:30', '16:00', '17:00'];
@@ -44,7 +51,7 @@ const SEMANA_LONGA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta
 const agoraBRT = () => new Date(Date.now() - 3 * 3600000);
 const ordinal = (n: number) => `${n}ª`;
 
-export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor, onFechar, onFeito, acaoInicial }: Props) {
+export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor, onFechar, onFeito, acaoInicial, onEtapaMudou, onSubirEtapa }: Props) {
   const { user, profile } = useAuth();
   const { addMeeting, rescheduleMeeting, deleteMeeting } = useMeetings();
   const queryClient = useQueryClient();
@@ -113,7 +120,10 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
   /* ex-cliente que ainda não tem negócio no funil do Field (sem etapa): marcar o passo cria o negócio */
   const reativarEx = client.status === 'churn' && !etapaCodigo;
   const funil = decidirProspeccao(client, eu, undefined, { reativar: reativarEx });
-  const terNegocio = !!client.id_hubspot || funil.criar;
+  /* O PASSO LEVA À ETAPA (30/11/26): Demo sobe até Demo/Proposta; Reciclagem e Perdido voltam para
+     Prospecção; cliente ativo (negócio de outro pipeline) não manda nada ao HubSpot. */
+  const passo = etapaDoPasso({ acao, etapa: etapaCodigo, status: client.status, temNegocio: !!client.id_hubspot, negocioNovo: funil.criar });
+  const terNegocio = (!!client.id_hubspot || funil.criar) && !passo.semCrm;
   const jaNoDia = !!antes && antes.dia === escolhido;
   const cheio = !jaNoDia && (contagem[escolhido] ?? 0) >= LIMITE_DO_DIA && a.ehParada;
   const alternativo = cheio ? diaComEspaco(foraDaSemana ? isosLeitura.filter((d) => d >= escolhido) : isos, contagem, escolhido) : null;
@@ -144,8 +154,13 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
       const g = await entrarEmProspeccao(client, eu, undefined, { reativar: reativarEx });
       if (g.criado) void queryClient.invalidateQueries({ queryKey: ['clients'] });
       const alvo = g.client;
+      /* a regra com o que aconteceu de fato: o negócio pode ter nascido agora, ou não ter nascido */
+      const dealId = alvo.id_hubspot ? String(alvo.id_hubspot) : null;
+      /* 'jaTinha' com o MESMO negócio de antes é a Edge dizendo que não criou (na dúvida ela devolve o antigo) */
+      const nasceu = g.criado || (funil.criar && g.jaTinha && !!dealId && dealId !== String(client.id_hubspot ?? ''));
+      const fim = etapaDoPasso({ acao, etapa: etapaCodigo, status: client.status, temNegocio: !!dealId, negocioNovo: nasceu });
       const r = await porNoPlano({
-        uid, client: alvo, dia: diaFinal, acao, hora, antes, tarefaAbertaEm: tarefaAbertaDoNegocio(),
+        uid, client: alvo, dia: diaFinal, acao, hora, antes, tarefaAbertaEm: tarefaAbertaDoNegocio(), semCrm: fim.semCrm,
         criarCompromisso: async ({ tipo, acao: ac, quando }) => {
           await addMeeting.mutateAsync({ form: { client_id: client.id, scheduled_at: quando, duration_minutes: 30, observacoes: null, type: tipo, acao: ac }, client });
         },
@@ -163,7 +178,7 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
       const onde = a.ehParada ? `${r.ordem ? ordinal(r.ordem) + ' de ' : ''}${nomeDoDia(diaFinal)}` : `Ligar · ${nomeDoDia(diaFinal)}`;
       /* O PLANO JÁ ESTÁ GRAVADO: a folha fecha agora. Agenda do app, Google e HubSpot terminam em
          segundo plano; se algum falhar, um segundo aviso diz o quê (nada falha calado). */
-      const vaiAoCrm = !!alvo.id_hubspot && (!!hora || (!!antes && antes.dia !== diaFinal));
+      const vaiAoCrm = !!alvo.id_hubspot && !fim.semCrm && (!!hora || (!!antes && antes.dia !== diaFinal));
       Toast.mostrar(`${nome} · ${onde} · ${vaiAoCockpit(alvo) ? 'já no Planejamento do Cockpit' : 'na rota do app'}${g.criado ? ' · entrou no seu funil em Prospecção' : ''}${vaiAoCrm ? ' · HubSpot a caminho' : ''}`, 'ok');
       if (g.aviso) Toast.mostrar(`${nome}: o plano está gravado, mas ${g.aviso}`, 'aviso');
       avisarQueOPlanoMudou();
@@ -171,7 +186,27 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
         avisarQueOPlanoMudou();
         if (d.avisos.length) Toast.mostrar(`${nome}: o plano está gravado, mas ${d.avisos.join(' e ')}`, 'aviso');
       });
+      /* A ETAPA, depois do plano gravado (o plano nunca espera o HubSpot) */
+      let etapaAgora: string | null = nasceu ? ETAPA.prospeccao : etapaCodigo;
+      let subir = !!dealId && !!fim.alvo;
+      if (dealId && fim.voltaParaProspeccao && etapaCodigo) {
+        /* fecharTarefas: false — o passo acabou de criar a tarefa; voltar ao funil não a conclui */
+        const corpo = { op: 'mudar-etapa', dealId, novaEtapa: ETAPA.prospeccao, propriedades: {}, etapaEsperada: etapaCodigo, fecharTarefas: false };
+        try {
+          await negocioAcao(corpo);
+          etapaAgora = ETAPA.prospeccao;
+          onEtapaMudou?.(alvo, ETAPA.prospeccao, etapaCodigo);
+          Toast.mostrar(`${nome} voltou de ${ROTULO_ETAPA[etapaCodigo] ?? 'fora do funil'} para Prospecção · HubSpot + Cockpit`, 'ok');
+        } catch (e) {
+          subir = false;
+          if (ehErroDeRede(e)) {
+            await enfileirar({ acaoId: novoAcaoId(), tipo: 'negocio', rotulo: `Etapa → Prospecção · ${nome}`, payload: { corpo } }).catch(() => undefined);
+            Toast.mostrar(`Sem sinal · a volta de ${nome} para Prospecção está na fila, sobe sozinha`, 'fila');
+          } else Toast.mostrar(`${nome}: o plano está gravado, mas o negócio não voltou para Prospecção (${String((e as Error)?.message ?? e)})`, 'aviso');
+        }
+      }
       onFeito?.(diaFinal);
+      if (subir && fim.alvo && onSubirEtapa) onSubirEtapa({ client: alvo, etapaAtual: etapaAgora, destino: fim.alvo, preenchido: { data_da_reuniao: diaFinal } });
       onFechar();
     } catch (e) {
       Toast.mostrar(ehErroDeRede(e) ? 'Sem sinal agora: nada foi gravado. Tente de novo quando o sinal voltar.' : `Não entrou no plano: ${String((e as Error)?.message ?? e)}`, 'erro');
@@ -341,8 +376,11 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
                   {vaiAoCockpit(client) && a.ehParada && <Text style={s.linhaSub}>{`Propósito na grade: ${propositoDaAcao(acao, contaAlvo)}${antes && antes.dia !== escolhido ? ` · sai de ${nomeDoDia(antes.dia)}` : ''}`}</Text>}
                   {funil.criar && <Text style={s.linha}>{reativarEx ? 'Reativação: negócio novo em Prospecção no HubSpot, no seu nome' : 'Negócio novo em Prospecção no HubSpot, no seu nome'}</Text>}
                   {!client.id_hubspot && !funil.criar && !!funil.motivo && <Text style={s.linhaSub}>{`Não entra no funil: ${funil.motivo}`}</Text>}
-                  <Text style={s.linha}>{!hora ? (funil.criar ? 'Sem hora: só o negócio vai ao HubSpot' : 'Sem hora: nada novo no HubSpot') : terNegocio ? `HubSpot · ${a.hubspot} ${diaFinal ? rotuloDoDia(diaFinal).slice(4) : ''} ${hora}` : 'Sem negócio no HubSpot: a hora fica só no plano'}</Text>
-                  <Text style={s.linhaSub}>{antes && antes.dia !== escolhido && client.id_hubspot
+                  {passo.voltaParaProspeccao && <Text style={s.linha}>{`Volta de ${ROTULO_ETAPA[etapaCodigo ?? ''] ?? 'fora do funil'} para Prospecção no HubSpot`}</Text>}
+                  {!!passo.alvo && <Text style={s.linha}>{`Sobe para ${ROTULO_ETAPA[passo.alvo]} · a próxima tela pede o que faltar`}</Text>}
+                  <Text style={s.linha}>{passo.semCrm ? `${client.status === 'churn' ? 'Ex-cliente sem negócio no seu funil' : 'Cliente Takeat'}: fica no plano do app, nada novo no HubSpot` : !hora ? (funil.criar ? 'Sem hora: só o negócio vai ao HubSpot' : 'Sem hora: nada novo no HubSpot') : terNegocio ? `HubSpot · ${a.hubspot} ${diaFinal ? rotuloDoDia(diaFinal).slice(4) : ''} ${hora}` : 'Sem negócio no HubSpot: a hora fica só no plano'}</Text>
+                  <Text style={s.linhaSub}>{passo.semCrm ? 'o negócio dele é do Onboarding/Sucesso, fora do funil do Field'
+                    : antes && antes.dia !== escolhido && client.id_hubspot
                     ? `a tarefa aberta de ${nomeDoDia(antes.dia)}, se houver, vai junto para ${nomeDoDia(escolhido)}`
                     : !hora ? `com hora, vira ${a.hubspot}` : 'vira o próximo passo do negócio'}</Text>
                 </View>

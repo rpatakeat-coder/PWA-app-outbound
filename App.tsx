@@ -5219,7 +5219,10 @@ function MainApp() {
   const [porNoPlanoPara, setPorNoPlanoPara] = useState<{ client: Client; etapaAtual: string | null; tipoPino: string | null; cor: string; acao?: AcaoId } | null>(null);
   /* a última etapa que a ficha subiu, por cliente: o 2º degrau parte do 1º no histórico */
   const ultimaEtapaDaFicha = useRef<{ client: string; rotulo: string | null } | null>(null);
-  const [etapaNovaPara, setEtapaNovaPara] = useState<{ client: Client; etapaAtual: string | null; destinoInicial?: string | null; preenchido?: Record<string, string> | null; soArmas?: boolean } | null>(null);
+  const [etapaNovaPara, setEtapaNovaPara] = useState<{ client: Client; etapaAtual: string | null; destinoInicial?: string | null; preenchido?: Record<string, string> | null; soArmas?: boolean; manterTarefas?: boolean } | null>(null);
+  /* O PASSO LEVA À ETAPA (30/11/26): a Demo marcada pede a folha "Antes da Demo" assim que o
+     "Marcar o próximo passo" fecha. Fica aqui até o fechar (um Painel de cada vez). */
+  const subirDepoisDoPlanoRef = useRef<{ client: Client; etapaAtual: string | null; destino: string; preenchido: Record<string, string> } | null>(null);
   const codigoDaEtapa = (c: Client): string | null => {
     if (!contextoPino) return null;
     const chave = textoNormalizado(c.etapa);
@@ -10501,12 +10504,22 @@ function MainApp() {
           tipoPino={porNoPlanoPara.tipoPino}
           cor={porNoPlanoPara.cor}
           acaoInicial={porNoPlanoPara.acao}
+          onEtapaMudou={(c, codigo, antes) => aplicarEtapaNoLead(c.id, codigo, undefined, antes ? ROTULO_ETAPA[antes] ?? null : null)}
+          onSubirEtapa={(p) => { subirDepoisDoPlanoRef.current = p; }}
           onFechar={() => {
             /* A FICHA VOLTA (auditoria 29/10/26): abrirPorNoPlano fecha a ficha do lead antes de abrir
                (o history.back do Painel mataria a folha nova), e o Cancelar deixava o executivo no
                mapa vazio, sem o lead que ele estava olhando. No mapa, ela reabre depois do fechar. */
             const c = porNoPlanoPara.client;
+            const subir = subirDepoisDoPlanoRef.current;
+            subirDepoisDoPlanoRef.current = null;
             setPorNoPlanoPara(null);
+            /* Demo marcada: em vez da ficha, a folha que sobe a etapa (depois do history.back deste Painel).
+               A ficha volta quando ela fechar, pelo onFechar dela. */
+            if (subir) {
+              setTimeout(() => setEtapaNovaPara({ client: subir.client, etapaAtual: subir.etapaAtual, destinoInicial: subir.destino, preenchido: subir.preenchido, manterTarefas: true }), 350);
+              return;
+            }
             // `prev ??`: se quem salvou já reabriu a ficha (com o dado novo), não troca pela antiga
             if (tab === 'map') setTimeout(() => setSelectedClient((prev) => prev ?? c), 350);
           }}
@@ -10521,6 +10534,7 @@ function MainApp() {
           destinoInicial={etapaNovaPara.destinoInicial ?? null}
           preenchido={etapaNovaPara.preenchido ?? null}
           soArmas={!!etapaNovaPara.soArmas}
+          manterTarefas={!!etapaNovaPara.manterTarefas}
           onFechar={() => {
             /* a mesma volta da ficha do Pôr no plano (auditoria 29/10/26) — só quando a folha fecha
                SEM mudar nada: mudando, quem decide é aplicarEtapaNoLead (reabre na etapa nova, ou

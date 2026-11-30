@@ -67,6 +67,9 @@ export type PedidoDoPlano = {
   /** dia (AAAA-MM-DD) da tarefa aberta que o negócio JÁ tem no HubSpot, se houver: ela é remarcada
       em vez de nascer um segundo próximo passo (auditoria 14/10/26) */
   tarefaAbertaEm?: string | null;
+  /** cliente ativo da Takeat: o negócio do pino é de Onboarding/Sucesso e o servidor recusa o passo
+      ("não pertence ao pipeline Field Sales"). O passo fica no plano e na Agenda do app (30/11/26). */
+  semCrm?: boolean;
   /** cria a reunião/ligação na Agenda do app (useMeetings.addMeeting), quando é o caso. */
   criarCompromisso?: (p: { tipo: 'reuniao' | 'follow_up'; acao: AcaoId; quando: string }) => Promise<void>;
   /** remarca o compromisso que já existe no dia antigo (true = remarcou; aí não se cria outro). */
@@ -225,7 +228,7 @@ async function garantirReuniao(r: ReuniaoDoPlano): Promise<void> {
 export type PedidoCrm = { dealId: string; nome: string; acao: AcaoId; de: string | null; para: string; hora: string | null };
 
 function pedidoCrm(p: PedidoDoPlano, mudou: boolean): PedidoCrm | null {
-  if (!p.client.id_hubspot) return null;
+  if (!p.client.id_hubspot || p.semCrm) return null;
   /* SEM HORA TAMBÉM VAI AO HUBSPOT (auditoria 02/11/26): o plano sem hora ficava só na rota, o
      HubSpot e o Cockpit (que conta só esta semana e a próxima) diziam "sem próximo passo" do
      negócio planejado. Agora o passo existe no HubSpot, às 09:00 (a convenção do "sem hora").
