@@ -110,7 +110,9 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
   /* TODO LEAD PLANEJADO ENTRA NO FUNIL (16/10/26): pino sem negócio ganha o negócio em Prospecção
      antes de o plano gravar, para o próximo passo ir ao HubSpot no mesmo gesto */
   const eu = { idHubspot: profile?.id_hubspot ?? null, nome: profile?.full_name ?? null };
-  const funil = decidirProspeccao(client, eu);
+  /* ex-cliente que ainda não tem negócio no funil do Field (sem etapa): marcar o passo cria o negócio */
+  const reativarEx = client.status === 'churn' && !etapaCodigo;
+  const funil = decidirProspeccao(client, eu, undefined, { reativar: reativarEx });
   const terNegocio = !!client.id_hubspot || funil.criar;
   const jaNoDia = !!antes && antes.dia === escolhido;
   const cheio = !jaNoDia && (contagem[escolhido] ?? 0) >= LIMITE_DO_DIA && a.ehParada;
@@ -139,7 +141,7 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
     if (!uid || !diaFinal || enviando) return;
     setEnviando(true);
     try {
-      const g = await entrarEmProspeccao(client, eu);
+      const g = await entrarEmProspeccao(client, eu, undefined, { reativar: reativarEx });
       if (g.criado) void queryClient.invalidateQueries({ queryKey: ['clients'] });
       const alvo = g.client;
       const r = await porNoPlano({
@@ -337,7 +339,7 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
                   <Text style={s.linhaSub}>{a.ehParada ? (hora ? 'A rota se ajusta em volta do horário combinado' : 'A hora sai do caminho') : 'sem posição na rota'}</Text>
                   <Text style={s.linha}>{(vaiAoCockpit(client) || funil.criar) && a.ehParada ? `Planejamento do Cockpit · ${diaFinal ? rotuloDoDia(diaFinal) : '—'} · ${rotuloDaAcao(a.id, reativacao)}` : a.ehParada ? 'Sem negócio nem conta-alvo: fica na rota do app' : `Agenda do app · Ligar · ${diaFinal ? rotuloDoDia(diaFinal) : '—'}`}</Text>
                   {vaiAoCockpit(client) && a.ehParada && <Text style={s.linhaSub}>{`Propósito na grade: ${propositoDaAcao(acao, contaAlvo)}${antes && antes.dia !== escolhido ? ` · sai de ${nomeDoDia(antes.dia)}` : ''}`}</Text>}
-                  {funil.criar && <Text style={s.linha}>Negócio novo em Prospecção no HubSpot, no seu nome</Text>}
+                  {funil.criar && <Text style={s.linha}>{reativarEx ? 'Reativação: negócio novo em Prospecção no HubSpot, no seu nome' : 'Negócio novo em Prospecção no HubSpot, no seu nome'}</Text>}
                   {!client.id_hubspot && !funil.criar && !!funil.motivo && <Text style={s.linhaSub}>{`Não entra no funil: ${funil.motivo}`}</Text>}
                   <Text style={s.linha}>{!hora ? (funil.criar ? 'Sem hora: só o negócio vai ao HubSpot' : 'Sem hora: nada novo no HubSpot') : terNegocio ? `HubSpot · ${a.hubspot} ${diaFinal ? rotuloDoDia(diaFinal).slice(4) : ''} ${hora}` : 'Sem negócio no HubSpot: a hora fica só no plano'}</Text>
                   <Text style={s.linhaSub}>{antes && antes.dia !== escolhido && client.id_hubspot

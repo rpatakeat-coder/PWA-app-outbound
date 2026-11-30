@@ -23,6 +23,14 @@ const tem = decidirProspeccao({ ...lead, id_hubspot: '123' }, eu);
 ok(tem.criar === false && tem.motivo === null, 'já tem negócio: nada, sem aviso');
 ok(decidirProspeccao({ ...lead, status: 'cliente' }, eu).criar === false, 'cliente da Takeat não vira Prospecção');
 ok(decidirProspeccao({ ...lead, status: 'churn' }, eu).criar === false, 'churn não vira Prospecção');
+// ex-cliente (30/11/26): só entra no funil quando quem chama pede a reativação
+const ex = { id_hubspot: '555', status: 'churn', vendedor_id_hubspot: null } as const;
+ok(decidirProspeccao(ex, eu).criar === false, 'ex-cliente sem pedir reativação: nada muda');
+ok(decidirProspeccao(ex, eu, null, { reativar: true }).criar === true, 'ex-cliente com reativação: cria o negócio do Field, mesmo com o negócio antigo no pino');
+const exDoColega = decidirProspeccao({ ...ex, vendedor_id_hubspot: '86100505' }, eu, 'Marco', { reativar: true });
+ok(exDoColega.criar === false && /Marco/.test(exDoColega.motivo ?? ''), 'ex-cliente que é do colega: não cria e diz de quem é');
+ok(decidirProspeccao({ ...lead, id_hubspot: '123' }, eu, null, { reativar: true }).criar === false, 'reativar não vale para lead: quem já tem negócio não ganha outro');
+ok(decidirProspeccao({ ...lead, status: 'cliente' }, eu, null, { reativar: true }).criar === false, 'reativar não vale para cliente ativo');
 const semDono = decidirProspeccao(lead, { idHubspot: null, nome: null });
 ok(semDono.criar === false && !!semDono.motivo, 'perfil sem dono no HubSpot: não cria e avisa');
 

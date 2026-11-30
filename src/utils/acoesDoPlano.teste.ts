@@ -14,6 +14,8 @@ ok(acaoSugerida({ etapa: null, tipoPino: 'alvo', cliente: false }).id === 'prosp
 // reativação (30/11/26): ex-cliente, Reciclagem e Perdido não são "conta-alvo" nem "prospecção"
 ok(acaoSugerida({ etapa: null, tipoPino: 'ex', cliente: false }).motivo === 'Ex-cliente → Visita de reativação', 'ex-cliente → reativação');
 ok(acaoSugerida({ etapa: ETAPA.reciclagem, tipoPino: 'lead', cliente: false }).motivo === 'Reciclagem → Visita de reativação', 'Reciclagem → reativação');
+ok(acaoSugerida({ etapa: ETAPA.prospeccao, tipoPino: 'ex', cliente: false }).motivo === 'Ex-cliente → Visita de reativação', 'ex-cliente recém-entrado no funil continua reativação');
+ok(acaoSugerida({ etapa: ETAPA.decisor, tipoPino: 'ex', cliente: false }).id === 'demo', 'ex-cliente que já está em Decisor segue a etapa');
 ok(acaoSugerida({ etapa: ETAPA.perdido, tipoPino: 'lead', cliente: false }).id === 'prosp', 'Perdido → reativação, guardada como prosp');
 ok(acaoSugerida({ etapa: null, tipoPino: 'lead', cliente: false }).motivo === 'Ainda sem negócio → Visita de prospecção', 'lead sem negócio não é chamado de conta-alvo');
 ok(ehReativacao({ etapa: null, tipoPino: 'ex' }) && ehReativacao({ etapa: null, tipoPino: null, status: 'churn' }) && !ehReativacao({ etapa: ETAPA.visita, tipoPino: 'lead' }), 'quem é lead de reativação');

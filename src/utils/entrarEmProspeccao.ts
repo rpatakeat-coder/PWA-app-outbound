@@ -8,6 +8,13 @@
 //   - só lead vira Prospecção: cliente da Takeat (visita de relacionamento) e churn não;
 //   - conta que já é de outro executivo não muda de dono por um plano: avisa e não cria;
 //   - sem dono no HubSpot (id_hubspot do perfil) não há como criar.
+//
+// EX-CLIENTE TAMBÉM ENTRA (30/11/26, Julyan: "Ex-clientes no funil"). O pino do ex-cliente guarda o
+// negócio ANTIGO dele (Onboarding/Sucesso), que não é do funil do Field: o próximo passo marcado ia
+// para esse negócio e o servidor recusava, então o passo ficava só na rota. Com `reativar`, quem
+// marca o passo cria um negócio NOVO em Prospecção no nome dele; a Edge confere que o que o pino
+// tem não é do Field antes de criar (não duplica). A ligação com o cadastro de cliente continua
+// (clientes_takeat.client_id), e o pino segue como ex-cliente até ele voltar a ser cliente.
 import type { Client } from '../types/client';
 
 export type Eu = { idHubspot: string | null; nome: string | null };
@@ -17,9 +24,10 @@ export type Decisao =
   | { criar: false; motivo: string }    // não cria, e a tela diz por quê
   | { criar: true; motivo: null };
 
-export function decidirProspeccao(c: Pick<Client, 'id_hubspot' | 'status' | 'vendedor_id_hubspot'>, eu: Eu, nomeDoDono?: string | null): Decisao {
-  if (c.id_hubspot) return { criar: false, motivo: null };
-  if (c.status && c.status !== 'lead') return { criar: false, motivo: null };
+export function decidirProspeccao(c: Pick<Client, 'id_hubspot' | 'status' | 'vendedor_id_hubspot'>, eu: Eu, nomeDoDono?: string | null, opts?: { reativar?: boolean }): Decisao {
+  const reativar = !!opts?.reativar && c.status === 'churn';
+  if (c.id_hubspot && !reativar) return { criar: false, motivo: null };
+  if (c.status && c.status !== 'lead' && !reativar) return { criar: false, motivo: null };
   if (!eu.idHubspot) return { criar: false, motivo: 'seu usuário não tem dono no HubSpot, então o lead não entrou no funil (peça para a gestão corrigir em Acessos)' };
   if (c.vendedor_id_hubspot && String(c.vendedor_id_hubspot) !== String(eu.idHubspot)) {
     return { criar: false, motivo: `a conta é de ${nomeDoDono || 'outro executivo'}: o negócio não foi criado no seu nome` };

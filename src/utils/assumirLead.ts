@@ -26,10 +26,11 @@ async function erroDaFuncao(error: unknown): Promise<string> {
 export async function assumirLead(
   client: Client,
   eu: { idHubspot: string | null; nome: string | null },
+  opts?: { reativacao?: boolean },
 ): Promise<ResultadoAssumir> {
   if (!eu.idHubspot) return { ok: false, erro: 'Seu usuário não tem dono no HubSpot. Peça para a gestão corrigir em Acessos.' };
 
-  if (client.id_hubspot) {
+  if (client.id_hubspot && !opts?.reativacao) {
     const { data, error } = await supabase.functions.invoke('assumir-negocio', { body: { clientId: client.id } });
     if (error) return { ok: false, erro: await erroDaFuncao(error) };
     const d = data as { etapa?: string | null; aviso?: string | null } | null;
@@ -59,6 +60,8 @@ export async function assumirLead(
       vendedor_id: eu.idHubspot,
       vendedor_nome: eu.nome ?? '',
       origem_do_lead: origemDoLeadHs(client),
+      /* ex-cliente: a Edge cria o negócio do Field mesmo com o pino apontando para o negócio antigo */
+      ...(opts?.reativacao ? { reativacao: true } : {}),
     });
     const o = (typeof body === 'object' && body ? body : null) as Record<string, unknown> | null;
     const id = typeof body === 'string' ? body : (o?.id_hubspot ?? o?.deal_id ?? o?.id ?? null);
@@ -81,16 +84,17 @@ export async function assumirLead(
  *  O PINO SE RELÊ ANTES (16/10/26): a ficha abre com o pino de ANTES do check-in, e o check-in da
  *  conta-alvo cria o negócio sozinho. Com o pino velho, a ficha pediria outro; o servidor deduplica,
  *  mas a tela diria "em Prospecção" de um negócio que já foi a Visita. `jaTinha` = usar o que existe. */
-export async function entrarEmProspeccao(client: Client, eu: Eu, nomeDoDono?: string | null): Promise<{ client: Client; criado: boolean; jaTinha: boolean; aviso: string | null }> {
+export async function entrarEmProspeccao(client: Client, eu: Eu, nomeDoDono?: string | null, opts?: { reativar?: boolean }): Promise<{ client: Client; criado: boolean; jaTinha: boolean; aviso: string | null }> {
+  const reativar = !!opts?.reativar && client.status === 'churn';
   let atual = client;
   if (!client.id_hubspot && client.id) {
     const { data } = await supabase.from('clients').select('id_hubspot, vendedor_id_hubspot, status').eq('id', client.id).maybeSingle();
     if (data) atual = { ...client, ...(data as Partial<Client>) };
   }
-  if (atual.id_hubspot) return { client: atual, criado: false, jaTinha: true, aviso: null };
-  const d = decidirProspeccao(atual, eu, nomeDoDono);
+  if (atual.id_hubspot && !reativar) return { client: atual, criado: false, jaTinha: true, aviso: null };
+  const d = decidirProspeccao(atual, eu, nomeDoDono, { reativar });
   if (!d.criar) return { client: atual, criado: false, jaTinha: false, aviso: d.motivo };
-  const r = await assumirLead(atual, eu);
+  const r = await assumirLead(atual, eu, { reativacao: reativar });
   if (r.ok === false) return { client: atual, criado: false, jaTinha: false, aviso: `o lead não entrou no funil (${r.erro})` };
   if (!r.idHubspot) return { client: atual, criado: false, jaTinha: false, aviso: 'o HubSpot não devolveu o negócio: confira em alguns minutos se ele entrou em Prospecção' };
   if (r.jaExistia) return { client: { ...atual, id_hubspot: r.idHubspot }, criado: false, jaTinha: true, aviso: null };

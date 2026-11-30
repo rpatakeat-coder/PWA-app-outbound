@@ -927,14 +927,27 @@ async function handleCreatePin(token: string, body: Record<string, unknown>) {
   // mesmo payload apos a resposta se perder), NAO cria um segundo deal —
   // devolve o que ja existe. Sem isso, uma queda de rede entre "deal criado" e
   // "resposta recebida" gera deals duplicados no HubSpot.
+  //
+  // REATIVACAO (30/11/2026, Julyan: "Ex-clientes no funil"): o pino do ex-cliente
+  // guarda o negocio ANTIGO dele (Onboarding/Sucesso). Com `reativacao: true` e o
+  // pino em status 'churn', esse negocio so' conta como "ja' tem" se for do
+  // pipeline do Field; se for de outro pipeline, nasce o negocio novo em
+  // Prospeccao. Na duvida (HubSpot nao respondeu, negocio sem pipeline) NAO cria:
+  // devolver o que existe e' o erro barato, duplicar negocio e' o caro.
+  let reativando = false;
   if (clientId) {
     const { data: existing } = await serviceClient()
       .from('clients')
-      .select('id_hubspot, url_hubspot')
+      .select('id_hubspot, url_hubspot, status')
       .eq('id', clientId)
       .maybeSingle();
     const existingId = trimOrNull(existing?.id_hubspot);
-    if (existingId) {
+    if (existingId && body.reativacao === true && existing?.status === 'churn') {
+      const atual = await hsFetch(token, 'GET', `/crm/v3/objects/deals/${existingId}?properties=pipeline`);
+      const pipe = atual.ok ? trimOrNull(atual.body?.properties?.pipeline) : null;
+      reativando = !!pipe && pipe !== CREATE_PIN_PIPELINE_ID;
+    }
+    if (existingId && !reativando) {
       return json(200, {
         id_hubspot: existingId,
         url_hubspot: trimOrNull(existing?.url_hubspot) ?? dealUrl(existingId),
@@ -968,9 +981,13 @@ async function handleCreatePin(token: string, body: Record<string, unknown>) {
 
   // withOwner: true — na CRIACAO o vendedor que cadastrou o pin e' o dono
   // legitimo do lead novo. E' o unico ponto que define hubspot_owner_id.
+  // a picklist origem_do_lead nao tem "Reativacao": a marca vai nas observacoes do negocio
+  const corpoDoNegocio = reativando
+    ? { ...body, observacoes: ['Reativação · ex-cliente Takeat', str(body.observacoes)].filter(Boolean).join(' · ') }
+    : body;
   const deal = await hsFetch(token, 'POST', '/crm/v3/objects/deals', {
     properties: {
-      ...dealPropertiesFromBody(body, { withOwner: true }),
+      ...dealPropertiesFromBody(corpoDoNegocio, { withOwner: true }),
       dealstage: CREATE_PIN_STAGE_ID,
       pipeline: CREATE_PIN_PIPELINE_ID,
     },

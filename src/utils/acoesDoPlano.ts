@@ -76,7 +76,8 @@ export function rotuloDaAcao(id: string | null | undefined, reativacao: boolean)
  *  cobrar; cliente → relacionamento. */
 export function acaoSugerida(p: { etapa: string | null; tipoPino: string | null; cliente: boolean }): { id: AcaoId; motivo: string } {
   if (p.cliente || p.tipoPino === 'cliente') return { id: 'rel', motivo: 'Cliente Takeat → Visita de relacionamento' };
-  if (p.tipoPino === 'ex') return { id: 'prosp', motivo: 'Ex-cliente → Visita de reativação' };
+  /* ex-cliente que já andou no funil (Visita, Decisor...) segue a etapa, como qualquer negócio */
+  if (p.tipoPino === 'ex' && (!p.etapa || p.etapa === ETAPA.prospeccao)) return { id: 'prosp', motivo: 'Ex-cliente → Visita de reativação' };
   if (p.etapa === ETAPA.reciclagem) return { id: 'prosp', motivo: 'Reciclagem → Visita de reativação' };
   if (p.etapa === ETAPA.perdido) return { id: 'prosp', motivo: 'Perdido → Visita de reativação' };
   if (p.tipoPino === 'alvo') return { id: 'prosp', motivo: 'Conta-alvo → Visita de prospecção' };
