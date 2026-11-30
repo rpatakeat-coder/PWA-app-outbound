@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useMeetings } from '../hooks/useMeetings';
 import { supabase } from '../integrations/supabase/client';
 import type { Client, ClientMeeting } from '../types/client';
-import { ACOES, LIMITE_DO_DIA, acaoPorId, acaoSugerida, diaComEspaco, diaSugerido, propositoDaAcao, type AcaoId } from '../utils/acoesDoPlano';
+import { ACOES, LIMITE_DO_DIA, acaoPorId, acaoSugerida, diaComEspaco, diaSugerido, ehReativacao, propositoDaAcao, rotuloDaAcao, type AcaoId } from '../utils/acoesDoPlano';
 import { ehErroDeRede } from '../utils/filaOffline';
 import { ehDiaUtil, proximoDiaUtil } from '../utils/desfechoVisita';
 import { diasPlanejaveis, rotuloDoDia, vaiAoCockpit } from '../utils/planoNoMapa';
@@ -63,6 +63,8 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
   const [avisoOutro, setAvisoOutro] = useState<string | null>(null);
   const nome = client.empresa?.trim() || client.nome;
   const sugerida = acaoSugerida({ etapa: etapaCodigo, tipoPino, cliente: client.status === 'cliente' || client.status === 'ganho_fs' });
+  /* lead de reativação (ex-cliente, Reciclagem, Perdido): a visita se chama "Visita de reativação" */
+  const reativacao = ehReativacao({ etapa: etapaCodigo, tipoPino, status: client.status });
 
   const [plano, setPlano] = useState<PlanoLido | null>(null);
   const [erroLeitura, setErroLeitura] = useState<string | null>(null);
@@ -244,7 +246,7 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
                 {antes && (
                   <View style={s.faixaAzul}>
                     <Text style={s.faixaAzulTitulo}>{`Já está marcado para ${nomeDoDia(antes.dia)}, ${rotuloDoDia(antes.dia).slice(4)}`}</Text>
-                    <Text style={s.faixaAzulSub}>{`${ordinal(antes.ordem)} parada${antes.acao ? ` · ${acaoPorId(antes.acao)?.rotulo}` : ''}${antes.hora ? ` às ${antes.hora} com cadeado` : ''}. Outro dia move, não duplica.`}</Text>
+                    <Text style={s.faixaAzulSub}>{`${ordinal(antes.ordem)} parada${antes.acao ? ` · ${rotuloDaAcao(antes.acao, reativacao)}` : ''}${antes.hora ? ` às ${antes.hora} com cadeado` : ''}. Outro dia move, não duplica.`}</Text>
                   </View>
                 )}
                 <Text style={s.secao}>O que vai fazer</Text>
@@ -253,7 +255,7 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
                     const ativo = x.id === acao;
                     return (
                       <Pressable key={x.id} accessibilityRole="button" accessibilityState={{ selected: ativo }} onPress={() => setAcao(x.id)} style={[s.chip, ativo && s.chipAtivo]}>
-                        <Text style={[s.chipTexto, ativo && s.chipTextoAtivo]}>{x.rotulo}</Text>
+                        <Text style={[s.chipTexto, ativo && s.chipTextoAtivo]}>{rotuloDaAcao(x.id, reativacao)}</Text>
                         {x.id === sugerida.id && <Text style={s.chipSelo}>sugerido</Text>}
                       </Pressable>
                     );
@@ -333,7 +335,7 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
                   <Text style={s.aconteceRot}>O QUE ACONTECE</Text>
                   <Text style={s.linha}>{a.ehParada ? `Entra como ${ordemPrevista ? ordinal(ordemPrevista) : 'nova'} de ${diaFinal ? nomeDoDia(diaFinal) : '—'}${hora ? `, às ${hora} com cadeado` : ''}` : `Ligar não é parada de rua: fica nas Ligações do dia de ${diaFinal ? nomeDoDia(diaFinal) : '—'}`}</Text>
                   <Text style={s.linhaSub}>{a.ehParada ? (hora ? 'A rota se ajusta em volta do horário combinado' : 'A hora sai do caminho') : 'sem posição na rota'}</Text>
-                  <Text style={s.linha}>{(vaiAoCockpit(client) || funil.criar) && a.ehParada ? `Planejamento do Cockpit · ${diaFinal ? rotuloDoDia(diaFinal) : '—'} · ${a.rotulo}` : a.ehParada ? 'Sem negócio nem conta-alvo: fica na rota do app' : `Agenda do app · Ligar · ${diaFinal ? rotuloDoDia(diaFinal) : '—'}`}</Text>
+                  <Text style={s.linha}>{(vaiAoCockpit(client) || funil.criar) && a.ehParada ? `Planejamento do Cockpit · ${diaFinal ? rotuloDoDia(diaFinal) : '—'} · ${rotuloDaAcao(a.id, reativacao)}` : a.ehParada ? 'Sem negócio nem conta-alvo: fica na rota do app' : `Agenda do app · Ligar · ${diaFinal ? rotuloDoDia(diaFinal) : '—'}`}</Text>
                   {vaiAoCockpit(client) && a.ehParada && <Text style={s.linhaSub}>{`Propósito na grade: ${propositoDaAcao(acao, contaAlvo)}${antes && antes.dia !== escolhido ? ` · sai de ${nomeDoDia(antes.dia)}` : ''}`}</Text>}
                   {funil.criar && <Text style={s.linha}>Negócio novo em Prospecção no HubSpot, no seu nome</Text>}
                   {!client.id_hubspot && !funil.criar && !!funil.motivo && <Text style={s.linhaSub}>{`Não entra no funil: ${funil.motivo}`}</Text>}

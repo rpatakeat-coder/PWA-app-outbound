@@ -1,5 +1,5 @@
 // Teste do plano único. Roda: npx tsx src/utils/acoesDoPlano.teste.ts
-import { ACOES, LIMITE_DO_DIA, acaoDoProposito, acaoSugerida, casarCompromisso, diaComEspaco, diaSugerido, nomeNormalizado, propositoDaAcao } from './acoesDoPlano';
+import { ACOES, LIMITE_DO_DIA, acaoDoProposito, acaoSugerida, ehReativacao, rotuloDaAcao, casarCompromisso, diaComEspaco, diaSugerido, nomeNormalizado, propositoDaAcao } from './acoesDoPlano';
 import { ETAPA } from './fichaDeRua';
 
 let falhas = 0;
@@ -11,6 +11,14 @@ ok(propositoDaAcao('demo', false) === 'Avançar o funil' && propositoDaAcao('cob
 ok(acaoDoProposito('nova') === 'prosp' && acaoDoProposito('relac') === 'rel' && acaoDoProposito(null) === null, 'faixa do Cockpit sem chip: o chip sai do propósito');
 
 ok(acaoSugerida({ etapa: null, tipoPino: 'alvo', cliente: false }).id === 'prosp', 'conta-alvo → prospecção');
+// reativação (30/11/26): ex-cliente, Reciclagem e Perdido não são "conta-alvo" nem "prospecção"
+ok(acaoSugerida({ etapa: null, tipoPino: 'ex', cliente: false }).motivo === 'Ex-cliente → Visita de reativação', 'ex-cliente → reativação');
+ok(acaoSugerida({ etapa: ETAPA.reciclagem, tipoPino: 'lead', cliente: false }).motivo === 'Reciclagem → Visita de reativação', 'Reciclagem → reativação');
+ok(acaoSugerida({ etapa: ETAPA.perdido, tipoPino: 'lead', cliente: false }).id === 'prosp', 'Perdido → reativação, guardada como prosp');
+ok(acaoSugerida({ etapa: null, tipoPino: 'lead', cliente: false }).motivo === 'Ainda sem negócio → Visita de prospecção', 'lead sem negócio não é chamado de conta-alvo');
+ok(ehReativacao({ etapa: null, tipoPino: 'ex' }) && ehReativacao({ etapa: null, tipoPino: null, status: 'churn' }) && !ehReativacao({ etapa: ETAPA.visita, tipoPino: 'lead' }), 'quem é lead de reativação');
+ok(rotuloDaAcao('prosp', true) === 'Visita de reativação' && rotuloDaAcao('prosp', false) === 'Visita de prospecção', 'o nome do chip muda só na prospecção');
+ok(rotuloDaAcao('demo', true) === 'Demo' && rotuloDaAcao('xx', true) === null, 'os outros chips não mudam');
 ok(acaoSugerida({ etapa: ETAPA.visita, tipoPino: null, cliente: false }).id === 'follow', 'Visita → follow-up');
 ok(acaoSugerida({ etapa: ETAPA.demo, tipoPino: null, cliente: false }).motivo === 'Demo/Proposta → Demo', 'Demo/Proposta → Demo, com o motivo');
 ok(acaoSugerida({ etapa: ETAPA.pagamento, tipoPino: null, cliente: false }).id === 'cobrar', 'Ag. Pagamento → cobrar');

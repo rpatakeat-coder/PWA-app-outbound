@@ -56,11 +56,31 @@ export function acaoDoProposito(p: string | null | undefined): AcaoId | null {
   }
 }
 
-/** O sugerido pela etapa (§4.2): conta-alvo → prospecção; Visita → follow-up; Decisor/Demo →
- *  Demo; Negociação → follow-up; Ag. Pagamento → cobrar; cliente → relacionamento. */
+/* REATIVAÇÃO (30/11/26, Julyan: "nos leads de reativação tem que ser reativação ali, não visita de
+   prospecção"). Medido: o MR GOURMET, ex-cliente (status churn), saía como "Conta-alvo → Visita de
+   prospecção", porque todo pino sem etapa caía em conta-alvo. Reativação é o ex-cliente e o negócio
+   que voltou de Reciclagem ou de Perdido. O que o banco guarda continua 'prosp' (a coluna tem lista
+   fechada, 0175, e o Planejamento do Cockpit lê o mesmo id): muda o NOME que o executivo lê. */
+export function ehReativacao(p: { etapa: string | null; tipoPino: string | null; status?: string | null }): boolean {
+  return p.tipoPino === 'ex' || p.status === 'churn' || p.etapa === ETAPA.reciclagem || p.etapa === ETAPA.perdido;
+}
+/** O nome do chip para este lead: a visita de prospecção de um lead de reativação é "Visita de reativação". */
+export function rotuloDaAcao(id: string | null | undefined, reativacao: boolean): string | null {
+  const a = acaoPorId(id);
+  if (!a) return null;
+  return a.id === 'prosp' && reativacao ? 'Visita de reativação' : a.rotulo;
+}
+
+/** O sugerido pela etapa (§4.2): ex-cliente, Reciclagem e Perdido → reativação; conta-alvo →
+ *  prospecção; Visita → follow-up; Decisor/Demo → Demo; Negociação → follow-up; Ag. Pagamento →
+ *  cobrar; cliente → relacionamento. */
 export function acaoSugerida(p: { etapa: string | null; tipoPino: string | null; cliente: boolean }): { id: AcaoId; motivo: string } {
   if (p.cliente || p.tipoPino === 'cliente') return { id: 'rel', motivo: 'Cliente Takeat → Visita de relacionamento' };
-  if (p.tipoPino === 'alvo' || !p.etapa) return { id: 'prosp', motivo: 'Conta-alvo → Visita de prospecção' };
+  if (p.tipoPino === 'ex') return { id: 'prosp', motivo: 'Ex-cliente → Visita de reativação' };
+  if (p.etapa === ETAPA.reciclagem) return { id: 'prosp', motivo: 'Reciclagem → Visita de reativação' };
+  if (p.etapa === ETAPA.perdido) return { id: 'prosp', motivo: 'Perdido → Visita de reativação' };
+  if (p.tipoPino === 'alvo') return { id: 'prosp', motivo: 'Conta-alvo → Visita de prospecção' };
+  if (!p.etapa) return { id: 'prosp', motivo: 'Ainda sem negócio → Visita de prospecção' };
   switch (p.etapa) {
     case ETAPA.prospeccao: return { id: 'prosp', motivo: 'Prospecção → Visita de prospecção' };
     case ETAPA.visita: return { id: 'follow', motivo: 'Visita → Follow-up' };

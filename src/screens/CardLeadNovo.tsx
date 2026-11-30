@@ -25,7 +25,7 @@ import { supabase } from '../integrations/supabase/client';
 import { IconClose as SiClose } from '../components/icons';
 import ArmasDoNegocio from '../components/ArmasDoNegocio';
 import { useOndeNoPlano } from '../hooks/useOndeNoPlano';
-import { acaoPorId } from '../utils/acoesDoPlano';
+import { ehReativacao, rotuloDaAcao } from '../utils/acoesDoPlano';
 import type { OndeEsta } from '../utils/planoDoPino';
 
 export { distanciaTexto };
@@ -403,16 +403,16 @@ function nomeDoDiaDoPlano(iso: string): string {
   const amanha = new Date(Date.parse(`${hoje}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
   return iso === hoje ? 'hoje' : iso === amanha ? 'amanhã' : SEMANA_LONGA[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 }
-export function textoDoPlano(onde: OndeEsta | null): string {
+export function textoDoPlano(onde: OndeEsta | null, reativacao = false): string {
   if (!onde) return 'Ainda não está no plano';
-  const a = acaoPorId(onde.acao);
-  if (onde.feita) return `Feito ${nomeDoDiaDoPlano(onde.dia)}${a ? ` · ${a.rotulo}` : ''}`;
-  return `No plano de ${nomeDoDiaDoPlano(onde.dia)} · ${onde.ordem}ª parada${a ? ` · ${a.rotulo}` : ''}${onde.hora ? ` ${onde.hora} com cadeado` : ''}`;
+  const a = rotuloDaAcao(onde.acao, reativacao);
+  if (onde.feita) return `Feito ${nomeDoDiaDoPlano(onde.dia)}${a ? ` · ${a}` : ''}`;
+  return `No plano de ${nomeDoDiaDoPlano(onde.dia)} · ${onde.ordem}ª parada${a ? ` · ${a}` : ''}${onde.hora ? ` ${onde.hora} com cadeado` : ''}`;
 }
 
 function AcaoPrincipal({ d, a }: { d: DadosCardNovo; a: AcoesCardNovo }) {
   const { lido, onde } = useOndeNoPlano(d.uid, d.client.id);
-  const status = lido ? textoDoPlano(onde) : null;
+  const status = lido ? textoDoPlano(onde, ehReativacao({ etapa: null, tipoPino: d.pino.tipo, status: d.client.status }) || !!d.pino.reciclagem || d.pino.temp === 'X') : null;
   const linha = status ? <Text style={[s.statusPlano, onde && !onde.feita && s.statusPlanoNo]} numberOfLines={2}>{status}</Text> : null;
   return <View style={{ gap: 6 }}>{linha}<BotaoCheguei d={d} a={a} /></View>;
 }
@@ -760,7 +760,7 @@ export function BlocosDaRua({ d }: { d: DadosCardNovo }) {
 function BotoesDaRua({ d, a }: { d: DadosCardNovo; a: AcoesCardNovo }) {
   const c = d.client;
   const { lido, onde } = useOndeNoPlano(d.uid, d.client.id);
-  const status = lido ? textoDoPlano(onde) : null;
+  const status = lido ? textoDoPlano(onde, ehReativacao({ etapa: null, tipoPino: d.pino.tipo, status: d.client.status }) || !!d.pino.reciclagem || d.pino.temp === 'X') : null;
   return (
     <View style={{ gap: 6 }}>
       {status ? <Text style={[s.statusPlano, onde && !onde.feita && s.statusPlanoNo]} numberOfLines={2}>{status}</Text> : null}
