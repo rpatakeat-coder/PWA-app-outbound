@@ -378,11 +378,11 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
                   {!client.id_hubspot && !funil.criar && !!funil.motivo && <Text style={s.linhaSub}>{`Não entra no funil: ${funil.motivo}`}</Text>}
                   {passo.voltaParaProspeccao && <Text style={s.linha}>{`Volta de ${ROTULO_ETAPA[etapaCodigo ?? ''] ?? 'fora do funil'} para Prospecção no HubSpot`}</Text>}
                   {!!passo.alvo && <Text style={s.linha}>{`Sobe para ${ROTULO_ETAPA[passo.alvo]} · a próxima tela pede o que faltar`}</Text>}
-                  <Text style={s.linha}>{passo.semCrm ? `${client.status === 'churn' ? 'Ex-cliente sem negócio no seu funil' : 'Cliente Takeat'}: fica no plano do app, nada novo no HubSpot` : !hora ? (funil.criar ? 'Sem hora: só o negócio vai ao HubSpot' : 'Sem hora: nada novo no HubSpot') : terNegocio ? `HubSpot · ${a.hubspot} ${diaFinal ? rotuloDoDia(diaFinal).slice(4) : ''} ${hora}` : 'Sem negócio no HubSpot: a hora fica só no plano'}</Text>
+                  <Text style={s.linha}>{passo.semCrm ? `${client.status === 'churn' ? 'Ex-cliente sem negócio no seu funil' : 'Cliente Takeat'}: fica no plano do app, nada novo no HubSpot` : !terNegocio ? 'Sem negócio no HubSpot: fica só no plano' : !hora ? `HubSpot · ${a.hubspot} ${diaFinal ? rotuloDoDia(diaFinal).slice(4) : ''}, marcada às 09:00` : terNegocio ? `HubSpot · ${a.hubspot} ${diaFinal ? rotuloDoDia(diaFinal).slice(4) : ''} ${hora}` : 'Sem negócio no HubSpot: a hora fica só no plano'}</Text>
                   <Text style={s.linhaSub}>{passo.semCrm ? 'o negócio dele é do Onboarding/Sucesso, fora do funil do Field'
                     : antes && antes.dia !== escolhido && client.id_hubspot
                     ? `a tarefa aberta de ${nomeDoDia(antes.dia)}, se houver, vai junto para ${nomeDoDia(escolhido)}`
-                    : !hora ? `com hora, vira ${a.hubspot}` : 'vira o próximo passo do negócio'}</Text>
+                    : !hora && terNegocio ? 'sem hora combinada, 09:00 é só a marca: a rota decide a hora de verdade' : 'vira o próximo passo do negócio'}</Text>
                 </View>
               </>
             )}

@@ -5223,6 +5223,9 @@ function MainApp() {
   /* O PASSO LEVA À ETAPA (30/11/26): a Demo marcada pede a folha "Antes da Demo" assim que o
      "Marcar o próximo passo" fecha. Fica aqui até o fechar (um Painel de cada vez). */
   const subirDepoisDoPlanoRef = useRef<{ client: Client; etapaAtual: string | null; destino: string; preenchido: Record<string, string> } | null>(null);
+  /* a etapa que o passo acabou de mudar (Perdido → Prospecção): a ficha que reabre já mostra a nova.
+     Medido em 30/11/26: o HubSpot dizia Prospecção e a ficha reaberta ainda dizia Perdido. */
+  const etapaDepoisDoPlanoRef = useRef<string | null>(null);
   const codigoDaEtapa = (c: Client): string | null => {
     if (!contextoPino) return null;
     const chave = textoNormalizado(c.etapa);
@@ -10504,13 +10507,18 @@ function MainApp() {
           tipoPino={porNoPlanoPara.tipoPino}
           cor={porNoPlanoPara.cor}
           acaoInicial={porNoPlanoPara.acao}
-          onEtapaMudou={(c, codigo, antes) => aplicarEtapaNoLead(c.id, codigo, undefined, antes ? ROTULO_ETAPA[antes] ?? null : null)}
+          onEtapaMudou={(c, codigo, antes) => {
+            etapaDepoisDoPlanoRef.current = ROTULO_ETAPA[codigo] ?? null;
+            aplicarEtapaNoLead(c.id, codigo, undefined, antes ? ROTULO_ETAPA[antes] ?? null : null);
+          }}
           onSubirEtapa={(p) => { subirDepoisDoPlanoRef.current = p; }}
           onFechar={() => {
             /* A FICHA VOLTA (auditoria 29/10/26): abrirPorNoPlano fecha a ficha do lead antes de abrir
                (o history.back do Painel mataria a folha nova), e o Cancelar deixava o executivo no
                mapa vazio, sem o lead que ele estava olhando. No mapa, ela reabre depois do fechar. */
-            const c = porNoPlanoPara.client;
+            const etapaNova = etapaDepoisDoPlanoRef.current;
+            etapaDepoisDoPlanoRef.current = null;
+            const c = etapaNova ? { ...porNoPlanoPara.client, etapa: etapaNova } : porNoPlanoPara.client;
             const subir = subirDepoisDoPlanoRef.current;
             subirDepoisDoPlanoRef.current = null;
             setPorNoPlanoPara(null);
