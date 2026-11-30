@@ -55,6 +55,33 @@ const CACHE: { assinatura: string | null; fontes: Record<string, unknown> | null
 const PIPELINE_FIELD_SALES = '916011864';
 // As colunas de desfecho: ordenadas por "quando foi" (mais recente primeiro).
 const FECHADAS: string[] = [STAGES.perdido, STAGES.ganho1, STAGES.ganho2];
+/* ══ RECICLAGEM AO VIVO (30/11/2026, Julyan: "ele jogou um lead pra reciclagem e não foi pro funil
+   dele de reciclagem... não quero nenhum delay") ══════════════════════════════════════════════════
+   Medido no Silva's Restaurante: o HubSpot recebeu a Reciclagem às 15:31:24, e a releitura ao vivo
+   respondia `fora: true`, porque montarCardDoEspelho só conhece as etapas abertas e as fechadas. O
+   Cockpit então TIRAVA o cartão da tela, e ele só voltava na coluna Reciclagem na carga seguinte do
+   robô (até 2 h; na segunda, o da sexta).
+   Reciclagem é coluna lateral do Meu funil e vem de hub.leadsReciclagem. Este é o MESMO formato da
+   linha que o robô monta (scripts/fetch-hubspot.js, leadsReciclagem): a tela não distingue quem a
+   escreveu. `dias` conta da entrada na etapa; sem a data, zero (acabou de entrar). */
+function coordenadaOuNula(v: unknown): number | null {
+  const x = typeof v === 'number' ? v : parseFloat(String(v ?? ''));
+  return Number.isFinite(x) && x !== 0 ? x : null;
+}
+function montarCardReciclagem(id: string, p: Record<string, any>, nomes: Record<string, string>) {
+  const entrou = Date.parse(String(p['hs_v2_date_entered_' + STAGES.reciclagem] || ''));
+  const dias = Number.isFinite(entrou) ? Math.max(0, Math.floor((Date.now() - entrou) / 86400000)) : 0;
+  const dono = p.hubspot_owner_id ? String(p.hubspot_owner_id) : null;
+  return {
+    name: p.dealname || 'Sem nome', dealname: p.dealname || 'Sem nome', id: String(id), dias,
+    vendedor: (dono && nomes[dono]) || '—', ownerId: dono,
+    bairro: p.bairro || null, cidade: p.cidade || null,
+    lat: coordenadaOuNula(p.latitude), lng: coordenadaOuNula(p.longitude),
+    cep: p.cep || null, logradouro: p.logradouro || null, numero: p.numero || null,
+    stageId: STAGES.reciclagem, stage: 'Reciclagem', valor: Math.round(parseFloat(String(p.amount ?? '')) || 0),
+  };
+}
+
 async function aplicarEspelho(svc: any, fontes: any, desde: string | null, equipe: any[]) {
   const hub = fontes && fontes.hubspot;
   if (!hub || !desde) return null;
@@ -78,6 +105,9 @@ async function aplicarEspelho(svc: any, fontes: any, desde: string | null, equip
   }));
   const cfg = CONFIG.valores && CONFIG.valores.temperatura;
   let negocios = 0;
+  // as duas listas laterais de Reciclagem (todos; e os parados há 60+ dias), copiadas para esta resposta
+  let recic: any[] | null = Array.isArray(hub.leadsReciclagem) ? (hub.leadsReciclagem as any[]).slice() : null;
+  let recic60: any[] | null = Array.isArray(hub.leadsReciclagem60) ? (hub.leadsReciclagem60 as any[]).slice() : null;
   for (const e of negs) {
     if (e.pipeline && e.pipeline !== PIPELINE_FIELD_SALES) continue;
     if (!nomes[String(e.owner_id)]) continue;
@@ -90,6 +120,23 @@ async function aplicarEspelho(svc: any, fontes: any, desde: string | null, equip
     }
     const st = String(e.dealstage || '');
     const p = e.props || {};
+    // Reciclagem: sai das listas onde estava e, se é lá que o negócio está agora, entra de novo
+    const idE = String(e.deal_id);
+    const antigoRecic = recic ? recic.find((c: any) => String(c && c.id) === idE) : null;
+    const estavaNaRecic = !!antigoRecic;
+    if (st === STAGES.reciclagem) {
+      // JÁ ESTAVA NA LISTA DO ROBÔ: fica como está. O espelho não guarda a data de entrada na
+      // Reciclagem, então remontar a linha zeraria os dias e tiraria o negócio dos "60+ dias".
+      if (antigoRecic) { if (antigo) negocios++; continue; }
+      const cr = montarCardReciclagem(idE, p, nomes);
+      (recic = recic || []).push(cr);
+      if (cr.dias >= 60) (recic60 = recic60 || []).push(cr);
+      negocios++;
+      continue;
+    }
+    if (recic) recic = recic.filter((c: any) => String(c && c.id) !== idE);
+    if (recic60) recic60 = recic60.filter((c: any) => String(c && c.id) !== idE);
+    if (estavaNaRecic) negocios++;
     let card: any = montarCardDoEspelho(String(e.deal_id), st, p, e.tarefas || [], nomes, cfg);
     // COLUNA FECHADA TEM JANELA NO ROBÔ (datas de corte): só entra por aqui quem já estava
     // no funil do snapshot ou fechou DEPOIS dele — nunca uma venda ou perda antiga só
@@ -126,7 +173,7 @@ async function aplicarEspelho(svc: any, fontes: any, desde: string | null, equip
   }
   if (!negocios && !agenda) return null;
   return {
-    fontes: { ...fontes, hubspot: { ...hub, funilLeads: funil, agenda: { ...(hub.agenda || {}), itens } } },
+    fontes: { ...fontes, hubspot: { ...hub, funilLeads: funil, ...(recic ? { leadsReciclagem: recic } : {}), ...(recic60 ? { leadsReciclagem60: recic60 } : {}), agenda: { ...(hub.agenda || {}), itens } } },
     contagem: { negocios, agenda, desde },
   };
 }
@@ -294,6 +341,8 @@ Deno.serve(async (req) => {
       if (!nomes[String(e.owner_id)]) return { id, fora: true };
       if ((REALIZADO as any).ehNegocioExcluido({ id, properties: e.props || {} })) return { id, fora: true };
       const st = String(e.dealstage || '');
+      // Reciclagem não é "fora": é a coluna lateral do Meu funil, e o cartão vai para ela
+      if (st === STAGES.reciclagem) return { id, stageId: st, fechada: false, atualizadoEm: e.atualizado_em, card: removerNulosRecursivo(montarCardReciclagem(id, e.props || {}, nomes)) };
       const card = montarCardDoEspelho(id, st, e.props || {}, e.tarefas || [], nomes, cfg);
       if (!card) return { id, fora: true };
       return { id, stageId: st, fechada: FECHADAS.includes(st), atualizadoEm: e.atualizado_em, card: removerNulosRecursivo(card) };
