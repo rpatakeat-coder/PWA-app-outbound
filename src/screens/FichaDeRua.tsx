@@ -170,7 +170,15 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
   const { profile } = useAuth();
   const queryClient = useQueryClient();
   const eu = { idHubspot: profile?.id_hubspot ?? ownerId ?? null, nome: profile?.full_name ?? null };
-  const funil = decidirProspeccao(client, eu, donoColega);
+  /* O NEGÓCIO DO PINO PODE NÃO SER DO FIELD (30/11/26). Cliente ativo e ex-cliente guardam o negócio
+     de Onboarding/Sucesso; a nota da visita e o próximo passo iam para ele e o servidor recusava
+     ("não pertence ao pipeline Field Sales"): a ficha mostrava "falhou" numa visita que estava certa.
+     Sem etapa do Field, a ficha trata o pino como SEM negócio: a visita do cliente ativo fica no
+     app, e a do ex-cliente cria o negócio de reativação em Prospecção (a mesma regra do "Marcar o
+     próximo passo"). */
+  const negocioDeFora = (client.status === 'cliente' || client.status === 'churn') && !etapaAtual;
+  const reativar = negocioDeFora && client.status === 'churn';
+  const funil = decidirProspeccao(client, eu, donoColega, { reativar });
   const [vaiProFunil, setVaiProFunil] = useState(true);
 
   /*  TROCAR LOJA ↔ CONTATO (Julyan, 28/10/26: "erram o nome da loja e colocam o nome do
@@ -193,7 +201,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
 
   const nome = lojaAtual || contatoAtual || 'Lead';
   const temTelefone = !!client.telefone?.trim();
-  const dealId = client.id_hubspot ? String(client.id_hubspot) : null;
+  const dealId = client.id_hubspot && !negocioDeFora ? String(client.id_hubspot) : null;
 
   useEffect(() => {
     if (!visivel) return;
@@ -398,7 +406,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
       catch (err) { lista.push({ rotulo: 'Cadastro do lead', estado: ehErroDeRede(err) ? 'fila' : 'falhou', detalhe: String((err as Error)?.message ?? err) }); }
     }
     if (!dealId && (p.notaSemNegocio || p.passoSemNegocio)) {
-      const g = await entrarEmProspeccao(client, eu, donoColega);
+      const g = await entrarEmProspeccao(client, eu, donoColega, { reativar });
       if ((g.criado || g.jaTinha) && g.client.id_hubspot) {
         /* jaTinha: o check-in da conta-alvo criou o negócio enquanto a ficha estava aberta; nota e
            passo vão para ele, e a etapa dele (já em Visita) não volta para Prospecção na tela */
@@ -417,7 +425,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
           catch (err) { lista.push({ rotulo: rot, estado: 'falhou', detalhe: String((err as Error)?.message ?? err) }); }
         }
       } else lista.push({ rotulo: 'Negócio em Prospecção', estado: 'falhou', detalhe: g.aviso ?? 'o HubSpot não criou o negócio' });
-    } else if (!dealId) lista.push({ rotulo: 'HubSpot', estado: 'pulado', detalhe: funil.motivo ?? 'este lead ainda não tem negócio no HubSpot' });
+    } else if (!dealId) lista.push({ rotulo: 'HubSpot', estado: 'pulado', detalhe: negocioDeFora && client.status === 'cliente' ? 'cliente Takeat: a visita fica registrada no app' : funil.motivo ?? 'este lead ainda não tem negócio no HubSpot' });
     /* os degraus vão em ordem: se um é recusado, os de cima não têm como subir */
     let degrauFalhou = false;
     let degrauNaFila = false;
@@ -877,7 +885,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                         <Text style={[s.fatoValor, { flex: 1 }]}>{`Hoje, ${diaMes(hoje)} · agora`}</Text>
                       </View>
                     )}
-                    {!dealId && <Text style={s.ajuda}>{funil.criar && vaiProFunil ? 'Sem negócio no HubSpot: ele nasce em Prospecção ao salvar; a etapa sobe depois, no negócio.' : 'Sem negócio no HubSpot: a visita grava, a etapa fica para quando ele existir.'}</Text>}
+                    {!dealId && <Text style={s.ajuda}>{funil.criar && vaiProFunil ? 'Sem negócio no HubSpot: ele nasce em Prospecção ao salvar; a etapa sobe depois, no negócio.' : negocioDeFora && client.status === 'cliente' ? 'Cliente Takeat: a visita grava no app; o negócio dele é do Onboarding/Sucesso, fora do funil do Field.' : 'Sem negócio no HubSpot: a visita grava, a etapa fica para quando ele existir.'}</Text>}
                   </>
                 )}
 
