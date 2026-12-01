@@ -43,7 +43,7 @@ const ETAPAS: Record<string, string> = {
   '1395880470': 'Conversa com decisor',
   '1395880471': 'Demo/Proposta',
   '1395880472': 'Negociação',
-  '1395880473': 'Pagamento',
+  '1395880473': 'Ag. Pagamento', // mesmo rótulo do espelho e do gatilho 0135
 };
 const PROPS = [
   'dealname', 'dealstage', 'hubspot_owner_id', 'latitude', 'longitude', 'logradouro',
@@ -82,7 +82,7 @@ const tel = (v: unknown): string | null => {
 // nome comparável: sem acento, sem pontuação e sem as palavras que todo restaurante tem
 const VAZIAS = new Set(['restaurante', 'bar', 'e', 'de', 'do', 'da', 'dos', 'das', 'o', 'a', 'mcz', 'lanchonete', 'cafe', 'pizzaria', 'hamburgueria', 'the']);
 const tokensDoNome = (n: string | null | undefined) => new Set(String(n ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  .replace(/[^a-z0-9 ]+/g, ' ').split(/s+/).filter((t) => t.length > 1 && !VAZIAS.has(t)));
+  .replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((t) => t.length > 1 && !VAZIAS.has(t)));
 const nomesParecidos = (a: string | null | undefined, b: string | null | undefined) => {
   const A = tokensDoNome(a), B = tokensDoNome(b);
   if (!A.size || !B.size) return false;
@@ -189,8 +189,7 @@ Deno.serve(async (req) => {
      só chegava ao mapa quando o robô publicava o snapshot (até 2 h; nada no fim de semana). Esta rodada já
      lê todos os negócios ativos com a etapa: o pino que diverge recebe o rótulo (os mesmos do gatilho
      etapa_do_pino_pelo_snapshot). Mexido no app nos últimos 10 min não é tocado (o app pode estar à frente). */
-  const ROTULO: Record<string, string> = { ...ETAPAS, '1395880473': 'Ag. Pagamento' };
-  const etapaDoDeal = new Map(negocios.map((d) => [String(d.id), ROTULO[String(d.properties?.dealstage ?? '')] ?? null]));
+  const etapaDoDeal = new Map(negocios.map((d) => [String(d.id), ETAPAS[String(d.properties?.dealstage ?? '')] ?? null]));
   const dezMin = Date.now() - 10 * 60 * 1000;
   const porRotulo = new Map<string, string[]>();
   for (const c of pinosDoMapa) {
@@ -306,7 +305,7 @@ Deno.serve(async (req) => {
       if (!dryRun) {
         const { error } = await svc.from('clients').update({
           id_hubspot: id, url_hubspot: `https://app.hubspot.com/contacts/${PORTAL}/record/0-3/${id}`,
-          etapa: ROTULO[String(p.dealstage ?? '')] ?? null, is_archived: false,
+          etapa: ETAPAS[String(p.dealstage ?? '')] ?? null, is_archived: false,
         }).eq('id', dup.id).is('id_hubspot', null);
         if (error) { erros.push({ ...resumo, erro: `ligar ao pino: ${error.message}` }); continue; }
       }
