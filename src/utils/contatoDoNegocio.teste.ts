@@ -27,6 +27,9 @@ confere('nome da casa sem acento e caixa diferente também é a casa',
 confere('lixo do CRM não é gente',
   escolherContato([{ nome: '.', cargo: null }, { nome: '-', cargo: null }], ['Bar X']),
   null);
+confere('contato com nome de gente que também é o contato do cadastro continua valendo',
+  escolherContato([{ nome: 'Giovane', cargo: null }], ['Bicho Guloso']),
+  { nome: 'Giovane', cargo: null });
 confere('sem contatos', escolherContato([], ['Bar X']), null);
 
 console.log(falhas ? `${falhas} FALHARAM` : 'TODOS PASSARAM');

@@ -58,12 +58,14 @@ export function useResponsavelECnpj(c: Client | null, ativo = true): { responsav
       return ((data as { contatos?: ContatoDoHubspot[] } | null)?.contatos ?? []) as ContatoDoHubspot[];
     },
   });
-  const doCrm = escolherContato(doHubspot.data ?? [], [c?.empresa, c?.nome]);
+  // Só o nome do RESTAURANTE é "a casa". `nome` é o contato do cadastro quando há
+  // empresa (Bicho Guloso: nome Giovane) — e esse é justamente quem queremos.
+  const doCrm = escolherContato(doHubspot.data ?? [], [c?.empresa?.trim() ? c.empresa : c?.nome]);
   const responsavel = decisor
     ? `${decisor}${papel ? ` (${papel.toLowerCase()})` : ''}`
     : doCrm?.cargo
       ? `${doCrm.nome} (${doCrm.cargo.toLowerCase()})`
-      : doData(doc.data?.socio) ?? (doCrm ? `${doCrm.nome} (contato no HubSpot)` : null);
+      : doData(doc.data?.socio) ?? (doCrm ? `${doCrm.nome} (contato)` : null);
   return { responsavel, cnpj: doc.data?.cnpj ?? null };
 }
 
