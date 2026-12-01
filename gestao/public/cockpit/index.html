@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@2f146082.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@c6a4e3ac.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "2f146082";
+  var VERSAO = "c6a4e3ac";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -60613,6 +60613,10 @@ body.tv .td-bolha{display:none;}
   .td-chat.is-pagina .td-atalhos{grid-template-columns:repeat(2,minmax(0,1fr));}
   .td-chat.is-pagina .td-msg{max-width:90%;}
 }
+
+.td-msg .td-cita{margin:6px 0;padding:8px 12px;border-left:3px solid var(--td-red);border-radius:0 10px 10px 0;background:var(--td-sub);font-weight:500;}
+
+.gv2-corpo .td-chat.is-aberto.is-pagina{height:calc(100vh - 64px);}
 </style>
 <script id="td-js">
 
@@ -60659,6 +60663,8 @@ TD.md = function (t) {
     if (lista && !item) { out += '</ul>'; lista = false; }
     if (!l) return;
     if (item) { if (!lista) { out += '<ul>'; lista = true; } out += '<li>' + negrito(l.slice(2)) + '</li>'; return; }
+     
+    if (l.charAt(0) === '>') { let k = 0; while (l.charAt(k) === '>' || l.charAt(k) === ' ') k++; out += '<p class="td-cita">' + negrito(l.slice(k)) + '</p>'; return; }
     if (l.charAt(0) === '#') { let k = 0; while (l.charAt(k) === '#') k++; out += '<p><b>' + negrito(l.slice(k).trim()) + '</b></p>'; return; }
     out += '<p>' + negrito(l) + '</p>';
   });
