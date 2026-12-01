@@ -83,7 +83,7 @@ const LIGAR: OpcaoAgora = { id: 'ligar_amanha', rotulo: 'Ligar amanhã', proximo
    data de volta e o motivo (o negócio continua com próximo passo: "Retomar contato"); "não vai comprar" vai
    para Perdido, como sempre foi. Antes as duas caíam em Perdido, e quem só não queria agora se perdia. */
 const SEM: OpcaoAgora = { id: 'sem_interesse', rotulo: 'Não vai comprar', proximo: 'sem_interesse', sub: 'vai para Perdido' };
-const RECICLAR: OpcaoAgora = { id: 'reciclagem', rotulo: 'Sem interesse agora', proximo: 'reciclagem', sub: 'Reciclagem · volta numa data' };
+const RECICLAR: OpcaoAgora = { id: 'reciclagem', rotulo: 'Sem interesse agora', proximo: 'reciclagem', sub: 'vai para Reciclagem' };
 /** Volta da Reciclagem: dias corridos; 30 vem marcado. */
 export const VOLTAS_RECICLAGEM = [30, 60, 90] as const;
 /** Atalhos do motivo da Reciclagem ("Outro" abre o texto). A validar com o time. */
