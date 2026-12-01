@@ -29,8 +29,10 @@ import {
   MOTIVOS_QUE_EXIGEM_TEXTO, PICKLIST, ROTULO_ETAPA, ROTULO_PROP, SISTEMAS,
   PROXIMOS_PARA_NEGOCIACAO, degrausDaFicha, dorDaFicha, ehVolta, escadaAte, etapaSugerida, horaLivre, horarioDaFicha, horarioParaHubspot, notaDaVisita, pedeHorarioDoDono, opcoesAgora, papelDaFicha, papelParaHubspot,
   proximoDiaUtil, proximoPassoDaFicha, rotuloSalvar, valorValido,
-  type Ficha,
+  MOTIVOS_RECICLAGEM, MOTIVO_RECICLAGEM_TERCEIRA, VOLTAS_RECICLAGEM, dataDaVolta, ondeFalta,
+  type Ficha, type OndeFalta,
 } from '../utils/fichaDeRua';
+import { STAGE_COLOR_BY_ID } from '../constants/stages';
 import { armasConhecidas, nomeDoSistema, sistemaParaGravar, type FichaArmas } from '../utils/armasDaDemo';
 import { ehRecusa, negocioAcao } from '../utils/negocioAcao';
 import { supabase } from '../integrations/supabase/client';
@@ -78,6 +80,8 @@ type Props = {
    *  fecha ela sozinha, com origem "cheguei" no Feito hoje; o Desfazer de lá reabre a tarefa e
    *  apaga o próximo passo criado aqui. Visita declarada (sem GPS) não fecha. */
   tarefaDaFila?: { tarefaId: string; negocio: string; secao: SecaoDoFeito; etapaId: string; assunto: string | null } | null;
+  /** A ficha que ficou para trás (handoff 3.7): o aviso amarelo do topo. */
+  avisoAntes?: string | null;
 };
 
 type Resultado = { rotulo: string; estado: 'ok' | 'fila' | 'falhou' | 'pulado'; detalhe?: string };
@@ -104,6 +108,18 @@ const hojeBRT = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 
 const diaMes = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 const ddmm = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) : '');
 const JANELA_DESFAZER_MS = 5000;
+/** O rótulo do botão quando falta algo, na voz do handoff (3.2): a primeira coisa que falta, na ordem da tela. */
+function faltaRotulo(onde: OndeFalta, proximo: Ficha['proximo']): string {
+  switch (onde) {
+    case 'comoFoi': return 'Falta dizer quem você encontrou';
+    case 'agora': return proximo === 'reuniao' ? 'Falta o dia da demonstração' : 'Falta escolher o que vem agora';
+    case 'hora': return 'Falta a hora';
+    case 'dia': return proximo === 'retorno' || proximo === 'negociando' ? 'Falta o dia do retorno' : 'Falta o dia da volta';
+    case 'motivo': return proximo === 'sem_interesse' ? 'Falta o motivo da perda' : 'Falta o motivo';
+    case 'texto': return 'Falta dizer o que pesou';
+    case 'volta': return 'Falta quando volta';
+  }
+}
 /** a hora de agora em Brasília, "HH:MM" (reunião de hoje só para frente) */
 const agoraHHMM = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(11, 16);
 /* rede ruim na rua: o que não chegou em 4 s não segura a ficha — ela abre com o que tem */
@@ -143,7 +159,7 @@ function montarSabido(client: Client, negocio: Record<string, unknown>, fichas: 
   };
 }
 
-export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, primeiraVisita, proxima, onFechar, onProxima, onSalvarCadastro, onEtapaMudou, onAgenda, onEmitirCobranca, declarada = false, ownerId = null, fotoProva = null, fotoNoCheckin = false, donoColega = null, tarefaDaFila = null, onSalvouDesfecho }: Props) {
+export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, primeiraVisita, proxima, onFechar, onProxima, onSalvarCadastro, onEtapaMudou, onAgenda, onEmitirCobranca, declarada = false, ownerId = null, fotoProva = null, fotoNoCheckin = false, donoColega = null, tarefaDaFila = null, onSalvouDesfecho, avisoAntes = null }: Props) {
   const [f, setF] = useState<Ficha>(FICHA_VAZIA);
   const [opcao, setOpcao] = useState<string | null>(null);
   const [completar, setCompletar] = useState(false);
@@ -162,6 +178,12 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
   /* a visita de retorno já abre com "falei com quem decide" marcado; tocou no "Como foi", o app não marca mais */
   const tocouComoFoi = useRef(false);
   const [comoFoiAuto, setComoFoiAuto] = useState(false);
+  /* O BOTÃO LEVA AO QUE FALTA (handoff 3.2, 01/12/26): rola até o campo e acende um contorno por 1,6 s */
+  const rolagem = useRef<ScrollView | null>(null);
+  const posicoes = useRef<Partial<Record<OndeFalta, number>>>({});
+  const [destaque, setDestaque] = useState<OndeFalta | null>(null);
+  const [outroMotivoRec, setOutroMotivoRec] = useState(false);
+  const [avisoSemRetorno, setAvisoSemRetorno] = useState(false);
   const passoCriado = useRef<{ id: string | null; jaExistia: boolean } | null>(null);
   const pendente = useRef<{ campos: CamposCadastro; envios: Envio[]; foto: Blob | null; linha: LinhaFicha | null; notaSemNegocio: string | null; passoSemNegocio: Record<string, unknown> | null; timer: ReturnType<typeof setTimeout> } | null>(null);
   /* LEAD SEM NEGÓCIO ENTRA EM PROSPECÇÃO (16/10/26, Julyan: "coloque colocar em prospecção nas fichas, ele
@@ -207,7 +229,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
     if (!visivel) return;
     setF(FICHA_VAZIA); setOpcao(null); setCompletar(false); setCorrigindo({}); setOutroSistema(false); setOutraDataVolta(false);
     setOutraHora(false); setHoraTexto(''); setConfirmarSaida(false); setConfirmarSemEtapa(false); setFase('form'); setResultados([]); setPassoSalvo(null); setVaiProFunil(true);
-    tocouComoFoi.current = false; setComoFoiAuto(false);
+    tocouComoFoi.current = false; setComoFoiAuto(false); setDestaque(null); setOutroMotivoRec(false); posicoes.current = {};
     /* O QUE JÁ SE SABE, nas três fontes, cada uma com prazo: o negócio (snapshot do Cockpit e
        leitura ao vivo, que traz a etapa real), as fichas de visita e o cadastro */
     let vivo = true;
@@ -295,6 +317,11 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
   const pedeHorario = pedeHorarioDoDono(f);
   const horarioEf = horarioDaFicha(fEf);
   const toque = 1 + (f.comoFoi ? 1 : 0) + (f.proximo ? 1 : 0);
+  /* TERCEIRA VISITA SEM QUEM DECIDE (handoff 3.4): o check-in de hoje já contou em visit_count */
+  const visitas = Number(client.visit_count ?? 0);
+  const terceira = visitas >= 3 && !!f.comoFoi && f.comoFoi !== 'falou_com_decisor';
+  /* "Sem retorno" só depois de 3 tentativas em dias diferentes (handoff 3.6): a regra vira trava visível */
+  const semRetornoLiberado = visitas >= 3;
   const passoPrevisto = proximoPassoDaFicha(fEf, hoje);
   /* Completar agora: quem decide, celular, dor e sistema — "N de 4 já sabidos" */
   const sabidos = [decisorEf, celularEf, dorEf, sistemaEf].filter(Boolean).length;
@@ -342,8 +369,8 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
 
   function escolherComoFoi(id: Ficha['comoFoi']) {
     tocouComoFoi.current = true; setComoFoiAuto(false);
-    set({ comoFoi: id, proximo: null, diasReuniao: null, horaReuniao: null, motivoPerdido: null, motivoTexto: '', dataVolta: null });
-    setOpcao(null); setOutraDataVolta(false); setOutraHora(false);
+    set({ comoFoi: id, proximo: null, diasReuniao: null, horaReuniao: null, motivoPerdido: null, motivoTexto: '', dataVolta: null, voltaReciclagem: null, motivoReciclagem: '' });
+    setOpcao(null); setOutraDataVolta(false); setOutraHora(false); setOutroMotivoRec(false);
     // Maior ralo do funil: visita que não chega em quem decide. Sai com o nome.
     if (id === 'decisor_ausente') setCompletar(true);
   }
@@ -607,6 +634,14 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
       <Text style={[s.chipTexto, ativo && s.opcaoAtivaTexto]}>{rotulo}</Text>
     </Pressable>
   );
+  /* opção que ainda não vale: aparece apagada, com o porquê embaixo; tocar explica */
+  const chipDesligado = (chave: string, rotulo: string, sub: string, aoTocar: () => void) => (
+    <Pressable key={chave} accessibilityRole="button" accessibilityState={{ disabled: true }} onPress={aoTocar} style={[s.chip, s.chipDesligado]}>
+      <Text style={[s.chipTexto, s.chipTextoDesligado]}>{rotulo}</Text>
+      <Text style={s.chipSubDesligado}>{sub}</Text>
+    </Pressable>
+  );
+  const marca = (k: OndeFalta) => ({ onLayout: (e: { nativeEvent: { layout: { y: number } } }) => { posicoes.current[k] = e.nativeEvent.layout.y; } });
   const opcaoGrade = (chave: string, rotulo: string, ativo: boolean, aoTocar: () => void, sub?: string) => (
     <Pressable key={chave} accessibilityRole="button" accessibilityState={{ selected: ativo }} onPress={aoTocar}
       style={[s.opcao, sub ? s.opcaoGrande : null, ativo && s.opcaoAtiva]}>
@@ -707,7 +742,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
   /* O BOTÃO DIZ O QUE FALTA (29/10/26, "toda visita tem que ter um próximo passo"). Enquanto
      falta, ele é o lembrete — desligado, com a falta escrita nele. Completo, diz para onde a
      etapa vai. */
-  const textoSalvar = !salvar.pode ? salvar.texto : vaiAoAlvo && alvoFinal ? `Salvar · vai a ${ROTULO_ETAPA[alvoFinal]}` : demoNaoConta ? (confirmarSemEtapa ? 'Salvar mesmo assim' : 'Salvar · a etapa não muda') : 'Salvar visita';
+  const textoSalvar = !salvar.pode ? (ondeFalta(f) ? faltaRotulo(ondeFalta(f) as OndeFalta, f.proximo) : salvar.texto) : vaiAoAlvo && alvoFinal ? `Salvar · vai a ${ROTULO_ETAPA[alvoFinal]}` : demoNaoConta ? (confirmarSemEtapa ? 'Salvar mesmo assim' : 'Salvar · a etapa não muda') : 'Salvar visita';
   /* A LEGENDA SOB O BOTÃO: o executivo precisa saber que a visita já está contada ANTES de ele
      responder qualquer coisa — é isso que tira a pressa de quem acabou de bater o Cheguei. O
      que ela NÃO diz mais é que dá para sair em branco: não dá. */
@@ -715,6 +750,21 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
     const d = new Date(checkinEm);
     return Number.isNaN(d.getTime()) ? null : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   })();
+
+  function irAoQueFalta() {
+    const onde = ondeFalta(f);
+    if (!onde) return;
+    const y = posicoes.current[onde];
+    if (y != null) rolagem.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+    setDestaque(onde);
+    setTimeout(() => setDestaque((d) => (d === onde ? null : d)), 1600);
+  }
+  /* para onde o negócio vai: o último degrau que sobe, ou fica onde está */
+  const destinoEtapa = ultimo ?? etapaReal ?? null;
+  const destinoTexto = ultimo ? `Vai para ${ROTULO_ETAPA[ultimo]}` : etapaReal ? `Fica em ${ROTULO_ETAPA[etapaReal] ?? 'na etapa'}` : 'A visita grava no app';
+  const linhaDoPasso = passoPrevisto
+    ? `Próximo passo: ${passoPrevisto.texto} · ${passoPrevisto.data === hoje ? 'hoje' : diaMes(passoPrevisto.data)}${passoPrevisto.hora ? ` às ${passoPrevisto.hora}` : ''}`
+    : f.proximo === 'sem_interesse' ? 'Perdido não tem próximo passo' : null;
 
   return (
     <Modal visible={visivel} transparent animationType="slide" onRequestClose={fechar}>
@@ -740,7 +790,8 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                   <SiClose width={20} height={20} fill="var(--text-muted)" />
                 </Pressable>
               </View>
-              <ScrollView contentContainerStyle={s.corpo} keyboardShouldPersistTaps="handled">
+              <ScrollView ref={rolagem} contentContainerStyle={s.corpo} keyboardShouldPersistTaps="handled">
+                {!!avisoAntes && <Text style={s.aviso}>{avisoAntes}</Text>}
                 {editandoNomes && (
                   <View style={s.nomes}>
                     <Text style={s.nomesRotulo}>QUEM É QUEM AQUI</Text>
@@ -803,10 +854,10 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                     </Pressable>
                   </View>
                 ) : (
-                  <>
+                  <View {...marca('comoFoi')} style={[s.secaoBloco, destaque === 'comoFoi' && s.destaque]}>
                     <Text style={s.secao}>1 · COMO FOI?</Text>
                     <View style={s.grade}>{COMO_FOI.map((c) => opcaoGrade(c.id, rotuloDe(c.id, c.rotulo), false, () => escolherComoFoi(c.id)))}</View>
-                  </>
+                  </View>
                 )}
 
                 {/* "Apresentei agora" abre no lugar do resto: a grade vira uma linha com "trocar" */}
@@ -820,27 +871,34 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                   </View>
                 )}
                 {!!f.comoFoi && !apresentei && (
-                  <>
+                  <View {...marca('agora')} style={[s.secaoBloco, destaque === 'agora' && s.destaque]}>
+                    {terceira && (
+                      <Text style={s.aviso}>{`Visita ${visitas} sem falar com quem decide. Escolha como seguir.`}</Text>
+                    )}
                     <Text style={s.secao}>2 · E AGORA?</Text>
                     <View style={s.grade}>
-                      {opcoesAgora(f.comoFoi, etapaReal).map((o) => opcaoGrade(o.id, o.rotulo, opcao === o.id, () => {
+                      {opcoesAgora(f.comoFoi, etapaReal, terceira).map((o) => opcaoGrade(o.id, o.rotulo, opcao === o.id, () => {
                         setOpcao(o.id);
                         setOutraHora(false);
+                        setOutroMotivoRec(false);
                         if (o.proximo === 'apresentei' || PROXIMOS_PARA_NEGOCIACAO.includes(o.proximo)) set({ plano: f.plano || sabido?.plano || '', mrr: f.mrr || sabido?.mrr || '' });
                         set({
                           proximo: o.proximo, diasReuniao: o.dias ?? null, horaReuniao: null, motivoPerdido: o.proximo === 'sem_interesse' ? f.motivoPerdido : null,
                           /* "Voltar amanhã" já diz o dia; as outras voltas esperam o executivo escolher */
                           dataVolta: o.proximo === 'voltar_amanha' ? proximoDiaUtil(hoje, 1) : (ehVolta(o.proximo) ? f.dataVolta : null),
+                          /* Reciclagem: 30 dias já vem marcado; na terceira visita o motivo também */
+                          voltaReciclagem: o.proximo === 'reciclagem' ? (f.voltaReciclagem ?? 30) : null,
+                          motivoReciclagem: o.proximo === 'reciclagem' ? (f.motivoReciclagem || (terceira ? MOTIVO_RECICLAGEM_TERCEIRA : '')) : '',
                         });
                         if (o.proximo === 'voltar_amanha') setOutraDataVolta(false);
                       }, o.sub))}
                     </View>
-                  </>
+                  </View>
                 )}
 
                 {/* REUNIÃO HOJE: só a hora, numa linha de chips logo abaixo */}
                 {f.proximo === 'reuniao' && f.diasReuniao === 0 && (
-                  <>
+                  <View {...marca('hora')} style={[s.secaoBloco, destaque === 'hora' && s.destaque]}>
                     <Text style={s.secao}>QUE HORAS?</Text>
                     <View style={s.chips}>
                       {HORAS_REUNIAO_HOJE.filter((h) => Number(h.slice(0, 2)) > new Date(Date.now() - 3 * 3600000).getUTCHours()).map((h) => chip(h, h.replace(':00', 'h'), !outraHora && f.horaReuniao === h, () => { setOutraHora(false); set({ horaReuniao: h }); }))}
@@ -850,7 +908,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                       <TextInput style={s.campo} value={horaTexto} inputMode="numeric" placeholder="ex.: 18h30" placeholderTextColor="#8B919C" maxLength={6}
                         onChangeText={(v) => { setHoraTexto(v); const h = horaLivre(v); set({ horaReuniao: h && h > agoraHHMM() ? h : null }); }} />
                     )}
-                  </>
+                  </View>
                 )}
 
                 {/* APRESENTEI AGORA / FECHOU / NEGOCIANDO: o que falta de Decisor (só o que falta), plano, MRR */}
@@ -890,7 +948,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                 )}
 
                 {ehVolta(f.proximo) && (
-                  <>
+                  <View {...marca('dia')} style={[s.secaoBloco, destaque === 'dia' && s.destaque]}>
                     <Text style={s.secao}>{f.proximo === 'retorno' || f.proximo === 'negociando' ? 'QUANDO É O RETORNO?' : 'QUANDO VOLTAR?'}</Text>
                     <View style={s.chips}>
                       {DIAS_VOLTA.map((d) => {
@@ -909,7 +967,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                           + ([0, 6].includes(new Date(`${f.dataVolta}T12:00:00Z`).getUTCDay()) ? ' · cai no fim de semana' : '')}
                       </Text>
                     )}
-                  </>
+                  </View>
                 )}
                 {pedeHorario && (
                   <>
@@ -929,15 +987,43 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                   </>
                 )}
                 {f.proximo === 'sem_interesse' && (
-                  <>
-                    <Text style={s.secao}>MOTIVO</Text>
-                    <View style={s.chips}>{MOTIVOS_PERDIDO.map((m) => chip(m.valor, m.rotulo, f.motivoPerdido === m.valor, () => set({ motivoPerdido: m.valor })))}</View>
+                  <View {...marca('motivo')} style={[s.secaoBloco, (destaque === 'motivo' || destaque === 'texto') && s.destaque]}>
+                    <Text style={s.secao}>MOTIVO DA PERDA</Text>
+                    <View style={s.chips}>{MOTIVOS_PERDIDO.map((m) => (m.valor === 'Sem retorno' && !semRetornoLiberado
+                      ? chipDesligado(m.valor, m.rotulo, 'pede 3 tentativas', () => setAvisoSemRetorno(true))
+                      : chip(m.valor, m.rotulo, f.motivoPerdido === m.valor, () => { setAvisoSemRetorno(false); set({ motivoPerdido: m.valor }); })))}</View>
+                    {avisoSemRetorno && <Text style={s.ajuda}>Sem retorno só depois de 3 tentativas em dias diferentes.</Text>}
                     {!!f.motivoPerdido && !!AJUDA_MOTIVO[f.motivoPerdido ?? ''] && <Text style={s.ajuda}>{AJUDA_MOTIVO[f.motivoPerdido ?? '']}</Text>}
                     {/* "O que pesou" (14/10/26): para todo motivo; obrigatório só nos que não se explicam sozinhos */}
                     {!!f.motivoPerdido && (
                       <TextInput style={s.campo} value={f.motivoTexto} onChangeText={(v) => set({ motivoTexto: v })} maxLength={MAX_O_QUE_PESOU}
                         placeholder={MOTIVOS_QUE_EXIGEM_TEXTO.includes(f.motivoPerdido ?? '') ? 'O que pesou (obrigatório)' : 'O que pesou (opcional)'} placeholderTextColor="#8B919C" />
                     )}
+                  </View>
+                )}
+
+                {/* SEM INTERESSE AGORA → RECICLAGEM (handoff 3.6): volta em 30/60/90 dias (30 marcado) e o motivo */}
+                {f.proximo === 'reciclagem' && (
+                  <>
+                    <View {...marca('volta')} style={[s.secaoBloco, destaque === 'volta' && s.destaque]}>
+                      <Text style={s.secao}>VOLTA QUANDO?</Text>
+                      <View style={s.chips}>
+                        {VOLTAS_RECICLAGEM.map((d) => chip('rec' + d, `${d} dias · volta ${diaMes(dataDaVolta(hoje, d))}`, f.voltaReciclagem === d, () => set({ voltaReciclagem: d })))}
+                      </View>
+                    </View>
+                    <View {...marca('motivo')} style={[s.secaoBloco, destaque === 'motivo' && s.destaque]}>
+                      <Text style={s.secao}>POR QUE AGORA NÃO?</Text>
+                      <View style={s.chips}>
+                        {f.motivoReciclagem === MOTIVO_RECICLAGEM_TERCEIRA && chip('rec-terceira', MOTIVO_RECICLAGEM_TERCEIRA, true, () => set({ motivoReciclagem: '' }))}
+                        {MOTIVOS_RECICLAGEM.map((m) => chip('recm-' + m, m, !outroMotivoRec && f.motivoReciclagem === m, () => { setOutroMotivoRec(false); set({ motivoReciclagem: m }); }))}
+                        {chip('recm-outro', 'Outro', outroMotivoRec, () => { setOutroMotivoRec(true); set({ motivoReciclagem: '' }); })}
+                      </View>
+                      {outroMotivoRec && (
+                        <TextInput style={s.campo} value={f.motivoReciclagem} onChangeText={(v) => set({ motivoReciclagem: v })} maxLength={MAX_O_QUE_PESOU}
+                          placeholder="Qual o motivo?" placeholderTextColor="#8B919C" />
+                      )}
+                      <Text style={s.ajuda}>O negócio vai para Reciclagem e volta para você na data, com o passo "Retomar contato".</Text>
+                    </View>
                   </>
                 )}
 
@@ -1007,8 +1093,19 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                     </Pressable>
                   </View>
                 )}
-                <Pressable accessibilityRole="button" disabled={!salvar.pode} style={[s.salvar, !salvar.pode && s.salvarDesligado]} onPress={aoSalvar}>
-                  <Text style={[s.salvarTexto, !salvar.pode && s.salvarTextoDesligado]}>{textoSalvar}</Text>
+                {/* O DESTINO ANTES DE SALVAR (handoff 3.1): a etapa para onde vai e o próximo passo */}
+                {salvar.pode && !!f.proximo && (
+                  <View style={s.destino}>
+                    <View style={[s.destinoPonto, { backgroundColor: STAGE_COLOR_BY_ID[destinoEtapa ?? ''] ?? 'var(--text-faint)' }]} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={s.destinoTitulo} numberOfLines={1}>{destinoTexto}</Text>
+                      {!!linhaDoPasso && <Text style={s.destinoPasso} numberOfLines={1}>{linhaDoPasso}</Text>}
+                    </View>
+                  </View>
+                )}
+                {/* NUNCA DESLIGADO (handoff 3.2): faltando algo, o botão diz o quê e leva até lá */}
+                <Pressable accessibilityRole="button" style={[s.salvar, !salvar.pode && s.salvarFalta]} onPress={salvar.pode ? aoSalvar : irAoQueFalta}>
+                  <Text style={[s.salvarTexto, !salvar.pode && s.salvarTextoFalta]}>{textoSalvar}</Text>
                 </Pressable>
                 {!salvar.pode && (
                   <Text style={s.legenda} numberOfLines={2}>
@@ -1167,6 +1264,18 @@ const s = StyleSheet.create({
   rodape: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 'max(16px, env(safe-area-inset-bottom))' as unknown as number, gap: 6, borderTopWidth: 1, borderTopColor: 'var(--border-soft)' },
   salvar: { height: 56, borderRadius: 16, backgroundColor: 'var(--vermelho-acao)', alignItems: 'center', justifyContent: 'center' },
   salvarDesligado: { backgroundColor: 'var(--surface-2)' },
+  /* faltando algo: tonal vermelho, texto vermelho (handoff 3.2) — nunca apagado */
+  salvarFalta: { backgroundColor: 'var(--tint-red)' },
+  salvarTextoFalta: { color: 'var(--tint-red-text)', fontSize: 15 },
+  destino: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 },
+  destinoPonto: { width: 12, height: 12, borderRadius: 6 },
+  destinoTitulo: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: 'var(--text)' },
+  destinoPasso: { fontSize: 12, lineHeight: 16, color: 'var(--text-muted)' },
+  secaoBloco: { gap: 10, borderRadius: 12 },
+  destaque: { outlineWidth: 2, outlineStyle: 'solid', outlineColor: 'var(--vermelho-acao)', outlineOffset: 4 } as unknown as object,
+  chipDesligado: { backgroundColor: 'transparent', borderColor: 'var(--border-soft)', paddingVertical: 4 },
+  chipTextoDesligado: { color: 'var(--text-faint)' },
+  chipSubDesligado: { fontSize: 11, color: 'var(--text-faint)' },
   salvarTexto: { fontSize: 16, fontWeight: '700', color: '#fff' },
   salvarTextoDesligado: { color: 'var(--text-muted)', fontSize: 14 },
   legenda: { fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' },

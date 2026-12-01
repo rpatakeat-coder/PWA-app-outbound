@@ -32,7 +32,7 @@ export const COMO_FOI: { id: Desfecho; rotulo: string }[] = [
    retorno num dia escolhido) e 'retorno' (vai pensar, retorno num dia escolhido). Nenhum dos
    três existe no check de fichas_de_rua.proximo: no banco vão null (ver fichaNoBanco). */
 export type Proximo = 'reuniao' | 'voltar7' | 'ligar_amanha' | 'sem_interesse' | 'voltar_horario' | 'voltar_amanha' | 'apresentei'
-  | 'fechou' | 'negociando' | 'retorno' | 'aguardando_pagamento' | 'ja_cliente';
+  | 'fechou' | 'negociando' | 'retorno' | 'aguardando_pagamento' | 'ja_cliente' | 'reciclagem';
 /* Toda volta à porta pede o DIA, escolhido por quem esteve lá: o dono que "volta à tarde"
    e o que "só segunda" não cabem num prazo fixo. Dias úteis, como a reunião. */
 export const PROXIMOS_DE_VOLTA: Proximo[] = ['voltar7', 'voltar_horario', 'voltar_amanha', 'retorno', 'negociando'];
@@ -79,7 +79,28 @@ const REUNIOES: OpcaoAgora[] = [
    está gravado em visitas_fichas e o que o Cockpit lê. */
 const VOLTAR7: OpcaoAgora = { id: 'voltar7', rotulo: 'Voltar outro dia', proximo: 'voltar7' };
 const LIGAR: OpcaoAgora = { id: 'ligar_amanha', rotulo: 'Ligar amanhã', proximo: 'ligar_amanha' };
-const SEM: OpcaoAgora = { id: 'sem_interesse', rotulo: 'Sem interesse', proximo: 'sem_interesse' };
+/* "SEM INTERESSE" VIROU DUAS SAÍDAS (01/12/26, handoff App Field): "agora não" vai para Reciclagem, com a
+   data de volta e o motivo (o negócio continua com próximo passo: "Retomar contato"); "não vai comprar" vai
+   para Perdido, como sempre foi. Antes as duas caíam em Perdido, e quem só não queria agora se perdia. */
+const SEM: OpcaoAgora = { id: 'sem_interesse', rotulo: 'Não vai comprar', proximo: 'sem_interesse', sub: 'vai para Perdido' };
+const RECICLAR: OpcaoAgora = { id: 'reciclagem', rotulo: 'Sem interesse agora', proximo: 'reciclagem', sub: 'Reciclagem · volta numa data' };
+/** Volta da Reciclagem: dias corridos; 30 vem marcado. */
+export const VOLTAS_RECICLAGEM = [30, 60, 90] as const;
+/** Atalhos do motivo da Reciclagem ("Outro" abre o texto). A validar com o time. */
+export const MOTIVOS_RECICLAGEM = ['Acabou de trocar de sistema', 'Sem verba agora', 'Vai reformar ou mudar'] as const;
+export const MOTIVO_RECICLAGEM_TERCEIRA = '3 visitas sem falar com quem decide';
+/** A data de volta da Reciclagem: hoje + N dias corridos, empurrada para o dia útil seguinte. */
+export function dataDaVolta(hoje: string, dias: number): string {
+  const d = new Date(`${hoje}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+/* TERCEIRA VISITA SEM FALAR COM QUEM DECIDE (handoff 3.4): a ficha pede uma decisão. "Mais uma visita" é o
+   "Voltar outro dia" de sempre; ligar e Reciclagem vêm primeiro. */
+const LIGAR_LUGAR: OpcaoAgora = { id: 'ligar_amanha', rotulo: 'Tentar por telefone', proximo: 'ligar_amanha', sub: 'ligar amanhã para o lugar' };
+const RECICLAR_TERCEIRA: OpcaoAgora = { id: 'reciclagem', rotulo: 'Mandar para Reciclagem', proximo: 'reciclagem', sub: 'volta numa data' };
+const MAIS_UMA: OpcaoAgora = { id: 'voltar7', rotulo: 'Mais uma visita', proximo: 'voltar7', sub: 'escolha o dia' };
 const FECHOU: OpcaoAgora = { id: 'fechou', rotulo: 'Fechou', proximo: 'fechou', sub: 'emitir a cobrança' };
 const NEGOCIANDO: OpcaoAgora = { id: 'negociando', rotulo: 'Negociando o preço', proximo: 'negociando', sub: 'vai a Negociação' };
 const RETORNO: OpcaoAgora = { id: 'retorno', rotulo: 'Vai pensar', proximo: 'retorno', sub: 'retorno no dia que escolher' };
@@ -92,16 +113,22 @@ const AGUARDANDO_PAGAMENTO: OpcaoAgora = { id: 'aguardando_pagamento', rotulo: '
    interesse" aqui — levaria um negócio ganho a Perdido. Não muda etapa nem cria tarefa. */
 const JA_CLIENTE: OpcaoAgora = { id: 'ja_cliente', rotulo: 'Já é cliente', proximo: 'ja_cliente', sub: 'visita de implantação · a etapa fica' };
 /** "E agora?" depende do "Como foi?" e, na visita de retorno, da etapa em que o negócio já está. */
-export function opcoesAgora(comoFoi: Desfecho | null, etapa: string | null = null): OpcaoAgora[] {
+export function opcoesAgora(comoFoi: Desfecho | null, etapa: string | null = null, terceiraSemDecisor = false): OpcaoAgora[] {
+  /* Reciclagem e Perdido não existem para quem já está em Reciclagem/Perdido (a visita de reativação) */
+  const fora = etapa === ETAPA.reciclagem;
+  const rec = fora ? [] : [RECICLAR];
+  if (terceiraSemDecisor && comoFoi && comoFoi !== 'falou_com_decisor') {
+    return [LIGAR_LUGAR, ...(fora ? [] : [RECICLAR_TERCEIRA]), MAIS_UMA, ...(comoFoi === 'sem_interesse' ? [SEM] : [])];
+  }
   switch (comoFoi) {
     case 'falou_com_decisor':
-      if (etapa === ETAPA.demo) return [FECHOU, NEGOCIANDO, RETORNO, VOLTAR7, SEM];
-      if (etapa === ETAPA.negociacao) return [FECHOU, RETORNO, VOLTAR7, SEM];
-      if (etapa === ETAPA.pagamento) return [AGUARDANDO_PAGAMENTO, VOLTAR7, LIGAR, SEM];
+      if (etapa === ETAPA.demo) return [FECHOU, NEGOCIANDO, RETORNO, VOLTAR7, ...rec, SEM];
+      if (etapa === ETAPA.negociacao) return [FECHOU, RETORNO, VOLTAR7, ...rec, SEM];
+      if (etapa === ETAPA.pagamento) return [AGUARDANDO_PAGAMENTO, VOLTAR7, LIGAR, ...rec, SEM];
       if (etapa === ETAPA.onboarding || etapa === ETAPA.ganho) return [JA_CLIENTE, VOLTAR7, LIGAR];
-      return [APRESENTEI, REUNIAO_HOJE, ...REUNIOES, VOLTAR7, LIGAR, SEM];
-    case 'decisor_ausente': return [{ id: 'voltar_horario', rotulo: 'Voltar no horário do dono', proximo: 'voltar_horario' }, VOLTAR7, LIGAR, SEM];
-    case 'sem_interesse': return [VOLTAR7, LIGAR, SEM];
+      return [APRESENTEI, REUNIAO_HOJE, ...REUNIOES, VOLTAR7, LIGAR, ...rec, SEM];
+    case 'decisor_ausente': return [{ id: 'voltar_horario', rotulo: 'Voltar no horário do dono', proximo: 'voltar_horario' }, VOLTAR7, LIGAR, ...rec, SEM];
+    case 'sem_interesse': return [VOLTAR7, LIGAR, ...rec, SEM];
     case 'estabelecimento_fechado': return [{ id: 'voltar_amanha', rotulo: 'Voltar amanhã', proximo: 'voltar_amanha' }, VOLTAR7, LIGAR];
     default: return [];
   }
@@ -252,6 +279,7 @@ export function etapaSugerida(p: {
   const { atual } = p;
   let alvo: string | null = null;
   if (p.proximo === 'sem_interesse') alvo = ETAPA.perdido;
+  else if (p.proximo === 'reciclagem') alvo = ETAPA.reciclagem;
   else if (p.proximo === 'apresentei') alvo = ETAPA.demo;
   else if (p.proximo === 'fechou' || p.proximo === 'negociando') alvo = ETAPA.negociacao;
   else if (p.comoFoi === 'falou_com_decisor' && p.proximo === 'reuniao') alvo = ETAPA.decisor;
@@ -260,7 +288,8 @@ export function etapaSugerida(p: {
   // Etapa desconhecida no app (pino sem etapa, snapshot sem o negócio): não
   // adivinhar. Chutar o 1º degrau pedia "origem do lead" sem campo na tela e
   // sumia com o Salvar (auditoria 26/09). O servidor sabe a etapa real.
-  if (!atual && alvo !== ETAPA.perdido) return null;
+  if (!atual && alvo !== ETAPA.perdido && alvo !== ETAPA.reciclagem) return null;
+  if (alvo === ETAPA.reciclagem) return atual === ETAPA.reciclagem ? null : alvo;
   const iAtual = atual ? ESCADA.indexOf(atual) : -1;
   // já está nela ou além (exceto Perdido, que vale de qualquer etapa)
   if (alvo !== ETAPA.perdido && iAtual >= ESCADA.indexOf(alvo) && !ISENTAS.has(atual ?? '')) return null;
@@ -381,12 +410,15 @@ export type Ficha = {
   tipoOutro: string;
   /** "O que pesou" do Sem interesse: obrigatório em MOTIVOS_QUE_EXIGEM_TEXTO. */
   motivoTexto: string;
+  /** "Sem interesse agora" (Reciclagem): volta em N dias corridos e o motivo (atalho ou texto). */
+  voltaReciclagem: number | null;
+  motivoReciclagem: string;
 };
 
 export const FICHA_VAZIA: Ficha = {
   comoFoi: null, proximo: null, diasReuniao: null, motivoPerdido: null, nomeDoLugar: '', decisor: '', papel: null,
   sistema: '', dor: null, telefone: '', tipo: null, moverEtapa: true, horario: null, horaReuniao: null, plano: '', mrr: '', dataVolta: null,
-  dorOutra: null, horarioOutro: '', papelOutro: '', tipoOutro: '', motivoTexto: '',
+  dorOutra: null, horarioOutro: '', papelOutro: '', tipoOutro: '', motivoTexto: '', voltaReciclagem: null, motivoReciclagem: '',
 };
 
 /* O valor que a ficha GRAVA (banco e nota) de cada campo com "Outro": o texto digitado no lugar
@@ -425,6 +457,23 @@ export function faltaNoProximo(f: Ficha): string | null {
   if (ehVolta(f.proximo) && !f.dataVolta) return 'o dia da volta';
   if (f.proximo === 'sem_interesse' && !f.motivoPerdido) return 'o motivo';
   if (f.proximo === 'sem_interesse' && MOTIVOS_QUE_EXIGEM_TEXTO.includes(f.motivoPerdido ?? '') && !f.motivoTexto.trim()) return 'o que pesou';
+  if (f.proximo === 'reciclagem' && !f.voltaReciclagem) return 'quando volta';
+  if (f.proximo === 'reciclagem' && !f.motivoReciclagem.trim()) return 'o motivo';
+  return null;
+}
+
+/** ONDE está o que falta, na ordem da tela: o botão "Falta …" rola até lá (handoff 3.2). */
+export type OndeFalta = 'comoFoi' | 'agora' | 'hora' | 'dia' | 'motivo' | 'texto' | 'volta';
+export function ondeFalta(f: Ficha): OndeFalta | null {
+  if (!f.comoFoi) return 'comoFoi';
+  if (!f.proximo) return 'agora';
+  if (f.proximo === 'reuniao' && f.diasReuniao === 0 && !f.horaReuniao) return 'hora';
+  if (f.proximo === 'reuniao' && f.diasReuniao == null) return 'agora';
+  if (ehVolta(f.proximo) && !f.dataVolta) return 'dia';
+  if (f.proximo === 'sem_interesse' && !f.motivoPerdido) return 'motivo';
+  if (f.proximo === 'sem_interesse' && MOTIVOS_QUE_EXIGEM_TEXTO.includes(f.motivoPerdido ?? '') && !f.motivoTexto.trim()) return 'texto';
+  if (f.proximo === 'reciclagem' && !f.voltaReciclagem) return 'volta';
+  if (f.proximo === 'reciclagem' && !f.motivoReciclagem.trim()) return 'motivo';
   return null;
 }
 
@@ -464,6 +513,8 @@ export function proximoPassoDaFicha(f: Ficha, hoje: string): { data: string; tip
   if (ehVolta(f.proximo) && !f.dataVolta) return null;
   if (f.proximo === 'voltar7') return { data: f.dataVolta as string, tipo: 'visita', texto: 'Voltar para nova visita', canal: 'visita' };
   if (f.proximo === 'ligar_amanha') return { data: proximoDiaUtil(hoje, 1), tipo: 'follow-up', texto: 'Ligar', canal: 'ligacao' };
+  /* Reciclagem: o passo é retomar o contato na data de volta (mesmo nome do Meu funil do Cockpit) */
+  if (f.proximo === 'reciclagem') return f.voltaReciclagem ? { data: dataDaVolta(hoje, f.voltaReciclagem), tipo: 'follow-up', texto: 'Retomar contato · reciclagem', canal: 'ligacao' } : null;
   if (f.proximo === 'voltar_amanha') return { data: f.dataVolta as string, tipo: 'visita', texto: 'Voltar: estava fechado', canal: 'visita' };
   if (f.proximo === 'voltar_horario') {
     /* "Outro horário": o texto digitado entra no lugar da faixa ("só sábado de manhã") */
@@ -492,7 +543,9 @@ export function notaDaVisita(f: Ficha, p: { cliente: string; ocorridoEm: string;
       f.sistema ? `sistema: ${f.sistema}` : null, tipoDaFicha(f) ? `tipo: ${tipoDaFicha(f)}` : null,
       rotuloDoHorario(horarioDaFicha(f)) ? `dono costuma estar: ${rotuloDoHorario(horarioDaFicha(f))}` : null,
       f.proximo === 'sem_interesse' && f.motivoPerdido
-        ? `sem interesse: ${f.motivoPerdido}${f.motivoTexto.trim() ? ` (${f.motivoTexto.trim().slice(0, MAX_O_QUE_PESOU)})` : ''}` : null].filter(Boolean).join(' · ') || null,
+        ? `sem interesse: ${f.motivoPerdido}${f.motivoTexto.trim() ? ` (${f.motivoTexto.trim().slice(0, MAX_O_QUE_PESOU)})` : ''}` : null,
+      f.proximo === 'reciclagem' && f.motivoReciclagem.trim()
+        ? `reciclagem: ${f.motivoReciclagem.trim().slice(0, MAX_O_QUE_PESOU)}${f.voltaReciclagem ? ` · volta em ${f.voltaReciclagem} dias` : ''}` : null].filter(Boolean).join(' · ') || null,
     proximoPasso: passo ? { canal: passo.canal, dia: passo.data, acao: passo.texto } : null,
   });
 }

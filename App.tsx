@@ -5326,7 +5326,61 @@ function MainApp() {
     fotoProva?: Blob | null;
     /** A foto de prova JÁ subiu (no check-in, ou no da mesma visita mais cedo). */
     fotoNoCheckin?: boolean;
+    /** Esta é a ficha que ficou para trás: o Cheguei em outro lugar já contou e a ficha de lá vem depois. */
+    avisoAntes?: string;
   } | null>(null);
+  /* A FICHA QUE FICOU PARA TRÁS (handoff App Field 3.7, 01/12/26): Cheguei no lugar B com a ficha do lugar A
+     sem desfecho. O check-in de B conta na hora (nada trava); abre primeiro a ficha de A, com o aviso, e a de B
+     vem logo depois que A fecha. Se A fechar sem salvar, ela volta a ser a faixa do topo do mapa. */
+  const fichaDepois = useRef<{
+    client: Client; checkinEm: string; etapaAtual: string | null; primeiraVisita: boolean; declarada?: boolean;
+    fotoProva?: Blob | null; fotoNoCheckin?: boolean;
+  } | null>(null);
+  /* fichas salvas agora: a fila do servidor ainda pode listá-las por alguns minutos — não reabrir */
+  const fichasSalvasAgora = useRef<Set<string>>(new Set());
+  /** Há ficha de OUTRO lugar sem desfecho hoje (a fila do servidor)? Abre ela antes da nova; devolve true se abriu. */
+  function abrirPendenciaAntes(nova: NonNullable<typeof fichaDepois.current>): boolean {
+    const itens = (filaNaTela.data?.itens ?? []) as Array<{ motivo: string; porque: string; dealId: string; clientId: string | null; negocio: string }>;
+    const pend = itens
+      .filter((i) => i.motivo === 'visita_sem_registro'
+        && String(i.dealId) !== String(nova.client.id_hubspot ?? '')
+        && !fichasSalvasAgora.current.has(String(i.dealId))
+        && (!i.clientId || i.clientId !== nova.client.id))
+      .map((i) => ({ dealId: i.dealId, clientId: i.clientId, nome: i.negocio, hora: (/(\d{2}:\d{2})/.exec(i.porque ?? '') ?? [])[1] ?? null }))
+      /* a mais antiga primeiro */
+      .sort((a, b) => String(a.hora ?? '99').localeCompare(String(b.hora ?? '99')))[0];
+    if (!pend) return false;
+    fichaDepois.current = nova;
+    const nomeB = nova.client.empresa?.trim() || nova.client.nome;
+    const d = new Date(nova.checkinEm);
+    const horaB = Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+    const hoje = diaBRT(new Date());
+    const visitadoEm = pend.hora && hoje ? new Date(`${hoje}T${pend.hora}:00-03:00`).toISOString() : new Date().toISOString();
+    void (async () => {
+      let c: Client | null = null;
+      try {
+        const q = pend.clientId
+          ? supabase.from('clients').select('*').eq('id', pend.clientId).maybeSingle()
+          : supabase.from('clients').select('*').eq('id_hubspot', pend.dealId).limit(1).maybeSingle();
+        const r = await comPrazo(Promise.resolve(q), 4000);
+        c = ((r as { data?: Client | null } | undefined)?.data) ?? null;
+      } catch { c = null; }
+      if (!c || c.status !== 'lead') {
+        /* não deu para abrir a de trás: a nova abre como sempre, a de trás continua na faixa */
+        const x = fichaDepois.current; fichaDepois.current = null;
+        if (x) setFichaPendente(x);
+        return;
+      }
+      const chave = textoNormalizado(c.etapa);
+      const pelaTabela = chave && contextoPino ? contextoPino.etapaDePara.get(chave) ?? null : null;
+      const peloSnapshot = contextoPino ? contextoPino.tempoPorNegocio.get(String(pend.dealId))?.etapaCodigo ?? null : null;
+      setFichaPendente({
+        client: c, checkinEm: visitadoEm, etapaAtual: pelaTabela ?? peloSnapshot, primeiraVisita: (c.visit_count ?? 0) <= 1,
+        avisoAntes: `Antes, termine esta ficha. O Cheguei em ${nomeB} já contou${horaB ? ` às ${horaB}` : ''}, e a ficha de lá abre logo depois.`,
+      });
+    })();
+    return true;
+  }
   const [desfechoPendente, setDesfechoPendente] = useState<{
     idHubspot: string;
     cliente: string;
@@ -6080,8 +6134,9 @@ function MainApp() {
           metros: userLat != null && userLon != null && client.latitude != null && client.longitude != null
             ? metrosLL({ lat: userLat, lng: userLon }, { lat: Number(client.latitude), lng: Number(client.longitude) }) : null,
         });
-        if (espera) setTimeout(() => setFichaPendente(fichaDaVisita), espera);
-        else setFichaPendente(fichaDaVisita);
+        const abrirFicha = (x: typeof fichaDaVisita) => { if (!abrirPendenciaAntes(x)) setFichaPendente(x); };
+        if (espera) setTimeout(() => abrirFicha(fichaDaVisita), espera);
+        else abrirFicha(fichaDaVisita);
       } else if (visitado.status === 'lead' && visitado.id_hubspot) {
         setDesfechoPendente({
           idHubspot: visitado.id_hubspot,
@@ -10401,10 +10456,15 @@ function MainApp() {
           onSalvouDesfecho={(info) => {
             if (Date.now() >= entrePortasAte) setEntrePortasDesde(Date.now());
             /* Hoje v3: o que a ficha salvou, para o toast que aparece quando ela fecha */
+            if (info?.dealId) fichasSalvasAgora.current.add(String(info.dealId));
             fichaSalvaV3.current = info ? { dealId: info.dealId, nome: fichaPendente.client.empresa?.trim() || fichaPendente.client.nome, dia: info.passoEm, semInteresse: info.semInteresse } : null;
           }}
           onFechar={() => {
             setFichaPendente(null); void queryClient.invalidateQueries({ queryKey: ['tarefas_crm'] }); void queryClient.invalidateQueries({ queryKey: ['client_meetings'] });
+            /* a ficha de trás fechou: agora a do Cheguei que esperava (3.7) */
+            const depois = fichaDepois.current;
+            fichaDepois.current = null;
+            if (depois) { void queryClient.invalidateQueries({ queryKey: ['fila_tarefas'] }); setTimeout(() => setFichaPendente(depois), 400); }
             /* HOJE v3 (README §4.4): depois de salvar, "Passo em sex 13 · salvo no HubSpot" (2,6 s) ou "ficou sem
                próximo passo" com os chips, que fica até a ação. Sem interesse é decisão: não pede passo. */
             const f = fichaSalvaV3.current;
@@ -10422,6 +10482,7 @@ function MainApp() {
             return it?.tarefaId ? { tarefaId: it.tarefaId, negocio: it.negocio, etapaId: it.etapaId, assunto: it.assunto ?? null, secao: secaoDoItem(it) } : null;
           })()}
           fotoNoCheckin={fichaPendente.fotoNoCheckin === true}
+          avisoAntes={fichaPendente.avisoAntes ?? null}
           // Depois da visita: a Agenda no dia do passo combinado.
           onEmitirCobranca={() => {
             // "Fechou" na visita: a ficha fecha e a cobrança abre (o negócio já está em Negociação)
