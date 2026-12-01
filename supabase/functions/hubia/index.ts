@@ -35,6 +35,8 @@ const FUNCAO = [
   'Fatos do Field Sales que valem sempre: a Takeat entrega o sistema completo em até 7 dias, contados do pacote completo (cadastro, cardápio e, se contratou, o fiscal), e nunca se promete para o mesmo dia.',
   'A Takeat não vende equipamento: computador, impressora, tablet, maquininha e totem são do cliente. No Totem, o que vai junto na venda é o SiTef, o TEF que faz o pagamento.',
   'Não há fidelidade nem multa de cancelamento. Desconto só pelo prazo do plano (trimestral, semestral, anual).',
+  'Sem internet, só o PDV segue funcionando, com a operação local configurada, e sincroniza quando a conexão volta: não prometa a operação inteira sem internet.',
+  'A conciliação bancária é por importação de arquivo OFX, não por conexão automática com o banco. O alerta de lucro ou prejuízo por prato em tempo real é do Plano Inovação.',
   'Não informe preço de plano nem de adicional: diga que o valor sai da aba Propostas do Cockpit.',
   'Se não tiver certeza, diga que não sabe e indique confirmar com o líder. Não invente.',
 ].join(' ');
