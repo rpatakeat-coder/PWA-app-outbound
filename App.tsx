@@ -7447,14 +7447,34 @@ function MainApp() {
           aoTocar={() => {
             const l = linhaDoDiaAgora;
             if (l.acao === 'desfecho' && l.alvo) {
-              /* A nota é datada NA VISITA, não no envio (DesfechoVisitaSheet). A hora vem da
-                 fila; sem ela, agora é o mais perto da verdade que dá para afirmar. */
+              /* A nota é datada NA VISITA, não no envio. A hora vem da fila; sem ela, agora é o
+                 mais perto da verdade que dá para afirmar. */
+              const alvo = l.alvo;
               const hoje = diaBRT(new Date());
-              setDesfechoPendente({
-                idHubspot: l.alvo.dealId,
-                cliente: l.alvo.nome,
-                visitadoEm: l.alvo.hora && hoje ? new Date(`${hoje}T${l.alvo.hora}:00-03:00`).toISOString() : new Date().toISOString(),
-              });
+              const visitadoEm = alvo.hora && hoje ? new Date(`${hoje}T${alvo.hora}:00-03:00`).toISOString() : new Date().toISOString();
+              /* UMA FICHA SÓ (01/12/26, auditoria do pipeline). Esta faixa abria a folha antiga
+                 "Como foi a visita?" (DesfechoVisitaSheet), com o próximo passo OPCIONAL e sem mover
+                 a etapa: era um dos caminhos por onde o negócio ficava sem passo. Agora abre a mesma
+                 ficha do Cheguei (FichaDeRua), que exige o próximo passo e move a etapa. A folha
+                 antiga só sobra se o cadastro do lugar não responder, e também passou a exigir o passo. */
+              void (async () => {
+                let c: Client | null = null;
+                try {
+                  const q = alvo.clientId
+                    ? supabase.from('clients').select('*').eq('id', alvo.clientId).maybeSingle()
+                    : supabase.from('clients').select('*').eq('id_hubspot', alvo.dealId).limit(1).maybeSingle();
+                  const r = await comPrazo(Promise.resolve(q), 4000);
+                  c = ((r as { data?: Client | null } | undefined)?.data) ?? null;
+                } catch { c = null; }
+                if (c && c.status === 'lead') {
+                  const chave = textoNormalizado(c.etapa);
+                  const pelaTabela = chave && contextoPino ? contextoPino.etapaDePara.get(chave) ?? null : null;
+                  const peloSnapshot = contextoPino ? contextoPino.tempoPorNegocio.get(String(alvo.dealId))?.etapaCodigo ?? null : null;
+                  setFichaPendente({ client: c, checkinEm: visitadoEm, etapaAtual: pelaTabela ?? peloSnapshot, primeiraVisita: (c.visit_count ?? 0) <= 1 });
+                  return;
+                }
+                setDesfechoPendente({ idHubspot: alvo.dealId, cliente: alvo.nome, visitadoEm });
+              })();
               return;
             }
             if (l.acao === 'montar') { void montarDiaComMicrorrotas(); return; }

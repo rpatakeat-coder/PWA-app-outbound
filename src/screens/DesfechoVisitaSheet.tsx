@@ -121,10 +121,14 @@ export function DesfechoVisitaSheet({ idHubspot, cliente, visitadoEm, ownerId, a
     [prazo, visitadoEm],
   );
 
+  /* TODA VISITA SAI COM PRÓXIMO PASSO (01/12/26): o canal e o prazo passaram a ser obrigatórios. O texto
+     do que foi combinado continua livre; vazio, a tarefa leva o nome do canal. */
+  const pode = !!desfecho && !!canal && !!diaDoPasso;
+  const falta = !desfecho ? 'Escolha como a visita terminou para salvar.' : !canal ? 'Escolha o próximo passo para salvar.' : !diaDoPasso ? 'Escolha quando é o próximo passo para salvar.' : null;
+
   const salvar = () => {
-    if (!desfecho) return;
-    const passo =
-      canal && diaDoPasso && acao.trim() ? { canal, dia: diaDoPasso, acao: acao.trim() } : null;
+    if (!desfecho || !canal || !diaDoPasso) return;
+    const passo = { canal, dia: diaDoPasso, acao: acao.trim() || ROTULO_CANAL[canal] };
 
     // Fecha JÁ: o vendedor segue pro próximo cliente sem esperar rede. As três
     // escritas continuam em segundo plano, e só falam se alguma falhar — a
@@ -249,7 +253,7 @@ export function DesfechoVisitaSheet({ idHubspot, cliente, visitadoEm, ownerId, a
               ) : null}
             </Secao>
 
-            <Secao titulo="Próximo passo" opcional>
+            <Secao titulo="Próximo passo">
               <View style={estilos.grade}>
                 {CANAIS.map((c) => (
                   <Chip
@@ -286,12 +290,7 @@ export function DesfechoVisitaSheet({ idHubspot, cliente, visitadoEm, ownerId, a
                 onChangeText={setAcao}
                 autoCapitalize="sentences"
               />
-              {acao.trim() && !(canal && diaDoPasso) ? (
-                <Text style={estilos.aviso}>
-                  Escolha o canal e o prazo para virar tarefa no HubSpot. Sem isso, o texto fica só
-                  na nota.
-                </Text>
-              ) : null}
+
             </Secao>
 
             <Secao titulo="Observação" opcional>
@@ -308,14 +307,14 @@ export function DesfechoVisitaSheet({ idHubspot, cliente, visitadoEm, ownerId, a
 
             <TouchableOpacity
               onPress={salvar}
-              disabled={!desfecho}
+              disabled={!pode}
               accessibilityRole="button"
-              style={[estilos.salvar, { minHeight: layout.alvo }, !desfecho && estilos.desabilitado]}
+              style={[estilos.salvar, { minHeight: layout.alvo }, !pode && estilos.desabilitado]}
             >
               <Text style={estilos.salvarTexto}>Salvar desfecho</Text>
             </TouchableOpacity>
-            {!desfecho ? (
-              <Text style={estilos.dicaCentro}>Escolha como a visita terminou para salvar.</Text>
+            {falta ? (
+              <Text style={estilos.dicaCentro}>{falta}</Text>
             ) : null}
           </ScrollView>
         </KeyboardAvoidingView>
