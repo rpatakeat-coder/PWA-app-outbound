@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Integração com HubSpot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: documento de referência técnica, para escanear
+   IDEA o quadro de rotas de uma central: quem dispara, por qual porta, o que chega ao HubSpot
+   PICTURE quadro de rotas (origem → Edge → objeto do HubSpot) + régua das 24h dos robôs
+   COLOUR tokens Takeat: cinza #F6F6F6 / #121212, tinta #222, vermelho #C8131B = escreve, azul #0A6E99 = lê
+   TYPE Poppins 700 + Poppins 400 (design system Takeat)
+   LAYOUT título e conclusão em cima, quadro de rotas na largura toda; no celular as rotas viram cartões */
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F6F6,#121212);--card:light-dark(#FFFFFF,#1E1E1E);--card2:light-dark(#F0F0F0,#262626);
+--ink:light-dark(#222222,rgba(255,255,255,.92));--muted:light-dark(#5E5E5E,rgba(255,255,255,.64));
+--line:light-dark(#E2E2E2,rgba(255,255,255,.12));
+--red:light-dark(#C8131B,#FF8A92);--redbg:light-dark(#FDECEC,#3A1416);
+--blue:light-dark(#0A6E99,#66CFFF);--bluebg:light-dark(#E6F4FA,#0A2836);
+--amber:light-dark(#8A5A00,#FDE68A);--amberbg:light-dark(#FFF5DB,#33280F);
+--green:light-dark(#167A3B,#86EFAC)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Poppins,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px;font-weight:700}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.2;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
+h3{font-size:17px;margin:22px 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:18px;max-width:64ch}
+.sub{color:var(--muted);margin-bottom:18px}
+code{font:13.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:var(--blue)}
+.top{background:var(--card);border-bottom:1px solid var(--line)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-top:22px}
+.kpi{background:var(--bg);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:30px;line-height:1.1;font-weight:700}
+.kpi span{font-size:13.5px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin:4px 0 14px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.board{display:grid;gap:6px}
+.route{display:grid;grid-template-columns:minmax(0,1.1fr) 36px minmax(0,1fr) 36px minmax(0,1.3fr);align-items:stretch;gap:0}
+.route>div{padding:10px 12px;font-size:14.5px;line-height:1.4}
+.route .o{background:var(--card);border-radius:8px 0 0 8px}
+.route .e{background:var(--card2)}
+.route .h{background:var(--card);border-radius:0 8px 8px 0}
+.route .ar{display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;padding:0}
+.route.w .ar{background:var(--redbg);color:var(--red)}
+.route.r .ar{background:var(--bluebg);color:var(--blue)}
+.route.w .o{box-shadow:inset 4px 0 0 var(--red)}
+.route.r .o{box-shadow:inset 4px 0 0 var(--blue)}
+.route small{display:block;color:var(--muted);font-size:13px}
+.route .e b{font-family:ui-monospace,Menlo,monospace;font-size:13.5px;font-weight:600}
+.rhead{font-size:13px;color:var(--muted);padding:0 12px}
+.clock{position:relative;height:150px;margin-top:10px;background:var(--card);border-radius:10px;overflow:hidden}
+.clock .bizhrs{position:absolute;top:0;bottom:28px;background:var(--bluebg)}
+.clock .tick{position:absolute;bottom:0;height:28px;font-size:13px;color:var(--muted);transform:translateX(-50%);white-space:nowrap}
+.clock .ev{position:absolute;width:2px;background:var(--ink)}
+.clock .lab{position:absolute;font-size:13px;font-weight:600;white-space:nowrap;padding:1px 6px;background:var(--card);border-radius:4px}
+.clock .rain{position:absolute;left:0;right:0;height:10px;background:repeating-linear-gradient(90deg,var(--blue) 0 1px,transparent 1px calc(100%/96))}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px}
+.card{background:var(--card);border-radius:10px;padding:16px 18px}
+.card h3{margin-top:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--card);border-radius:10px;overflow:hidden}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;font-size:13.5px;color:var(--muted);background:var(--card2)}
+tr:last-child td{border-bottom:0}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 8px;border-radius:99px;white-space:nowrap}
+.tw{background:var(--redbg);color:var(--red)}
+.tr{background:var(--bluebg);color:var(--blue)}
+.ta{background:var(--amberbg);color:var(--amber)}
+ul{margin:0 0 12px;padding-left:20px}
+li{margin-bottom:4px}
+.warn{background:var(--amberbg);border-radius:10px;padding:14px 18px}
+.warn li b{color:var(--amber)}
+.toc{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14.5px;margin-top:18px}
+.foot{color:var(--muted);font-size:13.5px}
+@media(max-width:760px){
+.route{grid-template-columns:minmax(0,1fr);gap:0}
+.route .ar{height:22px;font-size:14px}
+.route .o{border-radius:8px 8px 0 0}
+.route .h{border-radius:0 0 8px 8px}
+.route .ar::after{content:''}
+.rhead{display:none}
+.clock{height:190px}
+}
+@media(max-width:600px){
+table{font-size:13px}
+th,td{padding:7px 8px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}
+.stack td{display:block;border:0;padding:3px 10px}
+.stack td::before{content:attr(data-l);display:block;color:var(--muted);font-size:12.5px;font-weight:600}
+}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+<h1>Integração com o HubSpot</h1>
+<p class="lead">O app de campo e o Cockpit nunca falam direto com o HubSpot. Toda conversa passa por <b>Edge Functions do Supabase</b> que usam o token do private app. Só um clique de alguém <b>escreve</b> no HubSpot. Os robôs agendados apenas <b>leem</b> e copiam para o banco.</p>
+<p class="sub">Lido do código em 01/12/2026 (commit 4ca6cbb). Portal <code>24373118</code>, pipeline Field Sales <code>916011864</code>. As referências <code>arquivo:linha</code> apontam para este repositório.</p>
+<div class="kpis">
+<div class="kpi"><b>10</b><span>Edge Functions que chamam a API do HubSpot</span></div>
+<div class="kpi"><b>3</b><span>robôs agendados que leem o HubSpot (15 min, 03h, 05h)</span></div>
+<div class="kpi"><b>8</b><span>tipos de objeto escritos: deal, contato, nota, tarefa, reunião, empresa, arquivo, associação</span></div>
+<div class="kpi"><b>0</b><span>gatilhos do banco que escrevem no HubSpot</span></div>
+</div>
+<nav class="toc">
+<a href="#rotas">Quadro de rotas</a><a href="#ids">Identificadores</a><a href="#le">O que lê</a><a href="#relogio">Horários</a><a href="#escreve">O que escreve</a><a href="#props">Propriedades</a><a href="#espelho">Espelho no banco</a><a href="#travas">Proteções</a><a href="#atencao">Pontos de atenção</a><a href="#segredos">Segredos</a>
+</nav>
+</div>
+</header>
+
+<section class="band" id="rotas">
+<div class="wrap">
+<h2>Toda escrita parte de uma pessoa, e toda leitura automática só copia</h2>
+<p class="sub">Cada linha mostra quem dispara, a porta usada e o que chega ao HubSpot.</p>
+<div class="legend"><span><i style="background:var(--red)"></i>escreve no HubSpot</span><span><i style="background:var(--blue)"></i>lê do HubSpot e grava no Supabase</span></div>
+<div class="board">
+<div class="route rhead"><div>Quem dispara</div><div></div><div>Porta</div><div></div><div>No HubSpot</div></div>
+<div class="route w"><div class="o">Vendedor no app<small>cadastrar lead, check-in, editar, nota, desfecho</small></div><div class="ar e">→</div><div class="e"><b>hubspot-sync</b><small>porta principal do app</small></div><div class="ar">→</div><div class="h">Cria deal e contato, muda etapa, edita cadastro, qualifica, notas, tarefas</div></div>
+<div class="route w"><div class="o">Vendedor no app e gestor no Cockpit<small>mudar etapa, próximo passo, cobrança, limpar funil</small></div><div class="ar e">→</div><div class="e"><b>cockpit-api / negocio-acao</b><small>porta única do Cockpit</small></div><div class="ar">→</div><div class="h">PATCH de etapa e propriedades, nota, tarefa de próximo passo, fecha tarefas, sobe cardápio</div></div>
+<div class="route w"><div class="o">Gestor no Cockpit<small>criar negócio, desfazer, empresa de prospecção</small></div><div class="ar e">→</div><div class="e"><b>cockpit-api</b><small>criar-negocio · desfazer-negocio · criar-empresa-prospeccao</small></div><div class="ar">→</div><div class="h">Cria deal, contato e empresa; apaga deal recém-criado; troca dono da empresa</div></div>
+<div class="route w"><div class="o">Vendedor: botão "É meu"</div><div class="ar e">→</div><div class="e"><b>assumir-negocio</b></div><div class="ar">→</div><div class="h">Troca <code>hubspot_owner_id</code>; Backlog com origem sobe para Prospecção</div></div>
+<div class="route w"><div class="o">Vendedor: aba Tarefas<small>desfazer, remarcar</small></div><div class="ar e">→</div><div class="e"><b>fila-tarefas</b></div><div class="ar">→</div><div class="h">Muda data da tarefa, apaga nota ou tarefa do dia, reabre Perdido</div></div>
+<div class="route w"><div class="o">App, check-in de lead<small>e reserva quando a Edge não existe</small></div><div class="ar e">→</div><div class="e"><b>webhook n8n</b><small>webhook.takeat.cloud</small></div><div class="ar">→</div><div class="h">Evento <code>visited</code>; o fluxo do n8n decide o que gravar (fora deste repo)</div></div>
+<div class="route r"><div class="o">Relógio, a cada 15 min</div><div class="ar e">←</div><div class="e"><b>negocio-vira-ponto</b></div><div class="ar">←</div><div class="h">Busca deals abertos do Field Sales e cria o pino que falta ou corrige a etapa</div></div>
+<div class="route r"><div class="o">Relógio, 03:00</div><div class="ar e">←</div><div class="e"><b>clientes-sync</b></div><div class="ar">←</div><div class="h">Lê os pipelines Onboarding e Sucesso: comandas, faturamento, churn, plano, MRR</div></div>
+<div class="route r"><div class="o">Relógio, 05:00</div><div class="ar e">←</div><div class="e"><b>hubspot-activity-sync</b></div><div class="ar">←</div><div class="h">Última atividade e data de entrada na etapa (base do SLA)</div></div>
+<div class="route r"><div class="o">Toda escrita acima + abertura do Cockpit</div><div class="ar e">←</div><div class="e"><b>espelho</b> (_compartilhado)</div><div class="ar">←</div><div class="h">Relê o deal, as tarefas e as reuniões e copia para <code>espelho_negocios</code> / <code>espelho_agenda</code></div></div>
+<div class="route r"><div class="o">Telas: Tarefas, Agenda, busca, ficha</div><div class="ar e">←</div><div class="e"><b>hubspot-sync · fila-tarefas · cockpit-dados</b></div><div class="ar">←</div><div class="h">Leitura ao vivo: tarefas abertas, etapa real, busca de deals, etapas do pipeline</div></div>
+<div class="route r"><div class="o">RPA da Takeat (POST)</div><div class="ar e">←</div><div class="e"><b>hubspot-lead-webhook-latlong</b></div><div class="ar">←</div><div class="h">Não chama o HubSpot: recebe os leads prontos e grava os pinos</div></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="ids">
+<div class="wrap grid2">
+<div>
+<h2>Identificadores fixos no código</h2>
+<p class="sub">Trocar pipeline ou etapa no HubSpot quebra o sistema. Estes ids estão escritos em <code>src/constants/stages.ts</code>, <code>_compartilhado/lead-do-funil.js</code>, <code>espelho.ts</code> e em cada Edge.</p>
+<div class="scroll"><table>
+<thead><tr><th>Coisa</th><th>Id</th></tr></thead>
+<tbody>
+<tr><td>Portal</td><td class="n">24373118</td></tr>
+<tr><td>Pipeline Field Sales</td><td class="n">916011864</td></tr>
+<tr><td>Pipeline Onboarding</td><td class="n">87106112</td></tr>
+<tr><td>Pipeline Sucesso</td><td class="n">87367429</td></tr>
+<tr><td>Link do negócio</td><td><code>app.hubspot.com/contacts/24373118/record/0-3/{dealId}</code></td></tr>
+<tr><td>Associações usadas</td><td>deal→contato 3 · nota→deal 214 · reunião→deal 212 · tarefa→deal 216</td></tr>
+</tbody></table></div>
+</div>
+<div>
+<h2>Etapas do Field Sales</h2>
+<p class="sub">Etapas "abertas" são as seis primeiras, que viram pino e entram no SLA.</p>
+<div class="scroll"><table>
+<thead><tr><th>Etapa</th><th>Id</th><th>Tipo</th></tr></thead>
+<tbody>
+<tr><td>Prospecção</td><td class="n">1395880469</td><td><span class="tag tr">aberta</span></td></tr>
+<tr><td>Visita</td><td class="n">1396005401</td><td><span class="tag tr">aberta</span></td></tr>
+<tr><td>Conversa com decisor</td><td class="n">1395880470</td><td><span class="tag tr">aberta</span></td></tr>
+<tr><td>Demo/Proposta</td><td class="n">1395880471</td><td><span class="tag tr">aberta</span></td></tr>
+<tr><td>Negociação</td><td class="n">1395880472</td><td><span class="tag tr">aberta</span></td></tr>
+<tr><td>Ag. Pagamento</td><td class="n">1395880473</td><td><span class="tag ta">aberta, travada</span></td></tr>
+<tr><td>Ganho</td><td class="n">1396006162</td><td>fechada</td></tr>
+<tr><td>Enviado Onboarding</td><td class="n">1396006163</td><td>fechada</td></tr>
+<tr><td>Perdido</td><td class="n">1396006164</td><td>fechada</td></tr>
+<tr><td>Reciclagem</td><td class="n">1398311191</td><td>fora do funil</td></tr>
+<tr><td>Backlog</td><td class="n">1396007427</td><td>fora do funil</td></tr>
+<tr><td>Conta Alvo</td><td class="n">1413529973</td><td>fora do funil</td></tr>
+</tbody></table></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="le">
+<div class="wrap">
+<h2>O que o sistema lê do HubSpot</h2>
+<p class="sub">Três robôs no pg_cron, o espelho que roda depois de cada escrita e as leituras ao vivo das telas. O pg_cron roda em UTC; os horários abaixo estão em Brasília.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Fluxo</th><th>Quando</th><th>O que pega no HubSpot</th><th>Onde grava</th></tr></thead>
+<tbody>
+<tr><td data-l="Fluxo"><b>negocio-vira-ponto</b><br><small>todo negócio vira pino</small></td><td data-l="Quando">a cada 15 min, 24h por dia, 7 dias por semana</td><td data-l="Pega">Deals do pipeline 916011864 nas 6 etapas abertas, até 5 mil: <code>dealname, dealstage, hubspot_owner_id</code>, endereço, <code>latitude/longitude</code>, <code>celular</code></td><td data-l="Grava">Corrige <code>clients.etapa</code> de leads; cria pino em <code>clients</code> (<code>id_hubspot, url_hubspot, vendedor_id_hubspot</code>, tag <code>negocio_vira_ponto</code>) depois de deduplicar por telefone, place_id e nome</td></tr>
+<tr><td data-l="Fluxo"><b>clientes-sync</b><br><small>base de clientes Takeat</small></td><td data-l="Quando">todo dia às 03:00</td><td data-l="Pega">Todos os deals de Onboarding e Sucesso: comandas, faturamento (0, A, B, C, variação), cancelamento, último caixa e cobrança, CNPJ, endereço, motivos de churn, pacote, período, MRR</td><td data-l="Grava"><code>clientes_takeat</code> (+ foto diária e log da rodada); colunas <code>clients.hs_*</code>; status do pino vira <code>cliente</code>/<code>churn</code>; cria até 80 pinos de clientes sem pino</td></tr>
+<tr><td data-l="Fluxo"><b>hubspot-activity-sync</b><br><small>SLA, dias parado</small></td><td data-l="Quando">todo dia às 05:00</td><td data-l="Pega">Deals das 6 etapas abertas: <code>notes_last_updated</code> e <code>hs_v2_date_entered_current_stage</code></td><td data-l="Grava"><code>clients.hs_last_activity_at</code> e <code>hs_stage_entered_at</code>, via RPC <code>apply_hubspot_activity</code></td></tr>
+<tr><td data-l="Fluxo"><b>Espelho ao vivo</b></td><td data-l="Quando">depois de cada escrita bem-sucedida (na hora e 20 s depois)</td><td data-l="Pega">O deal (props do card), as tarefas e as reuniões associadas</td><td data-l="Grava"><code>espelho_negocios</code>, <code>espelho_agenda</code>, <code>clients.etapa</code></td></tr>
+<tr><td data-l="Fluxo"><b>Espelho periódico</b></td><td data-l="Quando">quando alguém abre o Cockpit, no máximo a cada 5 min</td><td data-l="Pega">Até 25 deals do time modificados desde a última rodada</td><td data-l="Grava">As mesmas tabelas do espelho</td></tr>
+<tr><td data-l="Fluxo"><b>Snapshot do Cockpit</b></td><td data-l="Quando">robô externo, cerca de a cada 2 h no horário comercial, ou pelo botão "Atualizar HubSpot"</td><td data-l="Pega">Funil, agenda, histórico de etapas, reps (~2,9 MB)</td><td data-l="Grava"><code>cockpit_snapshot</code> (chave <code>hubspot</code>); um gatilho copia a etapa para <code>clients.etapa</code> dos leads</td></tr>
+<tr><td data-l="Fluxo"><b>Leituras ao vivo</b></td><td data-l="Quando">ao abrir telas</td><td data-l="Pega"><code>get_stages</code>, <code>list_tasks</code>, <code>deal_stage</code>, <code>ler_negocio</code>, <code>search_deals</code>, <code>deal_names</code> (hubspot-sync); tarefas abertas + etapa (fila-tarefas); <code>ler-etapa</code> com <code>asaas_id</code> (cockpit-api); "Abrir no mapa" (cockpit-dados)</td><td data-l="Grava">Nada; mostra na tela. A fila-tarefas guarda o resultado em <code>fila_do_dia</code></td></tr>
+<tr><td data-l="Fluxo"><b>criar-usuario</b></td><td data-l="Quando">gestor cria acesso</td><td data-l="Pega"><code>GET /crm/v3/owners/{id}</code>: recusa owner inexistente ou arquivado</td><td data-l="Grava"><code>profiles.id_hubspot</code>, o elo usuário ↔ dono de todo o sistema</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="relogio" style="background:var(--card)">
+<div class="wrap">
+<h2>O relógio dos robôs</h2>
+<p class="sub">O busca-negócio de 15 em 15 minutos é a chuva fina embaixo. Os dois diários rodam de madrugada, fora do horário de rua.</p>
+<div class="clock" id="clock" aria-label="Linha do tempo de 24 horas dos robôs que leem o HubSpot"></div>
+<p class="foot" style="margin-top:10px">Faixa azul: janela aproximada do robô do snapshot (externo, repositório cockpit-unificado), das 08h às 18h em dias úteis. Os push das 08:00, 08:30, 12:30, 17:30, 18:00 e 18:05 e o aviso de WhatsApp das 18:00 não chamam o HubSpot: leem o que os robôs já gravaram.</p>
+</div>
+</section>
+
+<section class="band" id="escreve">
+<div class="wrap">
+<h2>O que o sistema escreve no HubSpot, ação por ação</h2>
+<p class="sub">Nenhum gatilho do banco e nenhum cron chama <code>hubspot-sync</code> ou <code>assumir-negocio</code>. As escritas abaixo saem de um toque no app ou no Cockpit.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Ação do usuário</th><th>Porta</th><th>O que muda no HubSpot</th><th>Detalhe</th></tr></thead>
+<tbody>
+<tr><td data-l="Ação"><b>Cadastrar lead</b> no mapa (também "Virar lead" de um lugar do Google)</td><td data-l="Porta"><code>hubspot-sync create_pin</code></td><td data-l="HubSpot">Cria <b>contato</b> (email, nome, telefone, UF, cidade, dono) e <b>deal</b> em Prospecção, com dono e <code>origem_do_lead</code>, e associa os dois</td><td data-l="Detalhe">Grava <code>id_hubspot</code>/<code>url_hubspot</code> no pino. Só deduplica pela coluna <code>clients.id_hubspot</code>. Antes, o app avisa se o nome já é um deal aberto seu (RPC <code>meus_negocios_abertos</code>)</td></tr>
+<tr><td data-l="Ação"><b>Editar cadastro</b> / salvar telefone / "Estou na porta"</td><td data-l="Porta"><code>hubspot-sync update</code></td><td data-l="HubSpot">PATCH do contato associado e de 13 campos do deal (endereço, coordenadas, celular, observações). Nunca dono nem origem</td><td data-l="Detalhe">Bloqueado em Ag. Pagamento (409). Campo ausente vai vazio e <b>apaga</b> a propriedade</td></tr>
+<tr><td data-l="Ação"><b>Check-in</b> ("Cheguei")</td><td data-l="Porta"><code>hubspot-sync create_task/update_task</code>, <code>change_stage</code>, n8n <code>visited</code></td><td data-l="HubSpot">Conclui a tarefa de visita pendente ou cria "Visita - {empresa}" já concluída. Lead antes de Visita sobe para <b>Visita</b>. Conta-alvo sem deal ganha deal</td><td data-l="Detalhe">Cliente e churn nunca entram no funil pelo check-in. Repetição no mesmo dia não manda nada. Vai para a fila offline sem sinal</td></tr>
+<tr><td data-l="Ação"><b>Ficha de rua</b> ("Salvar visita")</td><td data-l="Porta"><code>negocio-acao</code> + <code>hubspot-sync qualificar/decisor</code></td><td data-l="HubSpot">Nota da visita, etapa degrau a degrau, tarefa de próximo passo, <code>melhor_horario_do_decisor</code>, contato do decisor (nome e cargo Dono/Gerente)</td><td data-l="Detalhe">Sai após 5 s de Desfazer. "Sem interesse" não cria deal. O celular da ficha é o da casa e não vai para o decisor</td></tr>
+<tr><td data-l="Ação"><b>Desfecho da visita</b> (folha antiga)</td><td data-l="Porta"><code>hubspot-sync</code></td><td data-l="HubSpot"><code>nome_do_sistema</code> e <code>gargalo_operacional</code>, nota <code>DESFECHO_VISITA v1</code>, tarefa do próximo passo (se prometido)</td><td data-l="Detalhe">As três escritas são independentes; a dor "Outra" só vai na nota</td></tr>
+<tr><td data-l="Ação"><b>Mudar etapa</b> (folha nova, kanban do Cockpit)</td><td data-l="Porta"><code>negocio-acao mudar-etapa</code></td><td data-l="HubSpot">PATCH de <code>dealstage</code> + propriedades da lista permitida. Em Ganho, Onboarding ou Perdido conclui as tarefas abertas</td><td data-l="Detalhe">Exige campos por etapa, não pula fase, não aceita Ganho (vem do ASAAS), 409 se a etapa mudou no meio. Desfazer de 10 s</td></tr>
+<tr><td data-l="Ação"><b>Mudar etapa</b> (modal antigo, só lead sem deal)</td><td data-l="Porta"><code>hubspot-sync create_pin</code> + <code>change_stage</code></td><td data-l="HubSpot">Cria o deal e o move. Em Perdido, nota "Negócio perdido — motivo"</td><td data-l="Detalhe">"Quem reabre, leva": executivo que tira um deal de Perdido/Reciclagem vira dono. Em Ganho grava <code>won_at</code> com o <code>closedate</code></td></tr>
+<tr><td data-l="Ação"><b>Emitir cobrança</b></td><td data-l="Porta"><code>negocio-acao mudar-etapa</code></td><td data-l="HubSpot">Negociação → Ag. Pagamento com 15 propriedades (CNPJ, pacote, período, <code>amount</code>, <code>mrr</code>, forma de pagamento, maior desafio…)</td><td data-l="Detalhe">Depois espera o RPA gravar <code>asaas_id</code> no deal (consulta a cada 8 s, por até 4 min). Não entra na fila offline</td></tr>
+<tr><td data-l="Ação"><b>"É meu"</b></td><td data-l="Porta"><code>assumir-negocio</code></td><td data-l="HubSpot">PATCH <code>hubspot_owner_id</code>; Backlog com origem vai para Prospecção. Lead sem deal ganha deal (<code>create_pin</code>)</td><td data-l="Detalhe">Só com o lead na rota de hoje; recusa se o dono é um colega e o deal não está em Perdido/Reciclagem</td></tr>
+<tr><td data-l="Ação"><b>Pôr no plano</b> / próximo passo</td><td data-l="Porta"><code>fila-tarefas remarcar</code> ou <code>negocio-acao nota proximo-passo</code></td><td data-l="HubSpot">Remarca a tarefa aberta ou cria uma (09:00 sem hora), com marcador <code>COCKPIT:PLANO:v1</code> no corpo. Ex-cliente volta para Prospecção</td><td data-l="Detalhe">Tirar do plano não apaga a tarefa no HubSpot</td></tr>
+<tr><td data-l="Ação"><b>Aba Tarefas</b>: salvar, remarcar, sem interesse, desfazer</td><td data-l="Porta"><code>hubspot-sync update_task</code>, <code>negocio-acao</code>, <code>fila-tarefas</code></td><td data-l="HubSpot">Conclui a tarefa + nota + próximo passo; muda <code>hs_timestamp</code>; Perdido com motivo. Desfazer apaga nota/tarefa do dia e reabre</td><td data-l="Detalhe">Visita e reunião nunca são concluídas por aqui: "visita só se prova pelo Cheguei"</td></tr>
+<tr><td data-l="Ação"><b>Limpar funil</b></td><td data-l="Porta"><code>negocio-acao mudar-etapa</code></td><td data-l="HubSpot">Lote para Perdido ou Reciclagem, um por vez, sem fechar tarefas</td><td data-l="Detalhe">Ag. Pagamento fica de fora</td></tr>
+<tr><td data-l="Ação"><b>Agenda: follow up</b></td><td data-l="Porta"><code>hubspot-sync create_note/update_note</code></td><td data-l="HubSpot">Nota "Agendado para: dd/mm hh:mm"; reagendar reescreve; cancelar prefixa <code>[Follow Up cancelado]</code></td><td data-l="Detalhe">Demo vai só para o Google Calendar; a reunião chega ao HubSpot pela sincronização nativa</td></tr>
+<tr><td data-l="Ação"><b>Nota do lead</b> (ficha antiga)</td><td data-l="Porta"><code>hubspot-sync create_note</code></td><td data-l="HubSpot">Nota no deal, assinada "(via App Outbound)"</td><td data-l="Detalhe">Editar ou apagar no app não sincroniza</td></tr>
+<tr><td data-l="Ação"><b>"Não chegou ao HubSpot · tentar de novo"</b></td><td data-l="Porta"><code>hubspot-sync create_pin</code></td><td data-l="HubSpot">Cria o deal que faltou</td><td data-l="Detalhe">Dono é o do lead, nunca quem clicou (caso Acarajé da Pri)</td></tr>
+<tr><td data-l="Ação"><b>Cockpit</b>: editar propriedades na ficha</td><td data-l="Porta"><code>negocio-acao mudar-etapa</code> (mesma etapa)</td><td data-l="HubSpot">PATCH de celular, CEP, cidade, MRR, amount etc.</td><td data-l="Detalhe">Só propriedades da lista permitida</td></tr>
+<tr><td data-l="Ação"><b>Cockpit</b>: tarefa de rota e sugestão do gestor</td><td data-l="Porta"><code>negocio-acao tarefa-rota / sugestao-gestor</code></td><td data-l="HubSpot">Cria, remarca ou <b>apaga</b> tarefa de visita; marca <code>SUGESTAO_GESTOR</code>; o vendedor confirma (tira a marca) ou recusa (apaga)</td><td data-l="Detalhe">Vendedor só mexe nas próprias</td></tr>
+<tr><td data-l="Ação"><b>Cockpit</b>: criar negócio</td><td data-l="Porta"><code>cockpit-api criar-negocio</code></td><td data-l="HubSpot">Deal em Backlog ou Prospecção, contato (procura por telefone antes), associação com empresa</td><td data-l="Detalhe">409 se já existe deal aberto com o mesmo celular ou nome</td></tr>
+<tr><td data-l="Ação"><b>Cockpit</b>: desfazer negócio</td><td data-l="Porta"><code>cockpit-api desfazer-negocio</code></td><td data-l="HubSpot"><b>DELETE</b> do deal (lixeira, 90 dias)</td><td data-l="Detalhe">Só em Prospecção, sem valor e sem nenhuma atividade</td></tr>
+<tr><td data-l="Ação"><b>Cockpit</b>: empresa de prospecção</td><td data-l="Porta"><code>cockpit-api criar-empresa-prospeccao</code></td><td data-l="HubSpot">Cria <b>company</b> (ou reaproveita a da mesma cidade) e troca o dono dela</td><td data-l="Detalhe">Grava <code>hubspot_company_id</code> em <code>leads_prospeccao</code></td></tr>
+<tr><td data-l="Ação"><b>Enviado Onboarding</b> com cardápio</td><td data-l="Porta"><code>negocio-acao mudar-etapa</code></td><td data-l="HubSpot">Sobe arquivos (<code>/files/v3</code>, privados, até 5 de 6 MB) e grava em <code>cardapio_da_loja</code></td><td data-l="Detalhe">Pasta <code>/cockpit/cardapios/{dealId}</code></td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="props" style="background:var(--card)">
+<div class="wrap">
+<h2>Propriedades escritas, por objeto</h2>
+<div class="grid2">
+<div class="card" style="background:var(--bg)"><h3>Deal</h3><p><code>dealname, dealstage, pipeline, hubspot_owner_id, origem_do_lead, id_pin_app_outbound, celular, email, cep, bairro, cidade, estado_uf, logradouro, numero, numero_do_local, latitude, longitude, observacoes, description, nome_do_sistema, gargalo_operacional, melhor_horario_do_decisor, plano_apresentado, valor_de_mrr, mrr, amount, data_da_reuniao, reuniao_agendada, pacote_contratado, adicional, tipo_de_pagamento, periodo_contratado, cnpj_cpf, deseja_criar_perfil_no_asaas_, qual_maior_desafio_, informacoes_sobre_o_maior_desafio, motivo_do_perdido, observacao__desqualificado, cardapio_da_loja</code></p>
+<p class="foot">Origens aceitas: Rua, Indicação, Casa dos Dados, Instagram, Ads, GoogleMaps, Familia, Eventos. Gargalos: Fila, Falta de Garçom, Falta de Gestão, Sem fidelização, Demora na divisão de contas, Estoque.</p></div>
+<div class="card" style="background:var(--bg)"><h3>Contato</h3><p><code>firstname, email, phone, state, city, jobtitle (Dono/Gerente), hubspot_owner_id</code></p><p class="foot">O decisor procura primeiro pelo nome entre os contatos do deal, depois pelos últimos 8 dígitos do telefone. Nunca renomeia.</p>
+<h3>Empresa</h3><p><code>name, address, city, state, phone, description, hubspot_owner_id</code></p></div>
+<div class="card" style="background:var(--bg)"><h3>Tarefa</h3><p><code>hs_task_subject, hs_task_body, hs_task_status (NOT_STARTED/COMPLETED), hs_task_type=TODO, hs_task_priority=MEDIUM, hs_timestamp, hubspot_owner_id</code></p><p class="foot">Corpo pode levar <code>COCKPIT:PLANO:v1:&lt;owner&gt;:&lt;dia&gt;:&lt;hora&gt;:&lt;tipo&gt;:&lt;origem&gt;:&lt;deal&gt;</code> ou <code>SUGESTAO_GESTOR:&lt;nome&gt;:PENDENTE</code>.</p></div>
+<div class="card" style="background:var(--bg)"><h3>Nota e reunião</h3><p>Nota: <code>hs_note_body, hs_timestamp, hubspot_owner_id</code>, assinada "via App Outbound" ou "via Cockpit".</p><p>Reunião: <code>hs_meeting_title, hs_meeting_body, hs_meeting_start_time, hs_meeting_end_time, hs_meeting_outcome</code>. A Edge sabe criar, mas hoje nenhuma tela chama.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="espelho">
+<div class="wrap">
+<h2>Onde o HubSpot vive dentro do Supabase</h2>
+<p class="sub">O app lê destas tabelas, não da API. O que aparece na tela pode estar até 2 h atrás do HubSpot (snapshot) ou segundos atrás (espelho).</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Tabela / coluna</th><th>Conteúdo</th><th>Quem preenche</th></tr></thead>
+<tbody>
+<tr><td data-l="Tabela"><code>clients.id_hubspot</code>, <code>url_hubspot</code></td><td data-l="Conteúdo">Id do deal (único quando preenchido) e link</td><td data-l="Quem">create_pin, negocio-vira-ponto, webhook do RPA, clientes-sync</td></tr>
+<tr><td data-l="Tabela"><code>clients.vendedor_id_hubspot</code></td><td data-l="Conteúdo">Owner do deal</td><td data-l="Quem">cadastro, assumir-negocio, reconciliação do change_stage</td></tr>
+<tr><td data-l="Tabela"><code>clients.etapa</code></td><td data-l="Conteúdo">Rótulo da etapa no Field Sales</td><td data-l="Quem">espelho, negocio-vira-ponto, gatilho do snapshot, negocio-acao</td></tr>
+<tr><td data-l="Tabela"><code>clients.won_at</code></td><td data-l="Conteúdo"><code>closedate</code> real, só se vazio</td><td data-l="Quem">RPC <code>stamp_won_at_com_data</code>, chamada pelo change_stage</td></tr>
+<tr><td data-l="Tabela"><code>clients.hs_*</code></td><td data-l="Conteúdo">Última comanda, cancelamento, qtd. de comandas, etapa de uso, situação, motivos de churn, plano, assinatura, última atividade, entrada na etapa</td><td data-l="Quem">clientes-sync (03h) e activity-sync (05h)</td></tr>
+<tr><td data-l="Tabela"><code>clientes_takeat</code> (+ <code>_dia</code>, <code>_rodadas</code>, <code>_status_log</code>)</td><td data-l="Conteúdo">Cópia dos deals de Onboarding/Sucesso, MRR, em queda, dono pelo território</td><td data-l="Quem">clientes-sync</td></tr>
+<tr><td data-l="Tabela"><code>espelho_negocios</code>, <code>espelho_agenda</code></td><td data-l="Conteúdo">Deal, tarefas abertas e reuniões, com o card pronto</td><td data-l="Quem">espelho ao vivo e periódico</td></tr>
+<tr><td data-l="Tabela"><code>cockpit_snapshot</code>, <code>snapshot_farol</code></td><td data-l="Conteúdo">Fotografia do funil, agenda e histórico (~2,9 MB)</td><td data-l="Quem">robô externo do cockpit-unificado</td></tr>
+<tr><td data-l="Tabela"><code>fila_do_dia</code></td><td data-l="Conteúdo">Fila de tarefas por vendedor</td><td data-l="Quem">fila-tarefas</td></tr>
+<tr><td data-l="Tabela"><code>leads_prospeccao.hubspot_deal_id</code>, <code>hubspot_company_id</code>, <code>responsavel_owner_id</code></td><td data-l="Conteúdo">Ligação da conta-alvo com deal e empresa</td><td data-l="Quem">Cockpit; gatilho 0212 (nunca sobrescreve)</td></tr>
+<tr><td data-l="Tabela"><code>profiles.id_hubspot</code></td><td data-l="Conteúdo">Owner de cada usuário</td><td data-l="Quem">criar-usuario (Acessos do Cockpit)</td></tr>
+<tr><td data-l="Tabela"><code>client_meetings.hs_engagement_id</code></td><td data-l="Conteúdo">Id da nota de follow up</td><td data-l="Quem">Agenda do app</td></tr>
+<tr><td data-l="Tabela"><code>stage_property_options</code></td><td data-l="Conteúdo">Opções das listas suspensas por etapa</td><td data-l="Quem">manual; o app tem fallback fixo</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="travas" style="background:var(--card)">
+<div class="wrap grid2">
+<div>
+<h2>Proteções que já existem</h2>
+<ul>
+<li><b>Ag. Pagamento é travado</b>: <code>update</code>, <code>qualificar</code> e <code>decisor</code> recebem 409; Limpar funil e a ficha pulam; a cobrança não passa pela fila offline.</li>
+<li><b>Dono só na criação</b>: editar cadastro nunca troca <code>hubspot_owner_id</code>. Trocar dono só por "É meu", "quem reabre, leva" ou pelo Cockpit.</li>
+<li><b>Papel <code>view</code></b> não vê botão de escrita e a <code>hubspot-sync</code> responde 403.</li>
+<li><b>Vendedor só mexe no que é dele</b> na cockpit-api (<code>buscarDealAutorizado</code>); gestor mexe em tudo.</li>
+<li><b>Sem pular fase</b> e <b>Ganho só pelo ASAAS</b>, na tela e no servidor.</li>
+<li><b>Cliente e churn nunca voltam a lead</b>: gatilho <code>guard_client_status_transition</code>.</li>
+<li><b>Posição de check-in</b> só muda com outro check-in.</li>
+<li><b>Não repetir criação</b>: <code>create_pin</code> e <code>create_note</code> nunca vão ao n8n em erro ambíguo; o app confere o banco 5 × 2 s em vez de reenviar.</li>
+<li><b>429</b>: retry com espera em hubspot-sync, fila-tarefas, negocio-vira-ponto, clientes-sync e activity-sync.</li>
+</ul>
+</div>
+<div>
+<h2>Como o app reage a falhas</h2>
+<ul>
+<li><b>Sem sinal</b>: check-in, mudança de etapa, nota, tarefa, plano e ficha vão para a fila offline (IndexedDB) e sobem quando volta a conexão, a cada 30 s ou ao abrir o app.</li>
+<li><b>HubSpot recusou</b>: o motivo aparece na tela, a etapa local é revertida e nada vai ao n8n.</li>
+<li><b>Edge ausente (404) ou sem token (503)</b>: cai no webhook do n8n como reserva.</li>
+<li><b>Fechar o app no meio</b> de um Desfazer: o envio pendente vai para a fila no <code>pagehide</code>.</li>
+<li><b>Fora da fila</b>: cobrança, qualificar/decisor das armas, create_pin e notas. Esses só mostram o erro.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="atencao">
+<div class="wrap">
+<h2>Pontos de atenção encontrados na leitura</h2>
+<div class="warn"><ul>
+<li><b>Corrigido em 01/12/26, negocio-vira-ponto:85</b>: era <code>split(/s+/)</code> e passou a <code>/\s+/</code>. Antes, o nome era quebrado na letra "s" ("Bar do Sossego" virava "bar do", "ego"), o que distorcia a comparação usada para ligar um deal a um pino existente. Vale depois do <code>supabase functions deploy negocio-vira-ponto</code>.</li>
+<li><b>Corrigido em 01/12/26, negocio-vira-ponto:46</b>: o pino criado na etapa 1395880473 nascia como "Pagamento". Agora nasce como "Ag. Pagamento", igual ao espelho e ao gatilho 0135, e o mapa de rótulos é um só.</li>
+<li><b>Deal duplicado possível</b>: o dedup do <code>create_pin</code> só olha <code>clients.id_hubspot</code>. Se gravar essa coluna falhar (hubspot-sync:1019, só um aviso no log), um reenvio cria um segundo deal. <code>id_pin_app_outbound</code> é gravado no HubSpot, mas nunca consultado.</li>
+<li><b><code>update</code> apaga campos</b>: campo que não vem no pedido vai como texto vazio e apaga a propriedade no HubSpot. Quem chama precisa mandar o cadastro inteiro.</li>
+<li><b><code>change_stage</code></b> não tem trava de Ag. Pagamento nem valida etapa ou pipeline. Hoje só o modal antigo e o check-in o usam.</li>
+<li><b>Travas que falham abertas</b>: se a leitura do papel <code>view</code> ou da etapa Ag. Pagamento der erro, a escrita segue.</li>
+<li><b>assumir-negocio</b> não tem retry de 429, timeout nem checagem do papel <code>view</code>.</li>
+<li><b>Webhook do RPA</b>: o UPDATE grava nulo em email, telefone e cidade quando o payload não traz o campo. Um <code>status:'lead'</code> num pino cliente derruba o lote com 500.</li>
+<li><b>Cron sem alarme</b>: o pg_net marca "succeeded" mesmo quando a função responde 401, então falha de segredo não aparece em <code>cron.job_run_details</code>.</li>
+<li><b>Links para o HubSpot</b>: o handoff diz que nenhum caminho do executivo leva ao HubSpot, mas o menu web e a aba Eu ainda têm link para <code>app.hubspot.com</code>.</li>
+<li><b><code>ensureHubspotDeal</code></b> (modal antigo) cria deal sem <code>origem_do_lead</code>.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="band" id="segredos" style="background:var(--card)">
+<div class="wrap grid2">
+<div>
+<h2>Segredos e endereços</h2>
+<p class="sub">Só os nomes. Os valores estão nos secrets do Supabase, no Vault e na Vercel.</p>
+<ul>
+<li><code>HUBSPOT_TOKEN</code>: private app, usado por todas as Edges que falam com o HubSpot.</li>
+<li><code>HUBSPOT_TOKEN_USAGE</code>: clientes-sync e activity-sync (com <code>HUBSPOT_TOKEN</code> de reserva).</li>
+<li><code>HUBSPOT_WEBHOOK_SECRET</code> / <code>HUBSPOT_WEBHOOK_USER_ID</code>: webhook do RPA.</li>
+<li>Vault (<code>x-cron-secret</code>): <code>negocio_vira_ponto</code>, <code>clientes_sync</code>, <code>hubspot_activity</code>, <code>push_fila</code>.</li>
+<li>Webhook n8n de reserva: <code>src/constants/stages.ts:532</code>.</li>
+</ul>
+</div>
+<div>
+<h2>Fora deste repositório</h2>
+<ul>
+<li><b>Robô do snapshot</b> (<code>scripts/fetch-hubspot.js</code> do <code>cockpit-unificado</code>, no GitHub): grava <code>cockpit_snapshot</code>. O horário aqui vem só de comentários.</li>
+<li><b>Botão "Atualizar HubSpot"</b> do Cockpit: chama <code>fieldsalestakeat.vercel.app/api/hubspot-webhook?acao=atualizar</code>, com trava de 30 min, e acompanha a cada 20 s.</li>
+<li><b>Fluxo n8n</b> do evento <code>visited</code>.</li>
+<li><b>RPA do ASAAS</b>: lê <code>amount</code>/<code>mrr</code> em Ag. Pagamento e grava <code>asaas_id</code>.</li>
+<li><b>Sincronização nativa HubSpot ↔ Google Calendar</b>: leva as demos para o HubSpot como reunião.</li>
+<li><b><code>cockpit.js</code></b>: gerado do <code>cockpit-unificado</code> e importado pela cockpit-api fixado num commit.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<footer class="band"><div class="wrap foot">Arquivos principais: <code>supabase/functions/hubspot-sync/index.ts</code>, <code>cockpit-api/cockpit.js</code>, <code>_compartilhado/espelho.ts</code>, <code>negocio-vira-ponto</code>, <code>clientes-sync</code>, <code>hubspot-activity-sync</code>, <code>fila-tarefas</code>, <code>assumir-negocio</code>, <code>src/utils/hubspotSync.ts</code>, <code>src/hooks/useClients.ts</code>.</div></footer>
+
+<script>
+{
+const box=document.getElementById('clock');
+const ev=[
+{h:3,t:'03:00 clientes-sync',row:0},
+{h:5,t:'05:00 activity-sync',row:1}
+];
+const draw=()=>{
+const W=box.clientWidth,narrow=W<560;
+let html='<div class="bizhrs" style="left:'+(8/24*100)+'%;width:'+(10/24*100)+'%"></div>';
+html+='<div class="lab" style="left:'+(13/24*100)+'%;top:10px;transform:translateX(-50%);background:transparent;color:var(--blue)">snapshot do Cockpit, ~2 h</div>';
+const step=narrow?6:3;
+for(let h=0;h<24;h+=step){html+='<div class="tick" style="left:'+Math.min(Math.max(h/24*100,2),98)+'%">'+String(h).padStart(2,'0')+'h</div>';}
+html+='<div class="rain" style="bottom:28px"></div>';
+html+='<div class="lab" style="right:4px;bottom:42px;color:var(--blue)">negocio-vira-ponto, a cada 15 min</div>';
+ev.forEach(e=>{
+const x=e.h/24*100,top=(narrow?44:40)+e.row*(narrow?32:28);
+html+='<div class="ev" style="left:'+x+'%;top:'+top+'px;bottom:28px"></div>';
+html+='<div class="lab" style="left:calc('+x+'% + 6px);top:'+(top-2)+'px">'+e.t+'</div>';
+});
+box.innerHTML=html;
+};
+const ro=new ResizeObserver(draw);ro.observe(box);draw();
+}
+</script>
+</body>
+</html>
