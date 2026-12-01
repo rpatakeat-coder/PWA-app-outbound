@@ -1041,7 +1041,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                 )}
 
                 {/* A CAIXA DA ETAPA: diz para onde vai, ou o que falta — nunca bloqueia o Salvar */}
-                {!apresentei && !!f.proximo && !ultimo && !!plano.paraEm && (
+                {!apresentei && !!f.proximo && salvar.pode && !ultimo && !!plano.paraEm && (
                   <View style={ultimo ? s.blocoOk : s.blocoAviso}>
                     <View style={[s.okCheck, !ultimo && s.avisoCheck]}><SiCheck width={14} height={14} fill="#FFFFFF" /></View>
                     <Text style={ultimo ? s.blocoOkTexto : s.blocoAvisoTexto}>
@@ -1131,7 +1131,8 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                 {/* com o botão travado, ele mesmo já diz o que falta: a legenda repetia ("Escolha
                     como foi e o que vem agora" mesmo com o como foi escolhido). Volta quando o
                     botão libera, para dizer o que o Salvar vai fazer. */}
-                {(salvar.pode || !!avisoLeitura) && <Text style={[s.legenda, aviso && s.legendaAviso]} numberOfLines={2}>{legenda}</Text>}
+                {/* o rodapé já diz destino e passo: a legenda volta só quando acrescenta (aviso, leitura, cobrança, demo agora) */}
+                {(!!avisoLeitura || (salvar.pode && (aviso || demoNaoConta || ['apresentei', 'fechou', 'aguardando_pagamento', 'ja_cliente'].includes(f.proximo ?? '')))) && <Text style={[s.legenda, aviso && s.legendaAviso]} numberOfLines={2}>{legenda}</Text>}
               </View>
             </>
           ) : (
