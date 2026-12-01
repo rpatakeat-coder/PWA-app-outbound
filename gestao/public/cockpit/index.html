@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@f27ce4a1.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@b06a2eea.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "f27ce4a1";
+  var VERSAO = "b06a2eea";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -60851,7 +60851,9 @@ TD.anotarBusca = function () {
 TD.hubia = { turnos: [], memoria: [], lendo: false, erro: '' };
  
 TD.md = function (t) {
-  const negrito = function (l) { const p = TD.e(l).split('**'); let o = ''; for (let i = 0; i < p.length; i++) o += i % 2 ? '<b>' + p[i] + '</b>' : p[i]; return o; };
+   
+  const italico = function (t) { const q = t.split('*'); if (q.length < 3) return t.split('*').join(''); let o = ''; for (let i = 0; i < q.length; i++) o += i % 2 && i < q.length - 1 ? '<i>' + q[i] + '</i>' : q[i]; return o; };
+  const negrito = function (l) { const p = TD.e(l).split('**'); let o = ''; for (let i = 0; i < p.length; i++) o += i % 2 ? '<b>' + italico(p[i]) + '</b>' : italico(p[i]); return o; };
   let out = '', lista = false;
   String(t == null ? '' : t).split('\n').forEach(function (bruta) {
     const l = bruta.trim();
