@@ -383,7 +383,7 @@ export default function AgendaNovoScreen({
     const pessoa = (daFila(k.dealId)?.pessoa ?? '').trim().split(/\s+/)[0] ?? '';
     const quando = dia === hoje ? 'hoje' : dia === proximoDiaCorrido(hoje) ? 'amanhã' : `dia ${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
     const hora = k.hora ? ` às ${k.hora.replace(/:00$/, 'h').replace(':', 'h')}` : '';
-    const msg = `Oi${pessoa ? `, ${pessoa}` : ''}! Confirmando nossa conversa ${quando}${hora}${k.nome ? `, no ${k.nome}` : ''}. Pode ser?`;
+    const msg = `Oi${pessoa ? `, ${pessoa}` : ''}! Confirmando nossa conversa ${quando}${hora}${k.nome ? ` (${k.nome})` : ''}. Pode ser?`;
     void Linking.openURL(`https://wa.me/${com55(tel)}?text=${encodeURIComponent(msg)}`);
   };
 

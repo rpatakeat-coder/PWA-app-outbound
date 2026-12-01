@@ -84,6 +84,8 @@ export type DadosCardNovo = {
   uid?: string | null;
   /** O próximo passo combinado (a tarefa aberta do HubSpot que não é cobrança). `vencido`: a data já passou. */
   combinado?: { texto: string; quando: string | null; vencido?: boolean } | null;
+  /** dá para afirmar "sem próximo passo"? (tarefas lidas, sem erro, negócio meu) */
+  semPassoConfiavel?: boolean;
   /** Clientes Takeat a até 400 m, o mais perto primeiro (prancha §5). */
   referencias?: { id: string; nome: string; d: number }[];
   /** Tempo do negócio no snapshot do Cockpit (dias na etapa do gatilho "cobrar"). */
@@ -749,7 +751,7 @@ export function BlocosDaRua({ d }: { d: DadosCardNovo }) {
   else if (!d.combinado && p.familia !== 'cli' && !c.visited_at) proximo.push({ t: '1ª visita', s: null });
   /* SEM PRÓXIMO PASSO EM VERMELHO (handoff App Field 4.4, 01/12/26): negócio aberto já visitado e sem nada
      marcado de hoje em diante. Diz o que fazer, no mesmo lugar onde o passo apareceria. */
-  else if (!d.combinado && p.familia === 'lead' && !!c.id_hubspot && c.visited_at
+  else if (!d.combinado && d.semPassoConfiavel && p.familia === 'lead' && !!c.id_hubspot && c.visited_at
     && ['1395880469', '1396005401', '1395880470', '1395880471', '1395880472'].includes(String(d.etapaCodigo ?? '')))
     proximo.push({ t: 'Sem próximo passo', s: 'marque a data em Pôr no plano, ou mande para Reciclagem ou Perdido em Outra etapa', cobra: true });
   return (

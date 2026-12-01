@@ -82,6 +82,8 @@ type Props = {
   tarefaDaFila?: { tarefaId: string; negocio: string; secao: SecaoDoFeito; etapaId: string; assunto: string | null } | null;
   /** A ficha que ficou para trás (handoff 3.7): o aviso amarelo do topo. */
   avisoAntes?: string | null;
+  /** A ficha foi gravada (passou o Desfazer): o app não a reabre como pendente. */
+  onGravou?: (dealId: string) => void;
 };
 
 type Resultado = { rotulo: string; estado: 'ok' | 'fila' | 'falhou' | 'pulado'; detalhe?: string };
@@ -97,6 +99,8 @@ type Sabido = {
   plano: string; mrr: string;
   /** melhor horário do decisor já sabido (faixa ou texto): a ficha não pergunta mais */
   horario: string;
+  /** alguma ficha deste lugar já falou com quem decide (a "terceira visita sem decisor" não vale) */
+  jaFalou: boolean;
   /** o negócio foi lido (snapshot ou ao vivo)? sem isso, nada do que se sabia vai ao HubSpot */
   lido: boolean;
   /** a leitura terminou (lida ou estourou o prazo)? antes disso a ficha ainda está lendo */
@@ -154,12 +158,13 @@ function montarSabido(client: Client, negocio: Record<string, unknown>, fichas: 
     plano: (PICKLIST.plano_apresentado ?? []).includes(plano) ? plano : '',
     mrr: valorValido(negocio.valor_de_mrr) ? String(negocio.valor_de_mrr) : '',
     horario: a.horario,
+    jaFalou: fichas.some((x) => (x as FichaArmas & { como_foi?: string | null }).como_foi === 'falou_com_decisor'),
     lido,
     carregado,
   };
 }
 
-export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, primeiraVisita, proxima, onFechar, onProxima, onSalvarCadastro, onEtapaMudou, onAgenda, onEmitirCobranca, declarada = false, ownerId = null, fotoProva = null, fotoNoCheckin = false, donoColega = null, tarefaDaFila = null, onSalvouDesfecho, avisoAntes = null }: Props) {
+export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, primeiraVisita, proxima, onFechar, onProxima, onSalvarCadastro, onEtapaMudou, onAgenda, onEmitirCobranca, declarada = false, ownerId = null, fotoProva = null, fotoNoCheckin = false, donoColega = null, tarefaDaFila = null, onSalvouDesfecho, avisoAntes = null, onGravou }: Props) {
   const [f, setF] = useState<Ficha>(FICHA_VAZIA);
   const [opcao, setOpcao] = useState<string | null>(null);
   const [completar, setCompletar] = useState(false);
@@ -180,7 +185,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
   const [comoFoiAuto, setComoFoiAuto] = useState(false);
   /* O BOTÃO LEVA AO QUE FALTA (handoff 3.2, 01/12/26): rola até o campo e acende um contorno por 1,6 s */
   const rolagem = useRef<ScrollView | null>(null);
-  const posicoes = useRef<Partial<Record<OndeFalta, number>>>({});
+  const nos = useRef<Partial<Record<OndeFalta, unknown>>>({});
   const [destaque, setDestaque] = useState<OndeFalta | null>(null);
   const [outroMotivoRec, setOutroMotivoRec] = useState(false);
   const [avisoSemRetorno, setAvisoSemRetorno] = useState(false);
@@ -229,7 +234,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
     if (!visivel) return;
     setF(FICHA_VAZIA); setOpcao(null); setCompletar(false); setCorrigindo({}); setOutroSistema(false); setOutraDataVolta(false);
     setOutraHora(false); setHoraTexto(''); setConfirmarSaida(false); setConfirmarSemEtapa(false); setFase('form'); setResultados([]); setPassoSalvo(null); setVaiProFunil(true);
-    tocouComoFoi.current = false; setComoFoiAuto(false); setDestaque(null); setOutroMotivoRec(false); posicoes.current = {};
+    tocouComoFoi.current = false; setComoFoiAuto(false); setDestaque(null); setOutroMotivoRec(false); setAvisoSemRetorno(false);
     /* O QUE JÁ SE SABE, nas três fontes, cada uma com prazo: o negócio (snapshot do Cockpit e
        leitura ao vivo, que traz a etapa real), as fichas de visita e o cadastro */
     let vivo = true;
@@ -242,7 +247,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
         .then(({ data }) => ((data as { propriedades?: Record<string, unknown> } | null)?.propriedades ?? {})), 4000, {} as Record<string, unknown>)
       : Promise.resolve({} as Record<string, unknown>);
     const fichas = client.id
-      ? comPrazo(supabase.from('fichas_de_rua').select('ocorrido_em, decisor_nome, decisor_papel, horario_dono, sistema, dor')
+      ? comPrazo(supabase.from('fichas_de_rua').select('ocorrido_em, decisor_nome, decisor_papel, horario_dono, sistema, dor, como_foi')
         .eq('client_id', client.id).order('ocorrido_em', { ascending: false }).limit(10)
         .then(({ data }) => (data ?? []) as FichaArmas[]), 4000, [] as FichaArmas[])
       : Promise.resolve([] as FichaArmas[]);
@@ -319,7 +324,9 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
   const toque = 1 + (f.comoFoi ? 1 : 0) + (f.proximo ? 1 : 0);
   /* TERCEIRA VISITA SEM QUEM DECIDE (handoff 3.4): o check-in de hoje já contou em visit_count */
   const visitas = Number(client.visit_count ?? 0);
-  const terceira = visitas >= 3 && !!f.comoFoi && f.comoFoi !== 'falou_com_decisor';
+  const terceira = visitas >= 3 && (f.comoFoi === 'decisor_ausente' || f.comoFoi === 'sem_interesse')
+    && (!etapaReal || etapaReal === ETAPA.prospeccao || etapaReal === ETAPA.visita)
+    && !!sabido?.carregado && !sabido.jaFalou;
   /* "Sem retorno" só depois de 3 tentativas em dias diferentes (handoff 3.6): a regra vira trava visível */
   const semRetornoLiberado = visitas >= 3;
   const passoPrevisto = proximoPassoDaFicha(fEf, hoje);
@@ -515,6 +522,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
     }
     setResultados(lista);
     setFase('salvo');
+    if (dealId) onGravou?.(dealId);
   }
 
   // Página fechando dentro da janela do Desfazer: nada se perde, vai para a fila.
@@ -542,7 +550,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
     const passo = proximoPassoDaFicha(fEf, hoje);
     /* sem negócio: "Sem interesse" não cria negócio só para perdê-lo (inflaria o funil); o resto nasce em
        Prospecção e o próximo passo vira tarefa no negócio novo (todo lead com próximo passo, 16/10/26) */
-    const criaNegocio = !dealId && funil.criar && vaiProFunil && f.proximo !== 'sem_interesse';
+    const criaNegocio = !dealId && funil.criar && vaiProFunil && f.proximo !== 'sem_interesse' && f.proximo !== 'reciclagem';
     setPassoSalvo(passo ? { data: passo.data, texto: passo.texto, virouTarefa: !!dealId || criaNegocio } : null);
     if (dealId) {
       envios.push({ corpo: { op: 'nota', dealId, texto: notaDaVisita(fEf, { cliente: nome, ocorridoEm: checkinEm, hoje }) }, rotulo: 'Nota da visita' });
@@ -641,7 +649,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
       <Text style={s.chipSubDesligado}>{sub}</Text>
     </Pressable>
   );
-  const marca = (k: OndeFalta) => ({ onLayout: (e: { nativeEvent: { layout: { y: number } } }) => { posicoes.current[k] = e.nativeEvent.layout.y; } });
+  const marca = (k: OndeFalta) => ({ ref: (n: View | null) => { nos.current[k] = n; } });
   const opcaoGrade = (chave: string, rotulo: string, ativo: boolean, aoTocar: () => void, sub?: string) => (
     <Pressable key={chave} accessibilityRole="button" accessibilityState={{ selected: ativo }} onPress={aoTocar}
       style={[s.opcao, sub ? s.opcaoGrande : null, ativo && s.opcaoAtiva]}>
@@ -752,10 +760,13 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
   })();
 
   function irAoQueFalta() {
-    const onde = ondeFalta(f);
-    if (!onde) return;
-    const y = posicoes.current[onde];
-    if (y != null) rolagem.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+    const falta = ondeFalta(f);
+    if (!falta) return;
+    /* "o que pesou" mora no bloco do motivo da perda */
+    const onde: OndeFalta = falta === 'texto' ? 'motivo' : falta;
+    const no = nos.current[onde] as { scrollIntoView?: (o: object) => void } | null | undefined;
+    if (no?.scrollIntoView) no.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else rolagem.current?.scrollTo({ y: 0, animated: true });
     setDestaque(onde);
     setTimeout(() => setDestaque((d) => (d === onde ? null : d)), 1600);
   }
@@ -873,7 +884,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                 {!!f.comoFoi && !apresentei && (
                   <View {...marca('agora')} style={[s.secaoBloco, destaque === 'agora' && s.destaque]}>
                     {terceira && (
-                      <Text style={s.aviso}>{`Visita ${visitas} sem falar com quem decide. Escolha como seguir.`}</Text>
+                      <Text style={s.aviso} accessibilityLiveRegion="polite">{`Visita ${visitas} sem falar com quem decide. Escolha como seguir.`}</Text>
                     )}
                     <Text style={s.secao}>2 · E AGORA?</Text>
                     <View style={s.grade}>
@@ -1014,7 +1025,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                     <View {...marca('motivo')} style={[s.secaoBloco, destaque === 'motivo' && s.destaque]}>
                       <Text style={s.secao}>POR QUE AGORA NÃO?</Text>
                       <View style={s.chips}>
-                        {f.motivoReciclagem === MOTIVO_RECICLAGEM_TERCEIRA && chip('rec-terceira', MOTIVO_RECICLAGEM_TERCEIRA, true, () => set({ motivoReciclagem: '' }))}
+                        {terceira && chip('rec-terceira', MOTIVO_RECICLAGEM_TERCEIRA, !outroMotivoRec && f.motivoReciclagem === MOTIVO_RECICLAGEM_TERCEIRA, () => { setOutroMotivoRec(false); set({ motivoReciclagem: MOTIVO_RECICLAGEM_TERCEIRA }); })}
                         {MOTIVOS_RECICLAGEM.map((m) => chip('recm-' + m, m, !outroMotivoRec && f.motivoReciclagem === m, () => { setOutroMotivoRec(false); set({ motivoReciclagem: m }); }))}
                         {chip('recm-outro', 'Outro', outroMotivoRec, () => { setOutroMotivoRec(true); set({ motivoReciclagem: '' }); })}
                       </View>
@@ -1022,13 +1033,15 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                         <TextInput style={s.campo} value={f.motivoReciclagem} onChangeText={(v) => set({ motivoReciclagem: v })} maxLength={MAX_O_QUE_PESOU}
                           placeholder="Qual o motivo?" placeholderTextColor="#8B919C" />
                       )}
-                      <Text style={s.ajuda}>O negócio vai para Reciclagem e volta para você na data, com o passo "Retomar contato".</Text>
+                      <Text style={s.ajuda}>{dealId
+                        ? 'O negócio vai para Reciclagem e volta para você na data, com o passo "Retomar contato".'
+                        : 'Sem negócio no HubSpot: a visita grava no app e nada nasce só para ir à Reciclagem.'}</Text>
                     </View>
                   </>
                 )}
 
                 {/* A CAIXA DA ETAPA: diz para onde vai, ou o que falta — nunca bloqueia o Salvar */}
-                {!apresentei && !!f.proximo && (ultimo || plano.paraEm) && (
+                {!apresentei && !!f.proximo && !ultimo && !!plano.paraEm && (
                   <View style={ultimo ? s.blocoOk : s.blocoAviso}>
                     <View style={[s.okCheck, !ultimo && s.avisoCheck]}><SiCheck width={14} height={14} fill="#FFFFFF" /></View>
                     <Text style={ultimo ? s.blocoOkTexto : s.blocoAvisoTexto}>
@@ -1104,7 +1117,8 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                   </View>
                 )}
                 {/* NUNCA DESLIGADO (handoff 3.2): faltando algo, o botão diz o quê e leva até lá */}
-                <Pressable accessibilityRole="button" style={[s.salvar, !salvar.pode && s.salvarFalta]} onPress={salvar.pode ? aoSalvar : irAoQueFalta}>
+                <Pressable accessibilityRole="button" accessibilityHint={salvar.pode ? undefined : 'Leva até o que falta preencher'}
+                  style={[s.salvar, !salvar.pode && s.salvarFalta]} onPress={salvar.pode ? aoSalvar : irAoQueFalta}>
                   <Text style={[s.salvarTexto, !salvar.pode && s.salvarTextoFalta]}>{textoSalvar}</Text>
                 </Pressable>
                 {!salvar.pode && (
