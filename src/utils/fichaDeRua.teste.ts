@@ -6,7 +6,7 @@
 // (pular fase, Ganho), mandar "decisor_alcancado: nao", salvar sem o que é
 // obrigatório, e pedir o nome do lugar para "Bar do Zé".
 import {
-  opcoesAgora, HORARIOS,
+  opcoesAgora, HORARIOS, ondeFalta, dataDaVolta,
   ETAPA, FICHA_VAZIA, etapaSugerida, faltandoParaEtapa, montarPropriedades, movimentoPermitido, notaDaVisita,
   pareceNomeDePessoa, proximoPassoDaFicha, rotuloSalvar, faltaNoProximo, proximoDiaUtil, type Ficha,
   degrausDaFicha, escadaAte, horaLivre, valorValido, normalizarCelular,
@@ -191,7 +191,7 @@ ok(opcoesAgora(null).length === 0, 'sem desfecho: nenhuma opção');
 
 // ── 14/10/26: a visita de retorno fala da proposta ──
 {
-  ok(opcoesAgora('falou_com_decisor', ETAPA.demo).map((o) => o.proximo).join() === 'fechou,negociando,retorno,voltar7,sem_interesse', 'em Demo: Fechou, Negociando, Vai pensar, Voltar, Sem interesse');
+  ok(opcoesAgora('falou_com_decisor', ETAPA.demo).map((o) => o.proximo).join() === 'fechou,negociando,retorno,voltar7,reciclagem,sem_interesse', 'em Demo: Fechou, Negociando, Vai pensar, Voltar, Sem interesse agora, Não vai comprar');
   ok(opcoesAgora('falou_com_decisor', ETAPA.negociacao)[0].proximo === 'fechou' && !opcoesAgora('falou_com_decisor', ETAPA.negociacao).some((o) => o.proximo === 'apresentei'), 'em Negociação: Fechou primeiro, sem "Apresentei"');
   ok(opcoesAgora('falou_com_decisor', ETAPA.visita)[0].proximo === 'apresentei', 'em Visita: continua o "Apresentei agora"');
   ok(etapaSugerida({ atual: ETAPA.demo, comoFoi: 'falou_com_decisor', proximo: 'fechou', primeiraVisita: false }) === ETAPA.negociacao, 'Fechou em Demo sugere Negociação');
@@ -234,3 +234,21 @@ if (falhas) {
   process.exit(1);
 }
 console.log('\nficha de rua: tudo certo');
+
+// ── 01/12/26: handoff App Field · Reciclagem, terceira visita, o botão que leva ao que falta ──
+{
+  const rec = F({ comoFoi: 'falou_com_decisor', proximo: 'reciclagem' });
+  ok(etapaSugerida({ atual: ETAPA.visita, comoFoi: 'falou_com_decisor', proximo: 'reciclagem', primeiraVisita: false }) === ETAPA.reciclagem, 'Sem interesse agora vai para Reciclagem');
+  ok(etapaSugerida({ atual: ETAPA.reciclagem, comoFoi: 'falou_com_decisor', proximo: 'reciclagem', primeiraVisita: false }) === null, 'já em Reciclagem: não move');
+  ok(!rotuloSalvar(rec).pode && ondeFalta(rec) === 'volta', 'Reciclagem sem a volta não salva e o botão leva à volta');
+  ok(ondeFalta({ ...rec, voltaReciclagem: 30 }) === 'motivo', 'com a volta, falta o motivo');
+  const pronto = { ...rec, voltaReciclagem: 30, motivoReciclagem: 'Sem verba agora' };
+  ok(rotuloSalvar(pronto).pode, 'volta e motivo: salva');
+  const p = proximoPassoDaFicha(pronto, '2026-12-01');
+  ok(!!p && p.data === '2026-12-31' && /Retomar contato/.test(p.texto), 'o próximo passo é Retomar contato na data de volta');
+  ok(dataDaVolta('2026-12-04', 1) === '2026-12-07', 'volta que cai no sábado vai para segunda');
+  ok(opcoesAgora('decisor_ausente', ETAPA.visita, true).map((o) => o.proximo).join() === 'ligar_amanha,reciclagem,voltar7', 'terceira visita sem quem decide: telefone, Reciclagem ou mais uma visita');
+  ok(!opcoesAgora('falou_com_decisor', ETAPA.reciclagem).some((o) => o.proximo === 'reciclagem'), 'quem já está em Reciclagem não tem a saída Reciclagem');
+  ok(ondeFalta(F({})) === 'comoFoi' && ondeFalta(F({ comoFoi: 'decisor_ausente' })) === 'agora', 'o que falta segue a ordem da tela');
+  ok(ondeFalta(F({ comoFoi: 'decisor_ausente', proximo: 'voltar7' })) === 'dia', 'voltar sem o dia: falta o dia');
+}
