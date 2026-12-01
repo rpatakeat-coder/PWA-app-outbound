@@ -24,7 +24,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { feriadosNacionais, ehDiaUtil, secaoDoItem, quenteEsfriando, proximoDiaUtil } from '../_compartilhado/filaDoDinheiro.ts';
-import { montarAviso, type ItemAviso, type ProximoAviso } from '../_compartilhado/avisosDaFila.ts';
+import { montarAviso, avisoDoFecho, avisoFichaPendente, avisoVenda, type ItemAviso, type ProximoAviso } from '../_compartilhado/avisosDaFila.ts';
 import { b64u, cifrarWebPush, jwtVapid } from '../_compartilhado/webPush.ts';
 import { pushSegunda, pushSexta, type Quadro } from '../_compartilhado/desenvolvimentoV2.ts';
 import { diaDoExecutivo, semProximoPassoDaFila, type EntradaDoDia, type Parada } from '../_compartilhado/hojeV3.ts';
@@ -45,8 +45,9 @@ const LIMITE_DIA = 4;
    a fila contava só os dela (4), o Hoje e o Desenvolvimento não contavam, e o recado do gestor nem gravava
    em push_enviados. Somados, um dia podia passar de 8 avisos. Agora todo aviso grava em push_enviados e
    NENHUM sai depois do 6º do dia (os 4 da fila + os 2 do Hoje); a fila continua com o sublimite de 4. */
-const TETO_DIA = 6;
-const TIPOS_FORA_DA_FILA = ['desenvolvimento', 'hoje', 'recado'];
+const TETO_DIA = 8; // 6 até 01/12/26; subiu com a ficha pendente e a venda (até 2 por dia cada)
+const TIPOS_FORA_DA_FILA = ['desenvolvimento', 'hoje', 'recado', 'ficha', 'venda'];
+const LIMITE_FATO = 2;
 /* 'negocio' não é aviso: é a marca de QUAL negócio já foi avisado hoje, para o mesmo não voltar às 12:30 e às 17:30 */
 const TIPO_MARCA = 'negocio';
 async function enviadosHoje(svc: ReturnType<typeof createClient>, uid: string, hoje: string): Promise<{ total: number; fila: number; ja: Array<{ tipo: string; ref: string }> } | null> {
@@ -388,6 +389,11 @@ async function rodarDia(svc: ReturnType<typeof createClient>, momento: 'manha080
     const t = momento === 'manha0800' ? vm.push08 : vm.push18;
     if (!t) { linha.pulou = momento === 'fecho1800' ? 'não foi à rua hoje' : 'sem expediente'; continue; }
     const aviso: Aviso = { titulo: t.titulo, texto: t.texto, tag: `hoje-${momento}`, url: `/?hoje=${momento === 'manha0800' ? 'manha' : 'fecho'}`, acoes: [] };
+    /* o FECHO diz qual lugar ficou sem passo (01/12/26); a tela do fecho continua a de sempre */
+    if (momento === 'fecho1800') {
+      const fx = avisoDoFecho({ portas: vm.contagem.portas, pendentes: pendentesFecho.map((p) => p.nome), sequencia });
+      aviso.titulo = fx.titulo; aviso.texto = fx.texto;
+    }
     /* a VOLTA no título das 8h (13/11/26): com volta para hoje ou volta vencida, o aviso nomeia o
        restaurante em vez de contar paradas. Se a leitura falhar, o aviso de sempre segue como está. */
     if (momento === 'manha0800') {
@@ -426,6 +432,117 @@ async function rodarDia(svc: ReturnType<typeof createClient>, momento: 'manha080
   return { ok: true, momento, ensaio, relatorio };
 }
 
+/* OS AVISOS QUE NASCEM DE UM FATO (01/12/26, 2ª rodada). O robô passa a cada 15 min em dia útil, das 8h às 19h:
+     ficha   Cheguei há mais de 30 min (e menos de 75) num lead, sem a ficha: "{Lugar} · e agora?"
+     venda   contrato lançado na última hora (venda dos últimos 2 dias): "{Fulano} fechou {Lugar}" para o time
+             e "Venda confirmada" para quem vendeu
+   Sem ler a fila (leve: 5 leituras por rodada). No máximo 2 de cada por pessoa por dia, dentro do teto do dia.
+   No ensaio, `desde_min` alarga a janela para ver o que teria saído no dia. */
+async function rodarAgora(svc: ReturnType<typeof createClient>, dryRun: boolean, ignorarHorario: boolean, desdeMin: number | null) {
+  const { data: cfgLinha } = await svc.from('cockpit_config').select('conteudo').eq('chave', 'push_fila').maybeSingle();
+  const cfg = (cfgLinha?.conteudo ?? {}) as { ligado?: boolean; so_para?: string[] };
+  const ensaio = dryRun || cfg.ligado !== true;
+  const hoje = hojeBRT();
+  const ano = Number(hoje.slice(0, 4));
+  const feriados = [...feriadosNacionais(ano), ...feriadosNacionais(ano + 1)];
+  const pularRelogio = ignorarHorario && dryRun;
+  const hora = agoraBRT().getUTCHours();
+  if (!pularRelogio && !ehDiaUtil(hoje, feriados)) return { ok: true, momento: 'agora', pulou: 'não é dia útil' };
+  if (!pularRelogio && (hora < 8 || hora >= 19)) return { ok: true, momento: 'agora', pulou: 'fora do horário' };
+  const { data: equipe } = await svc.from('equipe_cockpit').select('profile_id, papel, conta_no_time').eq('ativo', true).or('so_acesso.is.null,so_acesso.eq.false');
+  const soPara = new Set((cfg.so_para ?? []).map(String));
+  const alvo = (equipe ?? []).filter((e: { papel: string; conta_no_time?: boolean | null }) => e.papel === 'rep' || e.conta_no_time === true).map((e: { profile_id: string }) => String(e.profile_id));
+  if (!alvo.length) return { ok: true, momento: 'agora', pulou: 'sem time' };
+  const { data: inscritas } = await svc.from('push_inscricoes').select('id, user_id, endpoint, p256dh, auth, falhas').in('user_id', alvo);
+  const aparelhosDe = (uid: string) => ((inscritas ?? []) as Inscricao[]).filter((i) => String(i.user_id) === uid);
+  const k = await chaves(svc);
+  const relatorio: Array<Record<string, unknown>> = [];
+  const agora = Date.now();
+  const janela = dryRun && desdeMin ? Math.min(Math.max(desdeMin, 30), 24 * 60) : null;
+  const horaDe = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+  /** manda (ou ensaia) um aviso de fato, respeitando o teto do dia e o limite de 2 do tipo */
+  const mandar = async (uid: string, tipo: 'ficha' | 'venda', ref: string, aviso: Aviso, linha: Record<string, unknown>) => {
+    linha.aviso = aviso.titulo; linha.texto = aviso.texto;
+    const aparelhos = aparelhosDe(uid);
+    if (!aparelhos.length) { linha.pulou = 'sem aparelho inscrito'; return; }
+    if (soPara.size && !soPara.has(uid)) { linha.pulou = 'fora de so_para (teste)'; return; }
+    const env = await enviadosHoje(svc, uid, hoje);
+    if (!env) { linha.pulou = 'push_enviados não lido'; return; }
+    if (env.ja.some((e) => e.tipo === tipo && e.ref === ref)) { linha.pulou = 'já mandado'; return; }
+    if (env.ja.filter((e) => e.tipo === tipo).length >= LIMITE_FATO) { linha.pulou = `já recebeu ${LIMITE_FATO} de ${tipo} hoje`; return; }
+    if (env.total >= TETO_DIA) { linha.pulou = `já recebeu ${TETO_DIA} hoje (teto do dia)`; return; }
+    if (ensaio) { linha.ensaio = true; return; }
+    const { error: reservou } = await svc.from('push_enviados').insert({ user_id: uid, dia: hoje, tipo, ref });
+    if (reservou) { linha.pulou = 'já mandado'; return; }
+    let algum = false;
+    for (const a of aparelhos) algum = (await enviar(svc, a, aviso, k)) || algum;
+    linha.enviado = algum;
+  };
+
+  // ---- 1 · a ficha esquecida ----
+  const de = new Date(agora - (janela ?? 75) * 60000).toISOString();
+  const ate = new Date(agora - 30 * 60000).toISOString();
+  const { data: visitas } = await svc.from('client_visits').select('client_id, visited_by, visited_at').in('visited_by', alvo).gte('visited_at', de).lte('visited_at', ate).order('visited_at', { ascending: true });
+  type V = { client_id: string; visited_by: string; visited_at: string };
+  const vs = (visitas ?? []) as V[];
+  if (vs.length) {
+    const ids = Array.from(new Set(vs.map((v) => v.client_id)));
+    const [{ data: lugares }, { data: fichas }] = await Promise.all([
+      svc.from('clients').select('id, empresa, nome, status, id_hubspot').in('id', ids),
+      svc.from('fichas_de_rua').select('client_id, criado_por, criado_em').in('criado_por', alvo).in('client_id', ids).gte('criado_em', de),
+    ]);
+    const lugar = new Map(((lugares ?? []) as Array<{ id: string; empresa: string | null; nome: string | null; status: string | null; id_hubspot: string | null }>).map((c) => [c.id, c]));
+    const fs = (fichas ?? []) as Array<{ client_id: string; criado_por: string; criado_em: string }>;
+    const visto = new Set<string>();
+    for (const v of vs) {
+      const chave = `${v.visited_by}:${v.client_id}`;
+      if (visto.has(chave)) continue;
+      visto.add(chave);
+      const c = lugar.get(v.client_id);
+      // só lead com negócio: a visita ao cliente ativo tem outra folha, e sem negócio a ficha não cobra passo
+      if (!c || c.status !== 'lead' || !c.id_hubspot) continue;
+      if (fs.some((x) => x.client_id === v.client_id && x.criado_por === v.visited_by && x.criado_em >= v.visited_at)) continue;
+      const linha: Record<string, unknown> = { uid: v.visited_by, tipo: 'ficha' };
+      relatorio.push(linha);
+      await mandar(v.visited_by, 'ficha', v.client_id, avisoFichaPendente({ nome: c.empresa?.trim() || c.nome || 'A visita', hora: horaDe(v.visited_at), clientId: v.client_id }), linha);
+    }
+  }
+
+  // ---- 2 · a venda ----
+  const lancadoDesde = new Date(agora - (janela ?? 60) * 60000).toISOString();
+  const vendaDesde = new Date(agora - 48 * 3600000).toISOString();
+  const { data: contratos } = await svc.from('pontos_eventos').select('pessoa, pts, origem_id, negocio_id, negocio_nome, ref_em, criado_em')
+    .eq('tipo', 'contrato').gte('criado_em', lancadoDesde).gte('ref_em', vendaDesde).order('criado_em', { ascending: true }).limit(4);
+  type C = { pessoa: string | null; pts: number | null; origem_id: string | null; negocio_id: string | null; negocio_nome: string | null; ref_em: string };
+  const cs = ((contratos ?? []) as C[]).filter((c) => !!c.pessoa && (c.pts ?? 0) > 0);
+  if (cs.length) {
+    const inicioDoMes = `${hoje.slice(0, 7)}-01T03:00:00Z`;
+    const [{ data: doMes }, { data: perfis }] = await Promise.all([
+      svc.from('pontos_eventos').select('pessoa, origem_id').eq('tipo', 'contrato').gte('ref_em', inicioDoMes),
+      svc.from('profiles').select('id, full_name').in('id', Array.from(new Set(cs.map((c) => String(c.pessoa))))),
+    ]);
+    const mes = (doMes ?? []) as Array<{ pessoa: string | null; origem_id: string | null }>;
+    const nomeDe = new Map(((perfis ?? []) as Array<{ id: string; full_name: string | null }>).map((p) => [p.id, p.full_name ?? '']));
+    for (const c of cs) {
+      const ref = String(c.origem_id ?? c.negocio_id ?? '');
+      if (!ref) continue;
+      const nDoTime = Math.max(mes.length, 1);
+      const nMinhas = Math.max(mes.filter((m) => m.pessoa === c.pessoa).length, 1);
+      for (const uid of alvo) {
+        const minha = uid === String(c.pessoa);
+        const linha: Record<string, unknown> = { uid, tipo: 'venda' };
+        relatorio.push(linha);
+        await mandar(uid, 'venda', ref, avisoVenda({
+          quem: nomeDe.get(String(c.pessoa)) ?? '', negocio: c.negocio_nome ?? '', negocioId: ref, minha, pts: c.pts ?? 0,
+          nDoTime, nMinhas, mes: Number(hoje.slice(5, 7)),
+        }), linha);
+      }
+    }
+  }
+  return { ok: true, momento: 'agora', ensaio, visitas: vs.length, contratos: cs.length, relatorio };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json(405, { erro: 'Método não permitido' });
@@ -443,6 +560,10 @@ Deno.serve(async (req: Request) => {
     }
     if (corpo.op !== 'rodar') return json(400, { erro: 'O robô só roda.' });
     const momento = String(corpo.momento ?? '');
+    if (momento === 'agora') {
+      try { return json(200, await rodarAgora(svc, corpo.dry_run === true, corpo.ignorar_horario === true, Number(corpo.desde_min) || null)); }
+      catch (e) { return json(500, { erro: (e as Error).message }); }
+    }
     if (momento === 'manha0800' || momento === 'fecho1800') {
       try { return json(200, await rodarDia(svc, momento, corpo.dry_run === true, segredo, corpo.ignorar_horario === true)); }
       catch (e) { return json(500, { erro: (e as Error).message }); }

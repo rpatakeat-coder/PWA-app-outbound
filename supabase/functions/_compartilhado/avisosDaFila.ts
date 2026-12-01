@@ -154,3 +154,44 @@ export function montarAviso(
   }
   return null;
 }
+
+// ── A SEGUNDA RODADA (01/12/26): dois avisos que nascem de um FATO, não de um horário ─────────────────────────
+/** 30 minutos depois do Cheguei sem a ficha: o lugar e a pergunta. A visita já contou; falta o que vem agora. */
+export function avisoFichaPendente(v: { nome: string; hora: string; clientId: string }): AvisoPush {
+  return {
+    titulo: curto(`${v.nome.trim()} · e agora?`, 64),
+    texto: `A visita das ${v.hora} já contou. Falta dizer o que vem agora: são 3 toques.`,
+    tag: `ficha-${v.clientId}`, url: '/?origem=push', acoes: [],
+  };
+}
+const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** A venda de um colega (puxa o time) e a própria (confirma o ponto). `nDoTime` e `nMinhas` contam o mês. */
+export function avisoVenda(v: { quem: string; negocio: string; negocioId: string; minha: boolean; pts: number; nDoTime: number; nMinhas: number; mes: number }): AvisoPush {
+  const quem = (v.quem || 'Um colega').trim().split(/\s+/)[0];
+  const mes = MES[(v.mes - 1 + 12) % 12];
+  const lugar = v.negocio.trim() || 'mais um restaurante';
+  if (v.minha) {
+    return {
+      titulo: curto(`Venda confirmada: ${lugar}`, 64),
+      texto: `${v.pts > 0 ? `+${v.pts} pts no seu placar. ` : ''}É a sua ${v.nMinhas}ª venda de ${mes} e a ${v.nDoTime}ª do time.`,
+      tag: `venda-${v.negocioId}`, url: '/?desenvolvimento=semana&origem=push', acoes: [],
+    };
+  }
+  return {
+    titulo: curto(`${quem} fechou ${lugar}`, 64),
+    texto: `É a ${v.nDoTime}ª venda do time em ${mes}. A próxima pode ser a sua: abra a fila e puxe o seu negócio mais quente.`,
+    tag: `venda-${v.negocioId}`, url: urlApp('fila'), acoes: [],
+  };
+}
+/** O FECHO DAS 18h DIZ QUAL (01/12/26): "Feche o dia: 6 portas · 2 sem próximo passo" só contava. Agora nomeia o
+ *  lugar que ficou sem passo, que é o que se resolve em 1 toque; sem pendência, é o dia que deu certo. O texto
+ *  troca só no push: a tela do fecho (hojeV3, espelhada no Cockpit) continua igual. */
+export function avisoDoFecho(v: { portas: number; pendentes: string[]; sequencia: number | null }): { titulo: string; texto: string } {
+  const portas = pl(v.portas, 'porta', 'portas');
+  const nomes = v.pendentes.map((n) => (n || '').trim()).filter(Boolean);
+  const n = v.pendentes.length;
+  if (n === 1) return { titulo: curto(`${nomes[0] || '1 visita'} ficou sem próximo passo`, 64), texto: `Marque em 1 toque e feche o dia. ${portas} hoje.` };
+  if (n > 1) return { titulo: `${n} visitas de hoje sem próximo passo`, texto: curto(`${nomes.slice(0, 2).join(', ')}${n > 2 ? ` e mais ${n - 2}` : ''}. Feche o dia em 1 minuto.`, 150) };
+  const seq = v.sequencia && v.sequencia > 1 ? ` Sequência de ${v.sequencia} dias: não quebre.` : '';
+  return { titulo: `${portas} hoje, todas com próximo passo`, texto: `Feche o dia em 1 toque.${seq}` };
+}

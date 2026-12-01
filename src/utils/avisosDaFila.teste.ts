@@ -1,5 +1,5 @@
 // Teste dos avisos da fila (push). Roda: npx tsx src/utils/avisosDaFila.teste.ts
-import { acaoDoAviso, montarAviso, motivoDoAviso, type ItemAviso, type ProximoAviso } from '../../supabase/functions/_compartilhado/avisosDaFila';
+import { acaoDoAviso, avisoDoFecho, avisoFichaPendente, avisoVenda, montarAviso, motivoDoAviso, type ItemAviso, type ProximoAviso } from '../../supabase/functions/_compartilhado/avisosDaFila';
 import { quenteEsfriando, secaoDoItem } from '../../supabase/functions/_compartilhado/filaDoDinheiro';
 
 let falhas = 0;
@@ -47,6 +47,16 @@ ok(motivoDoAviso(I({ porque: 'Follow-up de hoje: LIGAR' }), hoje) === 'Combinado
 ok(motivoDoAviso(I({ porque: 'Follow-up de hoje: LEVAR A MAQUININHA' }), hoje) === 'Combinado para hoje: levar a maquininha', 'caixa alta vira minúscula');
 const soVisita = { hoje, itens: [I({ dealId: 'v', negocio: 'Grupo Tropicalia', verbo: 'Visitar', presencial: true })] };
 ok(montarAviso('1230', soVisita, 0, new Set(), dep)!.aviso.titulo === 'Grupo Tropicalia · Remarcar a visita', 'só visita atrasada: o aviso pede para remarcar');
+
+// ── 2ª rodada: ficha pendente, venda e fecho ──
+ok(avisoFichaPendente({ nome: 'Julyan Ristorant', hora: '10:21', clientId: 'c1' }).titulo === 'Julyan Ristorant · e agora?', 'ficha pendente: o lugar e a pergunta');
+ok(/visita das 10:21 já contou/.test(avisoFichaPendente({ nome: 'X', hora: '10:21', clientId: 'c1' }).texto), 'ficha pendente: diz que a visita já contou');
+const vd = { quem: 'Marco Filho', negocio: 'Mare Cozinha', negocioId: '9', pts: 200, nDoTime: 3, nMinhas: 2, mes: 12 };
+ok(avisoVenda({ ...vd, minha: false }).titulo === 'Marco fechou Mare Cozinha' && /3ª venda do time em dezembro/.test(avisoVenda({ ...vd, minha: false }).texto), 'venda do colega: quem, onde e a conta do time no mês');
+ok(avisoVenda({ ...vd, minha: true }).titulo === 'Venda confirmada: Mare Cozinha' && avisoVenda({ ...vd, minha: true }).texto.includes('+200 pts') && /sua 2ª venda de dezembro/.test(avisoVenda({ ...vd, minha: true }).texto), 'a própria venda: confirmação, pontos e a conta dela');
+ok(avisoDoFecho({ portas: 6, pendentes: ['Bar do Zé'], sequencia: null }).titulo === 'Bar do Zé ficou sem próximo passo', 'fecho com 1 pendência: diz qual lugar');
+ok(avisoDoFecho({ portas: 6, pendentes: ['A', 'B', 'C'], sequencia: null }).texto === 'A, B e mais 1. Feche o dia em 1 minuto.', 'fecho com 3 pendências: os dois primeiros e o resto');
+ok(avisoDoFecho({ portas: 5, pendentes: [], sequencia: 19 }).texto === 'Feche o dia em 1 toque. Sequência de 19 dias: não quebre.', 'fecho sem pendência: a sequência em jogo');
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\navisos da fila: tudo certo');
 if (falhas) process.exit(1);
