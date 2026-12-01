@@ -517,25 +517,28 @@ async function rodarAgora(svc: ReturnType<typeof createClient>, dryRun: boolean,
   type C = { pessoa: string | null; pts: number | null; origem_id: string | null; negocio_id: string | null; negocio_nome: string | null; ref_em: string };
   const cs = ((contratos ?? []) as C[]).filter((c) => !!c.pessoa && (c.pts ?? 0) > 0);
   if (cs.length) {
-    const inicioDoMes = `${hoje.slice(0, 7)}-01T03:00:00Z`;
+    /* A CONTA É DO MÊS DA VENDA, não do mês de hoje (ensaio de 01/12: a venda de 30/11 saía como '1ª de dezembro').
+       Lê os contratos dos últimos 62 dias e conta, no mês da venda, até ela: a ordem é a do fechamento. */
+    const mesBRT = (iso: string) => new Date(Date.parse(iso) - 3 * 3600000).toISOString().slice(0, 7);
     const [{ data: doMes }, { data: perfis }] = await Promise.all([
-      svc.from('pontos_eventos').select('pessoa, origem_id').eq('tipo', 'contrato').gte('ref_em', inicioDoMes),
+      svc.from('pontos_eventos').select('pessoa, origem_id, ref_em').eq('tipo', 'contrato').gt('pts', 0).gte('ref_em', new Date(agora - 62 * 86400000).toISOString()),
       svc.from('profiles').select('id, full_name').in('id', Array.from(new Set(cs.map((c) => String(c.pessoa))))),
     ]);
-    const mes = (doMes ?? []) as Array<{ pessoa: string | null; origem_id: string | null }>;
+    const mes = (doMes ?? []) as Array<{ pessoa: string | null; origem_id: string | null; ref_em: string }>;
     const nomeDe = new Map(((perfis ?? []) as Array<{ id: string; full_name: string | null }>).map((p) => [p.id, p.full_name ?? '']));
     for (const c of cs) {
       const ref = String(c.origem_id ?? c.negocio_id ?? '');
       if (!ref) continue;
-      const nDoTime = Math.max(mes.length, 1);
-      const nMinhas = Math.max(mes.filter((m) => m.pessoa === c.pessoa).length, 1);
+      const ate = mes.filter((m) => mesBRT(m.ref_em) === mesBRT(c.ref_em) && m.ref_em <= c.ref_em);
+      const nDoTime = Math.max(ate.length, 1);
+      const nMinhas = Math.max(ate.filter((m) => m.pessoa === c.pessoa).length, 1);
       for (const uid of alvo) {
         const minha = uid === String(c.pessoa);
         const linha: Record<string, unknown> = { uid, tipo: 'venda' };
         relatorio.push(linha);
         await mandar(uid, 'venda', ref, avisoVenda({
           quem: nomeDe.get(String(c.pessoa)) ?? '', negocio: c.negocio_nome ?? '', negocioId: ref, minha, pts: c.pts ?? 0,
-          nDoTime, nMinhas, mes: Number(hoje.slice(5, 7)),
+          nDoTime, nMinhas, mes: Number(mesBRT(c.ref_em).slice(5, 7)),
         }), linha);
       }
     }
