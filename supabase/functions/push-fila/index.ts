@@ -23,7 +23,8 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { feriadosNacionais, ehDiaUtil, secaoDoItem, quenteEsfriando, tituloDoCard } from '../_compartilhado/filaDoDinheiro.ts';
+import { feriadosNacionais, ehDiaUtil, secaoDoItem, quenteEsfriando, proximoDiaUtil } from '../_compartilhado/filaDoDinheiro.ts';
+import { montarAviso, type ItemAviso, type ProximoAviso } from '../_compartilhado/avisosDaFila.ts';
 import { b64u, cifrarWebPush, jwtVapid } from '../_compartilhado/webPush.ts';
 import { pushSegunda, pushSexta, type Quadro } from '../_compartilhado/desenvolvimentoV2.ts';
 import { diaDoExecutivo, semProximoPassoDaFila, type EntradaDoDia, type Parada } from '../_compartilhado/hojeV3.ts';
@@ -46,11 +47,14 @@ const LIMITE_DIA = 4;
    NENHUM sai depois do 6º do dia (os 4 da fila + os 2 do Hoje); a fila continua com o sublimite de 4. */
 const TETO_DIA = 6;
 const TIPOS_FORA_DA_FILA = ['desenvolvimento', 'hoje', 'recado'];
+/* 'negocio' não é aviso: é a marca de QUAL negócio já foi avisado hoje, para o mesmo não voltar às 12:30 e às 17:30 */
+const TIPO_MARCA = 'negocio';
 async function enviadosHoje(svc: ReturnType<typeof createClient>, uid: string, hoje: string): Promise<{ total: number; fila: number; ja: Array<{ tipo: string; ref: string }> } | null> {
   const { data, error } = await svc.from('push_enviados').select('tipo, ref').eq('user_id', uid).eq('dia', hoje);
   if (error) return null; // sem saber quantos já foram, não manda (falha fechada)
   const ja = (data ?? []) as Array<{ tipo: string; ref: string }>;
-  return { total: ja.length, fila: ja.filter((e) => !TIPOS_FORA_DA_FILA.includes(e.tipo)).length, ja };
+  const avisos = ja.filter((e) => e.tipo !== TIPO_MARCA);
+  return { total: avisos.length, fila: avisos.filter((e) => !TIPOS_FORA_DA_FILA.includes(e.tipo)).length, ja };
 }
 
 // ---- chaves VAPID -----------------------------------------------------------------------
@@ -106,9 +110,9 @@ const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : var
 // a URL que o aviso abre: o app decide (abre a fila, disca ou abre o WhatsApp e, na volta, o Como foi)
 const urlApp = (acao: string, deal?: string) => `/?fila=${acao}${deal ? `&deal=${encodeURIComponent(deal)}` : ''}&origem=push`;
 
-type Item = { dealId: string; clientId?: string | null; negocio: string; titulo?: string; etapaId: string; venceu: boolean; prazo: string | null; motivo: string; grupo: string; porque: string; score: number; telefone?: string | null; verbo?: string; pessoa?: string | null; papel?: string | null };
+type Item = ItemAviso & { clientId?: string | null; telefone?: string | null };
 
-async function filaDe(uid: string, segredo: string): Promise<{ itens: Item[]; hoje: string } | null> {
+async function filaDe(uid: string, segredo: string): Promise<{ itens: Item[]; hoje: string; proximos: ProximoAviso[] } | null> {
   const r = await fetch(`${URL_SUPA}/functions/v1/fila-tarefas?forceFunctionRegion=us-west-2`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ANON}`, apikey: ANON, 'x-cron-secret': segredo },
@@ -118,70 +122,10 @@ async function filaDe(uid: string, segredo: string): Promise<{ itens: Item[]; ho
   }).catch(() => null);
   if (!r || !r.ok) return null;
   const d = await r.json().catch(() => null);
-  return d && Array.isArray(d.itens) ? { itens: d.itens as Item[], hoje: String(d.hoje ?? hojeBRT()) } : null;
+  return d && Array.isArray(d.itens) ? { itens: d.itens as Item[], hoje: String(d.hoje ?? hojeBRT()), proximos: Array.isArray(d.proximos) ? d.proximos as ProximoAviso[] : [] } : null;
 }
 
-/* O AVISO QUE FAZ FAZER (Julyan, 19/10/26: "tem que ser algo melhor, que faça eles fazerem as
-   tarefas"). Antes o aviso contava ("Faltam 6 para zerar a fila", "Seu gestor vê 0%, a média do
-   time é 5%") e o executivo não sabia o que fazer ao ler. Agora cada aviso é UM negócio: o título
-   diz qual restaurante e o que fazer ("Misses Cakes · Ligar para Patricia"), o texto diz por quê
-   em uma linha, e o toque abre o cartão dele na fila, pronto para os 3 toques. A contagem vira
-   rodapé, e a comparação com o gestor e com o time saiu (ela constrange, não move). */
-function montarAviso(momento: string, f: { itens: Item[]; hoje: string }, combinados: number, _pct: { meu: number | null; media: number | null }, jaMandados: Set<string>): { aviso: Aviso; tipo: string; ref: string } | null {
-  const { itens, hoje } = f;
-  const abertos = itens.filter((i) => secaoDoItem(i as never) !== 'sem_passo');
-  const semPasso = itens.length - abertos.length;
-  const nTotal = abertos.length + combinados + semPasso;
-  if (nTotal === 0) return null; // fila zerada: nada
-  const quentes = itens.filter((i) => quenteEsfriando(i as never, hoje)).sort((a, b) => b.score - a.score);
-  const atrasados = itens.filter((i) => secaoDoItem(i as never) === 'atrasados').sort((a, b) => String(a.prazo).localeCompare(String(b.prazo)));
-  // quem vem primeiro: o quente esfriando, depois o atrasado mais antigo, depois a ordem do servidor
-  const topo = quentes[0] ?? atrasados[0] ?? abertos[0] ?? itens[0] ?? null;
-  if (!topo) return null;
-  const nome = (i: Item) => (i.negocio || i.titulo || 'o primeiro da fila').trim();
-  const fazer = (i: Item) => tituloDoCard({ verbo: (i.verbo ?? 'Ligar') as never, pessoa: i.pessoa ?? null, papel: i.papel ?? null, negocio: nome(i) });
-  const curto = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
-  const tituloDe = (i: Item) => curto(`${nome(i)} · ${fazer(i)}`, 64);
-  const porque = (i: Item) => (i.porque || '').replace(/\.$/, '');
-  const resto = (n: number) => (n > 0 ? ` Depois dele, mais ${pl(n, 'negócio', 'negócios')} na fila.` : ' É o último da fila.');
-  const botoes = (i: Item) => [
-    { acao: 'ligar', titulo: 'Ligar agora', url: urlApp('ligar', i.dealId) },
-    { acao: 'whatsapp', titulo: 'WhatsApp', url: urlApp('whatsapp', i.dealId) },
-  ];
-
-  if (momento === '0830') {
-    // o quente que esfria, um por dia por negócio; sem quente, o atrasado mais antigo
-    const q = quentes.find((i) => !jaMandados.has(`quente:${i.dealId}`)) ?? atrasados.find((i) => !jaMandados.has(`quente:${i.dealId}`));
-    if (!q) return null;
-    return {
-      tipo: 'quente', ref: q.dealId,
-      aviso: { titulo: tituloDe(q), texto: curto(`Comece o dia por ele: ${porque(q).charAt(0).toLowerCase()}${porque(q).slice(1)}.`, 140), tag: `quente-${q.dealId}`, url: urlApp('cartao', q.dealId), acoes: botoes(q) },
-    };
-  }
-  if (momento === '1230') {
-    return {
-      tipo: 'janela', ref: '1230',
-      aviso: { titulo: tituloDe(topo), texto: curto(`Hora das ligações. ${porque(topo)}.${resto(nTotal - 1)}`, 140), tag: 'janela', url: urlApp('cartao', topo.dealId), acoes: botoes(topo) },
-    };
-  }
-  if (momento === '1730') {
-    return {
-      tipo: 'faltam', ref: '1730',
-      aviso: { titulo: tituloDe(topo), texto: curto(`Antes de sair. ${porque(topo)}.${resto(nTotal - 1)}`, 140), tag: 'janela', url: urlApp('cartao', topo.dealId), acoes: botoes(topo) },
-    };
-  }
-  if (momento === '1805') {
-    const velho = atrasados[0] ?? topo;
-    const dias = velho.prazo ? diasEntre(velho.prazo, hoje) : 0;
-    const quanto = dias > 0 ? `${pl(dias, 'dia', 'dias')} sem resposta` : porque(velho);
-    return {
-      tipo: 'naozerou', ref: '1805',
-      aviso: { titulo: tituloDe(velho), texto: curto(`Ainda dá tempo: ${quanto}. Se ficar para amanhã, a fila começa com ${pl(Math.max(atrasados.length, 1), 'atrasado', 'atrasados')}.`, 140),
-        tag: 'fim-do-dia', url: urlApp('cartao', velho.dealId), acoes: botoes(velho) },
-    };
-  }
-  return null;
-}
+/* O AVISO QUE FAZ FAZER mora em _compartilhado/avisosDaFila.ts (01/12/26): função pura, com teste. */
 
 /* O RECADO DO GESTOR VIRA PUSH (Julyan, 19/10/26: "isso tinha que ir pra notificação via push
    tbm"). Tudo o que o cockpit manda ao executivo (o Cobrar, os avisos) é uma linha em
@@ -230,6 +174,7 @@ async function rodar(svc: ReturnType<typeof createClient>, momento: string, dryR
   const ano = Number(hoje.slice(0, 4));
   const feriados = [...feriadosNacionais(ano), ...feriadosNacionais(ano + 1)];
   const hora = agoraBRT().getUTCHours();
+  const amanha = proximoDiaUtil(hoje, 1, feriados);
   // ignorarHorario só vale no ensaio: deixa testar no fim de semana e à noite sem mandar nada
   const pularRelogio = ignorarHorario && dryRun;
   if (!pularRelogio && !ehDiaUtil(hoje, feriados)) return { ok: true, momento, pulou: 'não é dia útil' };
@@ -255,7 +200,7 @@ async function rodar(svc: ReturnType<typeof createClient>, momento: string, dryR
   const relatorio: Array<Record<string, unknown>> = [];
   // a fila de TODOS os executivos é lida (a leitura grava fila_do_dia: é o denominador do % do gestor);
   // o aviso só vai a quem tem aparelho inscrito — e, enquanto testa, só a quem está em so_para
-  const filas = new Map<string, { itens: Item[]; hoje: string } | null>();
+  const filas = new Map<string, { itens: Item[]; hoje: string; proximos: ProximoAviso[] } | null>();
   /* TRÊS DE CADA VEZ (27/11/26): em 26/11 às 18:05 as dez leituras juntas caíram no statement timeout
      do banco (Nano, ainda ocupado com o push das 18:00 e o reset das 18:00) e as dez voltaram 502 —
      ninguém recebeu o "ainda dá tempo". Uma a uma não cabe: a leitura leva ~2 s, mas até 21 s nas
@@ -282,6 +227,7 @@ async function rodar(svc: ReturnType<typeof createClient>, momento: string, dryR
     const env = await enviadosHoje(svc, uid, hoje);
     if (!env) { linha.pulou = 'push_enviados não lido'; continue; }
     const enviados = env.ja.filter((e) => !TIPOS_FORA_DA_FILA.includes(e.tipo));
+    void pctPor;
     if (env.fila >= LIMITE_DIA) { linha.pulou = 'já recebeu 4 da fila hoje'; continue; }
     if (env.total >= TETO_DIA) { linha.pulou = `já recebeu ${TETO_DIA} hoje (teto do dia)`; continue; }
     /* Hoje v3 (01/11/26): quem recebeu o "Feche o dia" das 18h não recebe o "ainda dá tempo" das 18:05,
@@ -299,13 +245,14 @@ async function rodar(svc: ReturnType<typeof createClient>, momento: string, dryR
     }
     const { data: fd } = await svc.from('fila_do_dia').select('combinados').eq('user_id', uid).eq('dia', hoje).maybeSingle();
     const ja = new Set(((enviados ?? []) as Array<{ tipo: string; ref: string }>).map((e) => `${e.tipo}:${e.ref}`));
-    const m = montarAviso(momento, f, Number(fd?.combinados ?? 0), { meu: pctPor.get(uid) ?? null, media }, ja);
+    const m = montarAviso(momento, f, Number(fd?.combinados ?? 0), ja, { secaoDoItem, quenteEsfriando }, amanha);
     if (!m) { linha.pulou = 'nada a avisar (fila zerada ou sem quente)'; continue; }
     linha.aviso = m.aviso.titulo; linha.texto = m.aviso.texto;
     if (ensaio) { linha.ensaio = true; continue; }
     // reserva antes de mandar: dois robôs juntos não mandam duas vezes
     const { error: reservou } = await svc.from('push_enviados').insert({ user_id: uid, dia: hoje, tipo: m.tipo, ref: m.ref });
     if (reservou) { linha.pulou = 'já mandado'; continue; }
+    if (m.deal) await svc.from('push_enviados').insert({ user_id: uid, dia: hoje, tipo: TIPO_MARCA, ref: m.deal });
     let algum = false;
     for (const a of aparelhos) algum = (await enviar(svc, a, m.aviso, k)) || algum;
     linha.enviado = algum;
