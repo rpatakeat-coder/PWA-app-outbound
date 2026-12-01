@@ -146,6 +146,7 @@ import { PERTO_M, linhaDoDia } from './src/utils/linhaDoDia';
 import { contadorDaMeta, decisorEstaAgora, escolhidaPor, linhaDaMetaNaFolha, metros as metrosLL, portaSugerida, RAIO_REFERENCIA_M, RAIO_SUGESTAO_M, segundaOpcao, type Candidata } from './src/utils/armasDoMapa';
 import { mapaAbriu, primeiroToque, registrarEvento } from './src/utils/eventosDoMapa';
 import { useArmaDoPino } from './src/hooks/useArmaDoPino';
+import { useResponsavelECnpj } from './src/hooks/useResponsavelECnpj';
 import { contaDaPlaca, LARGURA_MAX_PLACA, placasDeBairro, placasNaTela } from './src/utils/placasDeBairro';
 import { FolhaFalaPronta } from './src/components/ParaEntrar';
 import type { Arma } from './src/utils/armasDoMapa';
@@ -11029,6 +11030,8 @@ function ClientBottomSheet({
   useEffect(() => {
     setAba('dados');
   }, [client.id]);
+  // Responsável (dono/decisor) e CNPJ da aba Dados — só lê com a aba aberta.
+  const { responsavel: responsavelDoRestaurante, cnpj: cnpjDoRestaurante } = useResponsavelECnpj(client, aba === 'dados');
   // O "por que?" do alerta de localizacao: em repouso a faixa diz uma linha.
   const [porQueLocal, setPorQueLocal] = useState(false);
   useEffect(() => {
@@ -12031,7 +12034,13 @@ function ClientBottomSheet({
                 { tabular: true, empilha: true },
               )}
               {campo('Empresa', IconStore, client.empresa, client.empresa)}
-              {campo('Responsável', IconManager, responsavelNome, responsavelNome)}
+              {/* 01/12/26 (Julyan): chegar na visita sabendo com quem falar. Estas
+                  duas mostram "—" quando vazias (as outras somem): a falta também
+                  é informação — o executivo sabe que precisa descobrir na porta. */}
+              {campo('Responsável', IconUser, true, responsavelDoRestaurante ?? '—')}
+              {campo('CNPJ', IconIdCard, true, cnpjDoRestaurante ?? '—', { tabular: true })}
+              {/* Era "Responsável": é o executivo dono do lead, não o do restaurante. */}
+              {campo('Executivo', IconManager, responsavelNome, responsavelNome)}
               {campo('ID HubSpot', IconIdCard, client.id_hubspot, client.id_hubspot, { tabular: true })}
               {campo(
                 'Criado / atualizado',
