@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@0ca0a70f.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@15966408.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "0ca0a70f";
+  var VERSAO = "15966408";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -14186,9 +14186,10 @@ function fn2Movimentos(itens) {
     try { return isoDate(new Date(p.quando)) <= fimDaSemana; } catch (e) { return false; }
   });
   return [
-    { id: 'sem-passo', n: semPasso.length, rot: 'sem próximo passo', grave: true,
+     
+    { id: 'sem-passo', n: semPasso.length, rot: 'precisam de você hoje', grave: true,
       itens: semPasso,
-      frase: 'negócio sem tarefa datada é dinheiro sem dono. Resolver = criar a tarefa; a linha apaga sozinha.' },
+      frase: 'sem próximo passo ou com a data já passada. Abra o cartão e marque o passo; a linha apaga sozinha.' },
     { id: 'estourou', n: estourou.length, rot: 'estouraram a régua', grave: false,
       itens: estourou,
       frase: 'passaram do prazo que a própria etapa manda. Ou anda, ou sai do funil.' },
