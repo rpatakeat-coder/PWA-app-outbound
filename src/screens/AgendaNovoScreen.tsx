@@ -374,10 +374,16 @@ export default function AgendaNovoScreen({
     // Ao voltar da ligação, o registro em 3 toques (a tarefa do HubSpot conclui com a nota).
     if (k && podeLigar(k)) setTimeout(() => registrar(k), 600);
   };
+  const proximoDiaCorrido = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
   const confirmarNoWhatsApp = (k: (typeof compromissos)[number]) => {
     const tel = telefoneDe?.(k.clientId);
     if (!tel) { Toast.mostrar('Sem telefone no CRM para confirmar.', 'fila'); return; }
-    const msg = `Olá! Confirmando nossa conversa${k.hora ? ` de hoje às ${k.hora}` : ''}. Tudo certo?`;
+    /* A MENSAGEM JÁ VAI PRONTA E CERTA (handoff App Field 4.1, 01/12/26): dizia 'de hoje' até na véspera.
+       Agora diz o dia de verdade (hoje, amanhã ou a data), o primeiro nome de quem decide e o lugar. */
+    const pessoa = (daFila(k.dealId)?.pessoa ?? '').trim().split(/\s+/)[0] ?? '';
+    const quando = dia === hoje ? 'hoje' : dia === proximoDiaCorrido(hoje) ? 'amanhã' : `dia ${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+    const hora = k.hora ? ` às ${k.hora.replace(/:00$/, 'h').replace(':', 'h')}` : '';
+    const msg = `Oi${pessoa ? `, ${pessoa}` : ''}! Confirmando nossa conversa ${quando}${hora}${k.nome ? `, no ${k.nome}` : ''}. Pode ser?`;
     void Linking.openURL(`https://wa.me/${com55(tel)}?text=${encodeURIComponent(msg)}`);
   };
 
