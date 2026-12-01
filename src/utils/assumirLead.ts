@@ -11,7 +11,7 @@ import { supabase } from '../integrations/supabase/client';
 import { origemDoLeadHs } from './origemDoLead';
 import { sendHubspotEvent } from './hubspotSync';
 import type { Client } from '../types/client';
-import { decidirProspeccao, type Eu } from './entrarEmProspeccao';
+import { decidirProspeccao, podeReativar, type Eu } from './entrarEmProspeccao';
 
 export type ResultadoAssumir = { ok: true; etapa: string | null; aviso: string | null; idHubspot?: string | null; jaExistia?: boolean } | { ok: false; erro: string };
 
@@ -30,11 +30,21 @@ export async function assumirLead(
 ): Promise<ResultadoAssumir> {
   if (!eu.idHubspot) return { ok: false, erro: 'Seu usuário não tem dono no HubSpot. Peça para a gestão corrigir em Acessos.' };
 
-  if (client.id_hubspot && !opts?.reativacao) {
+  /* EX-CLIENTE ENTRA NA CARTEIRA PELO 'É MEU' (01/12/26, Julyan: 'se é ex-cliente ele pode sim, pegar e colocar
+     na carteira dele'). O pino do ex-cliente guarda o negócio ANTIGO (Onboarding/Sucesso), e o servidor recusava:
+     'Este negócio não está no funil do Field Sales'. Agora, nessa recusa, o ex-cliente sem dono (ou já meu) ganha
+     um negócio NOVO de reativação em Prospecção no nome de quem tocou: o mesmo caminho do 'Marcar o próximo
+     passo' (30/11). Ex-cliente de colega continua do colega. */
+  let reativacao = !!opts?.reativacao;
+  if (client.id_hubspot && !reativacao) {
     const { data, error } = await supabase.functions.invoke('assumir-negocio', { body: { clientId: client.id } });
-    if (error) return { ok: false, erro: await erroDaFuncao(error) };
-    const d = data as { etapa?: string | null; aviso?: string | null } | null;
-    return { ok: true, etapa: d?.etapa ?? null, aviso: d?.aviso ?? null };
+    if (!error) {
+      const d = data as { etapa?: string | null; aviso?: string | null } | null;
+      return { ok: true, etapa: d?.etapa ?? null, aviso: d?.aviso ?? null };
+    }
+    const erro = await erroDaFuncao(error);
+    if (!podeReativar(client, eu.idHubspot, erro)) return { ok: false, erro };
+    reativacao = true;
   }
 
   // Sem negócio: nasce no funil (Prospecção) com o executivo como dono.
@@ -61,7 +71,7 @@ export async function assumirLead(
       vendedor_nome: eu.nome ?? '',
       origem_do_lead: origemDoLeadHs(client),
       /* ex-cliente: a Edge cria o negócio do Field mesmo com o pino apontando para o negócio antigo */
-      ...(opts?.reativacao ? { reativacao: true } : {}),
+      ...(reativacao ? { reativacao: true } : {}),
     });
     const o = (typeof body === 'object' && body ? body : null) as Record<string, unknown> | null;
     const id = typeof body === 'string' ? body : (o?.id_hubspot ?? o?.deal_id ?? o?.id ?? null);

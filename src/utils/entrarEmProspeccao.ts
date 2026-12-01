@@ -34,3 +34,9 @@ export function decidirProspeccao(c: Pick<Client, 'id_hubspot' | 'status' | 'ven
   }
   return { criar: true, motivo: null };
 }
+
+/** A recusa 'fora do funil do Field' vira reativação quando o pino é ex-cliente e não é de um colega. */
+export function podeReativar(c: Pick<Client, 'status' | 'vendedor_id_hubspot'>, meuId: string, erro: string): boolean {
+  return c.status === 'churn' && /funil do Field Sales/i.test(erro)
+    && (!c.vendedor_id_hubspot || String(c.vendedor_id_hubspot) === String(meuId));
+}
