@@ -92,9 +92,9 @@ export const MOTIVO_RECICLAGEM_TERCEIRA = '3 visitas sem falar com quem decide';
 /** A data de volta da Reciclagem: hoje + N dias corridos, empurrada para o dia útil seguinte. */
 export function dataDaVolta(hoje: string, dias: number): string {
   const d = new Date(`${hoje}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + dias);
-  while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
+  d.setUTCDate(d.getUTCDate() + dias - 1);
+  /* o dia útil seguinte à véspera: o próprio dia, se útil; senão o próximo (fim de semana e feriado) */
+  return proximoDiaUtil(d.toISOString().slice(0, 10), 1);
 }
 /* TERCEIRA VISITA SEM FALAR COM QUEM DECIDE (handoff 3.4): a ficha pede uma decisão. "Mais uma visita" é o
    "Voltar outro dia" de sempre; ligar e Reciclagem vêm primeiro. */
@@ -115,20 +115,20 @@ const JA_CLIENTE: OpcaoAgora = { id: 'ja_cliente', rotulo: 'Já é cliente', pro
 /** "E agora?" depende do "Como foi?" e, na visita de retorno, da etapa em que o negócio já está. */
 export function opcoesAgora(comoFoi: Desfecho | null, etapa: string | null = null, terceiraSemDecisor = false): OpcaoAgora[] {
   /* Reciclagem e Perdido não existem para quem já está em Reciclagem/Perdido (a visita de reativação) */
-  const fora = etapa === ETAPA.reciclagem;
+  const fora = etapa === ETAPA.reciclagem || etapa === ETAPA.pagamento || etapa === ETAPA.onboarding || etapa === ETAPA.ganho;
   const rec = fora ? [] : [RECICLAR];
-  if (terceiraSemDecisor && comoFoi && comoFoi !== 'falou_com_decisor') {
+  if (terceiraSemDecisor && !fora && (comoFoi === 'decisor_ausente' || comoFoi === 'sem_interesse')) {
     return [LIGAR_LUGAR, ...(fora ? [] : [RECICLAR_TERCEIRA]), MAIS_UMA, ...(comoFoi === 'sem_interesse' ? [SEM] : [])];
   }
   switch (comoFoi) {
     case 'falou_com_decisor':
       if (etapa === ETAPA.demo) return [FECHOU, NEGOCIANDO, RETORNO, VOLTAR7, ...rec, SEM];
       if (etapa === ETAPA.negociacao) return [FECHOU, RETORNO, VOLTAR7, ...rec, SEM];
-      if (etapa === ETAPA.pagamento) return [AGUARDANDO_PAGAMENTO, VOLTAR7, LIGAR, ...rec, SEM];
+      if (etapa === ETAPA.pagamento) return [AGUARDANDO_PAGAMENTO, VOLTAR7, LIGAR, SEM];
       if (etapa === ETAPA.onboarding || etapa === ETAPA.ganho) return [JA_CLIENTE, VOLTAR7, LIGAR];
       return [APRESENTEI, REUNIAO_HOJE, ...REUNIOES, VOLTAR7, LIGAR, ...rec, SEM];
-    case 'decisor_ausente': return [{ id: 'voltar_horario', rotulo: 'Voltar no horário do dono', proximo: 'voltar_horario' }, VOLTAR7, LIGAR, ...rec, SEM];
-    case 'sem_interesse': return [VOLTAR7, LIGAR, ...rec, SEM];
+    case 'decisor_ausente': return [{ id: 'voltar_horario', rotulo: 'Voltar no horário do dono', proximo: 'voltar_horario' }, VOLTAR7, LIGAR, ...rec, ...(fora ? [] : [SEM])];
+    case 'sem_interesse': return [VOLTAR7, LIGAR, ...rec, ...(fora ? [] : [SEM])];
     case 'estabelecimento_fechado': return [{ id: 'voltar_amanha', rotulo: 'Voltar amanhã', proximo: 'voltar_amanha' }, VOLTAR7, LIGAR];
     default: return [];
   }

@@ -252,3 +252,10 @@ console.log('\nficha de rua: tudo certo');
   ok(ondeFalta(F({})) === 'comoFoi' && ondeFalta(F({ comoFoi: 'decisor_ausente' })) === 'agora', 'o que falta segue a ordem da tela');
   ok(ondeFalta(F({ comoFoi: 'decisor_ausente', proximo: 'voltar7' })) === 'dia', 'voltar sem o dia: falta o dia');
 }
+{
+  ok(!opcoesAgora('decisor_ausente', ETAPA.pagamento).some((o) => o.proximo === 'reciclagem' || o.proximo === 'sem_interesse'), 'Ag. Pagamento: nem Reciclagem nem Perdido pela ficha');
+  ok(!opcoesAgora('falou_com_decisor', ETAPA.pagamento).some((o) => o.proximo === 'reciclagem'), 'Ag. Pagamento com decisor: sem Reciclagem');
+  ok(opcoesAgora('estabelecimento_fechado', ETAPA.visita, true)[0].proximo === 'voltar_amanha', 'estava fechado: a terceira visita não tira o Voltar amanhã');
+  ok(dataDaVolta('2026-12-01', 30) === '2026-12-31', 'volta em 30 dias corridos');
+  ok(dataDaVolta('2026-11-01', 1) === '2026-11-03', 'volta que cai em feriado (02/11) e fim de semana anda para o útil');
+}

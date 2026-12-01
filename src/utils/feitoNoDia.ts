@@ -57,6 +57,8 @@ export function diaCurto(iso: string): string {
 }
 
 function textoDoProximo(f: FichaDoDia): string | null {
+  /* 'Sem interesse agora' (01/12/26): o negócio foi para Reciclagem e volta na data — não é 'Encerrado' */
+  if (f.etapa_depois === '1398311191' && f.etapa_antes !== '1398311191') return ['Reciclagem · volta', f.proximo_em ? diaCurto(f.proximo_em) : null].filter(Boolean).join(' ');
   if (f.proximo === 'sem_interesse' || f.como_foi === 'sem_interesse') return f.motivo_perdido ? `Encerrado: ${f.motivo_perdido}` : 'Encerrado (sem interesse)';
   /* "Apresentei agora" grava proximo 'reuniao' (é demo com decisor no placar) com o retorno por
      ligação como proximo_tipo 'follow-up': aqui é a demo feita + o retorno, não "Reunião" */

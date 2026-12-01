@@ -1808,7 +1808,7 @@ function MainApp() {
     const t = setTimeout(() => setCrmLiberado(true), 4000);
     return () => clearTimeout(t);
   }, [profile, crmLiberado]);
-  const { tarefas: tarefasDoCrmParaContagem, erro: tarefasErro, semMedicao: tarefasSemMedicao } = useTarefasDoCrm(!!profile && (crmLiberado || tab !== 'map'));
+  const { tarefas: tarefasDoCrmParaContagem, erro: tarefasErro, semMedicao: tarefasSemMedicao, medido: tarefasMedidas } = useTarefasDoCrm(!!profile && (crmLiberado || tab !== 'map'));
 
   // Avalia o filtro temporal de visita pra um cliente.
   // - null: sem filtro
@@ -5338,13 +5338,29 @@ function MainApp() {
   } | null>(null);
   /* fichas salvas agora: a fila do servidor ainda pode listá-las por alguns minutos — não reabrir */
   const fichasSalvasAgora = useRef<Set<string>>(new Set());
+  const chaveFichasDoDia = () => `fichas-gravadas-${diaBRT(new Date())}`;
+  const fichaJaGravada = (dealId: string) => {
+    if (fichasSalvasAgora.current.has(dealId)) return true;
+    try { return (JSON.parse(localStorage.getItem(chaveFichasDoDia()) ?? '[]') as string[]).includes(dealId); } catch { return false; }
+  };
+  const marcarFichaGravada = (dealId: string) => {
+    fichasSalvasAgora.current.add(dealId);
+    try {
+      const k = chaveFichasDoDia();
+      const xs = new Set(JSON.parse(localStorage.getItem(k) ?? '[]') as string[]); xs.add(dealId);
+      localStorage.setItem(k, JSON.stringify([...xs]));
+    } catch { /* sem armazenamento: vale a memória da sessão */ }
+  };
+  /* 7: o Cheguei é um useCallback; a fila e o contexto do pino chegam por aqui sempre frescos */
+  const filaAgoraRef = useRef<unknown>(null);
+  const abrirPendenciaRef = useRef<(nova: NonNullable<typeof fichaDepois.current>) => boolean>(() => false);
   /** Há ficha de OUTRO lugar sem desfecho hoje (a fila do servidor)? Abre ela antes da nova; devolve true se abriu. */
   function abrirPendenciaAntes(nova: NonNullable<typeof fichaDepois.current>): boolean {
-    const itens = (filaNaTela.data?.itens ?? []) as Array<{ motivo: string; porque: string; dealId: string; clientId: string | null; negocio: string }>;
+    const itens = (((filaAgoraRef.current as { itens?: unknown[] } | null)?.itens) ?? []) as Array<{ motivo: string; porque: string; dealId: string; clientId: string | null; negocio: string }>;
     const pend = itens
       .filter((i) => i.motivo === 'visita_sem_registro'
         && String(i.dealId) !== String(nova.client.id_hubspot ?? '')
-        && !fichasSalvasAgora.current.has(String(i.dealId))
+        && !fichaJaGravada(String(i.dealId))
         && (!i.clientId || i.clientId !== nova.client.id))
       .map((i) => ({ dealId: i.dealId, clientId: i.clientId, nome: i.negocio, hora: (/(\d{2}:\d{2})/.exec(i.porque ?? '') ?? [])[1] ?? null }))
       /* a mais antiga primeiro */
@@ -5381,6 +5397,8 @@ function MainApp() {
     })();
     return true;
   }
+  abrirPendenciaRef.current = abrirPendenciaAntes;
+  filaAgoraRef.current = filaNaTela.data ?? null;
   const [desfechoPendente, setDesfechoPendente] = useState<{
     idHubspot: string;
     cliente: string;
@@ -5957,7 +5975,7 @@ function MainApp() {
           gravouNoBanco = !!(r && Array.isArray(r.data) && r.data.length > 0);
         }
         if (gravouNoBanco) {
-          visitado = { ...client, visited_at: feitoEm } as Client;
+          visitado = { ...client, visited_at: feitoEm, visit_count: (client.visit_count ?? 0) + 1 } as Client;
         } else {
           await enfileirar({
             acaoId, tipo: 'checkin', rotulo: `Check-in · ${nomeDoLead}`, criadoEm: feitoEm,
@@ -5977,7 +5995,7 @@ function MainApp() {
             const pelaTabela = chave ? contextoPino.etapaDePara.get(chave) ?? null : null;
             const peloSnapshot = client.id_hubspot ? contextoPino.tempoPorNegocio.get(String(client.id_hubspot))?.etapaCodigo ?? null : null;
             setFichaPendente({
-              client,
+              client: { ...client, visit_count: (client.visit_count ?? 0) + 1 },
               checkinEm: feitoEm,
               etapaAtual: pelaTabela ?? peloSnapshot,
               primeiraVisita: (client.visit_count ?? 0) === 0,
@@ -6134,7 +6152,7 @@ function MainApp() {
           metros: userLat != null && userLon != null && client.latitude != null && client.longitude != null
             ? metrosLL({ lat: userLat, lng: userLon }, { lat: Number(client.latitude), lng: Number(client.longitude) }) : null,
         });
-        const abrirFicha = (x: typeof fichaDaVisita) => { if (!abrirPendenciaAntes(x)) setFichaPendente(x); };
+        const abrirFicha = (x: typeof fichaDaVisita) => { if (!abrirPendenciaRef.current(x)) setFichaPendente(x); };
         if (espera) setTimeout(() => abrirFicha(fichaDaVisita), espera);
         else abrirFicha(fichaDaVisita);
       } else if (visitado.status === 'lead' && visitado.id_hubspot) {
@@ -6731,6 +6749,9 @@ function MainApp() {
         etapaCodigo: codigoDaEtapa(selectedClient),
         // prancha "Mapa do Executivo" (15/10/26): o combinado, os clientes Takeat perto e o tempo do negócio
         combinado: combinadoDe(selectedClient),
+        /* "Sem próximo passo" no cartão só quando dá para afirmar: tarefas lidas, sem erro, e o negócio é meu
+           (as tarefas são só as minhas — negócio de colega ficaria sempre "sem passo") */
+        semPassoConfiavel: tarefasMedidas && !tarefasErro && !!myHubspotId && String(selectedClient.vendedor_id_hubspot ?? '') === String(myHubspotId),
         // o cartão na rua (prancha "Mapa na rua" §3): O QUE COBRA · POR QUE AGORA · PRÓXIMO PASSO e Ir · Pôr no plano · Cheguei
         naRua: !layout.ehLargo,
         referencias: (clientePertoDe(selectedClient) ?? []).map((x) => ({ id: x.id, nome: x.nome, d: x.d })),
@@ -10456,7 +10477,6 @@ function MainApp() {
           onSalvouDesfecho={(info) => {
             if (Date.now() >= entrePortasAte) setEntrePortasDesde(Date.now());
             /* Hoje v3: o que a ficha salvou, para o toast que aparece quando ela fecha */
-            if (info?.dealId) fichasSalvasAgora.current.add(String(info.dealId));
             fichaSalvaV3.current = info ? { dealId: info.dealId, nome: fichaPendente.client.empresa?.trim() || fichaPendente.client.nome, dia: info.passoEm, semInteresse: info.semInteresse } : null;
           }}
           onFechar={() => {
@@ -10483,11 +10503,13 @@ function MainApp() {
           })()}
           fotoNoCheckin={fichaPendente.fotoNoCheckin === true}
           avisoAntes={fichaPendente.avisoAntes ?? null}
+          onGravou={(dealId) => marcarFichaGravada(String(dealId))}
           // Depois da visita: a Agenda no dia do passo combinado.
           onEmitirCobranca={() => {
             // "Fechou" na visita: a ficha fecha e a cobrança abre (o negócio já está em Negociação)
             const c = fichaPendente.client;
             setFichaPendente(null);
+            fichaDepois.current = null;
             setTimeout(() => setEtapaNovaPara({ client: c, etapaAtual: ETAPA_FS.negociacao, destinoInicial: ETAPA_FS.pagamento }), 350);
           }}
           onAgenda={(dia) => { void queryClient.invalidateQueries({ queryKey: ['tarefas_crm'] }); void queryClient.invalidateQueries({ queryKey: ['client_meetings'] }); setSelectedClient(null); setAgendaDiaInicial(dia); setTab('agenda'); }}
