@@ -29,8 +29,8 @@ const [m] = montarMensagens({ funilLeads, time, planos, paradas: [], hoje });
 const t = m ? m.texto : '';
 console.log('\n' + t + '\n');
 
-ok(/^🔥 \*Quentes sem próximo passo · 16\/10\*/.test(t), 'o título é dos quentes, com a data');
-ok(/^4 negócios · R\$ 700\/mês parados\. Marque o próximo passo hoje\.$/m.test(t), 'conta 4 quentes (Cantina Sol, Pizza Norte, Café Azul, Grill Leste) e soma o MRR parado');
+ok(/^🌇 \*Fecho do dia · 16\/10\*/.test(t), 'o título é o fecho do dia, com a data');
+ok(/^🔥 \*4 quentes sem próximo passo · R\$ 700\/mês na mesa\*$/m.test(t), 'conta 4 quentes (Cantina Sol, Pizza Norte, Café Azul, Grill Leste) e soma o MRR na mesa');
 ok(!/Padaria Sul|Bar Novo/.test(t), 'Visita não vai mais para a mensagem');
 ok(!/Bar do Porto/.test(t), 'quente com tarefa futura não é cobrado');
 ok(!/Lanche Bom/.test(t), 'negócio no Planejamento de hoje em diante não é cobrado');
@@ -68,6 +68,24 @@ ok(m.estado && m.estado.dia === hoje && m.estado.porDono['2'].length === 3, 'dev
   const p2 = [{ data_segunda: '2026-10-12', grade: [null, null, null, null, [{ id: 'c-30', feito: true, fora: true }], null, null] }];
   const [m2] = montarMensagens({ funilLeads, time, planos: p2, paradas: [], hoje });
   ok(/Lanche Bom/.test(m2 ? m2.texto : ''), 'visita feita hoje na grade não tira o negócio da lista');
+}
+
+// 01/12/26: o fecho que anima — abre com o dia do time e fecha com amanhã
+{
+  const dia = { portasPor: { '1': 4, '2': 9, '99': 7 }, demos: 3, vendasHoje: [{ o: '2', nome: 'Padella Pizza' }], vendasMes: 5, mesNome: 'dezembro', planoAmanha: 38, amanhaRotulo: 'Amanhã' };
+  const [d] = montarMensagens({ funilLeads, time, planos, paradas: [], hoje, dia });
+  const x = d.texto;
+  console.log('\n' + x + '\n');
+  ok(/^Hoje o time bateu \*13 portas\* e fez \*3 demonstrações\*\. 👏$/m.test(x), 'abre com as portas e as demonstrações do time (quem não é do time não soma)');
+  ok(/^🏆 Mais portas: \*Bia \(9\)\*, Ana \(4\)$/m.test(x), 'destaca quem bateu mais portas');
+  ok(/^🎉 Venda do dia: \*Padella Pizza\* \(Bia\)$/m.test(x) && /^📈 Dezembro: 5 vendas do time$/m.test(x), 'a venda do dia e a conta do mês');
+  ok(x.indexOf('Hoje o time') < x.indexOf('quentes sem próximo passo'), 'a conquista vem antes da cobrança');
+  ok(/🚀 Amanhã: 38 visitas no plano do time\. Quem marca o passo hoje começa na frente\.$/.test(x), 'fecha com o plano de amanhã');
+  const vazio = { '1395880472': [neg('11', '2', 'Bar do Porto', 75, { tarefas: [{ timestamp: '2026-10-20T12:00:00Z' }] })] };
+  const [z] = montarMensagens({ funilLeads: vazio, time, planos, paradas: [], hoje, dia });
+  ok(z && /Hoje o time bateu/.test(z.texto) && /Nenhum quente sem próximo passo\. Time redondo!/.test(z.texto) && /Bora!$/.test(z.texto), 'sem quente nenhum, o fecho do dia sai mesmo assim');
+  const [s2] = montarMensagens({ funilLeads, time, planos, paradas: [], hoje, dia: { portasPor: {}, demos: 0, vendasHoje: [], vendasMes: 0, planoAmanha: 0 } });
+  ok(!/Hoje o time/.test(s2.texto) && /quentes sem próximo passo/.test(s2.texto), 'dia sem nada para contar: sai só a parte dos quentes');
 }
 
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }

@@ -69,7 +69,33 @@ const QUENTE_A_PARTIR_DA_ORDEM = 2;
 
 /** A conta inteira, sem rede: entra o que foi lido, sai UMA mensagem para o grupo (lista com 0 ou 1 item).
  *  Exportada para o teste (e para conferir contra o Cockpit). */
-function montarMensagens({ funilLeads, time, planos, paradas, hoje, ontem }) {
+/* O FECHO DO DIA QUE ANIMA (01/12/26, Julyan: "a mensagem das 18h no whatsapp pode ser melhor, animar mais a galera
+   pro outro dia, seja criativo"). A mensagem era só a lista de quem deve: abria cobrando e fechava com regra.
+   Agora ela ABRE com o que o time fez hoje (portas, demonstrações, venda do dia, quem bateu mais portas), põe os
+   quentes como o dinheiro que está na mesa para amanhã, e FECHA com o plano de amanhã. O que é cobrança continua
+   igual (mesma regra, mesmo placar): muda a ordem e o tom. `dia` é opcional: sem ele sai só a parte dos quentes. */
+function aberturaDoDia(dia, time) {
+  if (!dia) return [];
+  const linhas = [];
+  const portas = Object.keys(dia.portasPor || {}).filter((o) => time[o]).map((o) => ({ o, n: dia.portasPor[o] })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+  const total = portas.reduce((x, y) => x + y.n, 0);
+  const demos = Number(dia.demos) || 0;
+  if (total || demos) {
+    const feitos = [total ? `bateu *${total} ${total === 1 ? 'porta' : 'portas'}*` : null, demos ? `fez *${demos} ${demos === 1 ? 'demonstração' : 'demonstrações'}*` : null].filter(Boolean);
+    linhas.push(`Hoje o time ${feitos.join(' e ')}. 👏`);
+  }
+  if (portas.length) linhas.push('🏆 Mais portas: ' + portas.slice(0, 3).map((x, i) => (i === 0 ? `*${time[x.o].primeiro} (${x.n})*` : `${time[x.o].primeiro} (${x.n})`)).join(', '));
+  (dia.vendasHoje || []).slice(0, 4).forEach((v) => linhas.push(`🎉 Venda do dia: *${v.nome}*${time[v.o] ? ' (' + time[v.o].primeiro + ')' : ''}`));
+  if (dia.vendasMes) linhas.push(`📈 ${dia.mesNome ? dia.mesNome.charAt(0).toUpperCase() + dia.mesNome.slice(1) : 'No mês'}: ${dia.vendasMes} ${dia.vendasMes === 1 ? 'venda' : 'vendas'} do time`);
+  return linhas;
+}
+function fechoDeAmanha(dia, temQuentes) {
+  if (!dia || !dia.planoAmanha) return temQuentes ? ['🚀 Quem marca o passo hoje começa amanhã na frente.'] : [];
+  const quando = dia.amanhaRotulo || 'Amanhã';
+  return [`🚀 ${quando}: ${dia.planoAmanha} ${dia.planoAmanha === 1 ? 'visita' : 'visitas'} no plano do time.${temQuentes ? ' Quem marca o passo hoje começa na frente.' : ' Bora!'}`];
+}
+
+function montarMensagens({ funilLeads, time, planos, paradas, hoje, ontem, dia }) {
   const noPlano = new Set();
   (planos || []).forEach((p) => {
     (Array.isArray(p.grade) ? p.grade : []).forEach((dia, i) => {
@@ -158,15 +184,17 @@ function montarMensagens({ funilLeads, time, planos, paradas, hoje, ontem }) {
   }
 
   const [, mm, dd] = hoje.split('-');
+  const abertura = aberturaDoDia(dia, time);
+  const titulo = `🌇 *Fecho do dia · ${dd}/${mm}*`;
   if (!total) {
-    // zerou: só vale mandar se havia o que cobrar (o placar mostra quem resolveu)
-    if (!placar) return [];
-    return [{ total: 0, por: [], estado, texto: [`✅ *Quentes sem próximo passo · ${dd}/${mm}*`, 'Nenhum quente sem próximo passo. Valeu, time! 💪', placar].join('\n') }];
+    // zerou: só vale mandar se havia o que cobrar (o placar mostra quem resolveu) ou se o dia teve o que contar
+    if (!placar && !abertura.length) return [];
+    return [{ total: 0, por: [], estado, texto: [titulo].concat(abertura, abertura.length ? [''] : [],
+      ['✅ Nenhum quente sem próximo passo. Time redondo! 💪'], placar ? [placar] : [], fechoDeAmanha(dia, false).length ? [''].concat(fechoDeAmanha(dia, false)) : []).join('\n') }];
   }
-  const linhas = [
-    `🔥 *Quentes sem próximo passo · ${dd}/${mm}*`,
-    `${total} ${total === 1 ? 'negócio' : 'negócios'}${mrrParado ? ' · ' + reais(mrrParado) + '/mês parados' : ''}. Marque o próximo passo hoje.`,
-  ];
+  const linhas = [titulo].concat(abertura, abertura.length ? [''] : [], [
+    `🔥 *${total} ${total === 1 ? 'quente' : 'quentes'} sem próximo passo${mrrParado ? ' · ' + reais(mrrParado) + '/mês na mesa' : ''}*`,
+  ]);
   if (placar) linhas.push(placar);
   const por = [];
   donos.forEach((o) => {
@@ -175,9 +203,10 @@ function montarMensagens({ funilLeads, time, planos, paradas, hoje, ontem }) {
     por.push(time[o].nome + ' ' + quentesDe[o].length);
   });
   linhas.push('',
-    'Abra o app › Tarefas: os quentes estão no topo.',
-    'fieldtakeat.vercel.app',
-    'Conta como próximo passo: tarefa ou reunião com data no HubSpot, ou o negócio num dia do Planejamento.');
+    'Cada um se resolve em 1 toque: app › Tarefas, os quentes estão no topo.',
+    'fieldtakeat.vercel.app');
+  const amanha = fechoDeAmanha(dia, true);
+  if (amanha.length) linhas.push('', ...amanha);
   return [{ total, por, estado, texto: linhas.join('\n') }];
 }
 
@@ -205,7 +234,37 @@ async function lerTudo(chave, hoje) {
     time[String(p.id_hubspot)] = { nome, primeiro: nome.split(/\s+/)[0] || nome };
   });
   const est = await lerSupabase('cockpit_config?select=conteudo&chave=eq.' + CHAVE_ESTADO, chave).catch(() => []);
-  return { funilLeads: (snap[0] && snap[0].f) || {}, time, planos, paradas, hoje, ontem: (est[0] && est[0].conteudo) || null };
+  /* o dia do time (01/12/26). Se alguma leitura falhar, a mensagem sai sem a abertura: nunca deixa de sair. */
+  let dia = null;
+  try {
+    const donoDoPerfil = {};
+    perfis.forEach((p) => { if (p.id_hubspot && time[String(p.id_hubspot)]) donoDoPerfil[p.id] = String(p.id_hubspot); });
+    const inicioDoDia = hoje + 'T03:00:00Z';
+    const inicioDoMes = hoje.slice(0, 7) + '-01T03:00:00Z';
+    const [visitas, eventos] = await Promise.all([
+      lerSupabase(`client_visits?select=visited_by,client_id&visited_at=gte.${inicioDoDia}&limit=3000`, chave),
+      lerSupabase(`pontos_eventos?select=tipo,owner_id,negocio_nome,ref_em,pts&tipo=in.(contrato,demo_realizada)&ref_em=gte.${inicioDoMes}&limit=3000`, chave),
+    ]);
+    const vistos = {};
+    visitas.forEach((v) => { const o = donoDoPerfil[v.visited_by]; if (o) (vistos[o] = vistos[o] || new Set()).add(v.client_id); });
+    const portasPor = {};
+    Object.keys(vistos).forEach((o) => { portasPor[o] = vistos[o].size; });
+    const contratos = eventos.filter((e) => e.tipo === 'contrato' && Number(e.pts) > 0);
+    let amanha = somaDias(hoje, 1);
+    while ([0, 6].indexOf(new Date(amanha + 'T12:00:00Z').getUTCDay()) >= 0 || ehFeriado(amanha)) amanha = somaDias(amanha, 1);
+    const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    dia = {
+      portasPor,
+      demos: eventos.filter((e) => e.tipo === 'demo_realizada' && diaBR(e.ref_em) === hoje && time[String(e.owner_id)]).length,
+      vendasHoje: contratos.filter((e) => diaBR(e.ref_em) === hoje).map((e) => ({ o: String(e.owner_id), nome: String(e.negocio_nome || 'mais um restaurante').trim() })),
+      vendasMes: contratos.length,
+      mesNome: MESES[Number(hoje.slice(5, 7)) - 1],
+      planoAmanha: (paradas || []).filter((p) => p && p.field_routes && String(p.field_routes.route_date) === amanha).length,
+      amanhaRotulo: amanha === somaDias(hoje, 1) ? 'Amanhã' : DIAS[new Date(amanha + 'T12:00:00Z').getUTCDay()],
+    };
+  } catch (e) { console.error('avisos-sem-passo: dia', e); dia = null; }
+  return { funilLeads: (snap[0] && snap[0].f) || {}, time, planos, paradas, hoje, ontem: (est[0] && est[0].conteudo) || null, dia };
 }
 
 /* a lista de hoje (só ids de negócio por dono) para o placar de amanhã */
