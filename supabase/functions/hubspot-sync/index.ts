@@ -817,6 +817,33 @@ async function handleLerNegocio(token: string, body: Record<string, unknown>) {
   return json(200, { propriedades });
 }
 
+// ===== contatos_do_negocio =====
+// SÓ LEITURA (01/12/26, Julyan): os contatos de um negócio, para a aba Dados da
+// ficha mostrar com quem falar. O robô do Cockpit só leva o contato com cargo
+// Dono/Gerente dos negócios abertos do funil; ex-cliente e contato sem cargo
+// (o dono cadastrado como segundo contato) ficavam de fora.
+// Duas chamadas ao HubSpot por ficha aberta; nada é gravado no banco.
+async function handleContatosDoNegocio(token: string, body: Record<string, unknown>) {
+  const idHubspot = trimOrNull(body.id_hubspot);
+  if (!idHubspot || !/^\d+$/.test(idHubspot)) return json(400, { error: 'id_hubspot e obrigatorio' });
+  const assoc = await hsFetch(token, 'GET', `/crm/v4/objects/deals/${idHubspot}/associations/contacts`);
+  if (!assoc.ok) return json(502, { error: 'HubSpot nao devolveu os contatos', detail: assoc.body?.message ?? `status ${assoc.status}` });
+  const ids = ((assoc.body?.results ?? []) as { toObjectId?: string | number }[])
+    .map((r) => String(r.toObjectId ?? '')).filter(Boolean).slice(0, 20);
+  if (!ids.length) return json(200, { contatos: [] });
+  const lidos = await hsFetch(token, 'POST', '/crm/v3/objects/contacts/batch/read', {
+    properties: ['firstname', 'lastname', 'jobtitle'], inputs: ids.map((id) => ({ id })),
+  });
+  if (!lidos.ok) return json(502, { error: 'HubSpot recusou a leitura dos contatos', detail: lidos.body?.message ?? `status ${lidos.status}` });
+  const contatos = ((lidos.body?.results ?? []) as { properties?: Record<string, string | null> }[])
+    .map((c) => ({
+      nome: [trimOrNull(c.properties?.firstname), trimOrNull(c.properties?.lastname)].filter(Boolean).join(' '),
+      cargo: trimOrNull(c.properties?.jobtitle),
+    }))
+    .filter((c) => c.nome);
+  return json(200, { contatos });
+}
+
 // ===== search_deals =====
 // Negócios DO EXECUTIVO no Field Sales cujo nome casa com o termo — só leitura.
 //
@@ -1305,6 +1332,8 @@ Deno.serve(async (req: Request) => {
         return await handleSearchDeals(token, body);
       case 'deal_names':
         return await handleDealNames(token, body);
+      case 'contatos_do_negocio':
+        return await handleContatosDoNegocio(token, body);
       case 'deal_stage':
         return await handleDealStage(token, body);
       case 'create_pin':
