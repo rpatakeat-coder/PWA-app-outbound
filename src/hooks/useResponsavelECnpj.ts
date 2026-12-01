@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../integrations/supabase/client';
 import type { Client } from '../types/client';
 import { useFatosDoNegocio } from './useArmaDoPino';
+import { escolherContato, type ContatoDoHubspot } from '../utils/contatoDoNegocio';
 
 /** "54.812.330/0001-07"; null se não tiver 14 dígitos. */
 export function formatarCnpj(c: unknown): string | null {
@@ -44,6 +45,26 @@ export function useResponsavelECnpj(c: Client | null, ativo = true): { responsav
   });
   const decisor = limpo(fatos?.decisor);
   const papel = limpo(fatos?.papel);
-  const responsavel = decisor ? `${decisor}${papel ? ` (${papel.toLowerCase()})` : ''}` : (doc.data?.socio ? `${doc.data.socio} (sócio)` : null);
+  // Sem decisor anotado: os contatos do negócio no HubSpot (só leitura, pela
+  // hubspot-sync). Só pergunta depois que os fatos chegaram e vieram sem decisor.
+  const dealId = c?.id_hubspot ? String(c.id_hubspot) : null;
+  const doHubspot = useQuery({
+    queryKey: ['contatos-do-negocio', dealId],
+    enabled: ativo && !!dealId && fatos !== null && !decisor,
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+    queryFn: async () => {
+      const { data } = await supabase.functions.invoke('hubspot-sync', { body: { type: 'contatos_do_negocio', id_hubspot: dealId } });
+      return ((data as { contatos?: ContatoDoHubspot[] } | null)?.contatos ?? []) as ContatoDoHubspot[];
+    },
+  });
+  const doCrm = escolherContato(doHubspot.data ?? [], [c?.empresa, c?.nome]);
+  const responsavel = decisor
+    ? `${decisor}${papel ? ` (${papel.toLowerCase()})` : ''}`
+    : doCrm?.cargo
+      ? `${doCrm.nome} (${doCrm.cargo.toLowerCase()})`
+      : doData(doc.data?.socio) ?? (doCrm ? `${doCrm.nome} (contato no HubSpot)` : null);
   return { responsavel, cnpj: doc.data?.cnpj ?? null };
 }
+
+const doData = (socio: string | null | undefined) => (socio ? `${socio} (sócio)` : null);
