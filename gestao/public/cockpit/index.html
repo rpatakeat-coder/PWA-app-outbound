@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@38aec5dc.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@f87c4b0d.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "38aec5dc";
+  var VERSAO = "f87c4b0d";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -17886,9 +17886,9 @@ const PC9_PROMO = { id: 'blackfriday50', label: 'Semestral Black Friday (-50%)',
   kick: 'Black Friday Takeat', nome: 'Semestral', prazo: 'semestre', selo: 'BLACK FRIDAY · 50% OFF', acao: 'Aplicar Black Friday' };
 
 
-const PC9_PROMO_TRI = { id: 'trimestral50', label: 'Trimestral (-50%)', months: 3, discount: 0.5, creditCard: true, promo: 'trimestral50', ate: '2026-11-30',
+const PC9_PROMO_TRI = { id: 'trimestral50', label: 'Trimestral (-50%)', months: 3, discount: 0.5, creditCard: true, promo: 'trimestral50', ate: '2026-12-31',
   tiers: ['intermediario', 'profissional', 'enterprise'],
-  kick: 'Fechamento de novembro', nome: 'Trimestral', prazo: 'trimestre', selo: 'SÓ HOJE · 50% OFF', acao: 'Aplicar trimestral 50%' };
+  kick: 'Promoção de dezembro', nome: 'Trimestral', prazo: 'trimestre', selo: 'DEZEMBRO · 50% OFF', acao: 'Aplicar trimestral 50%' };
 const PC9_PROMOS = [PC9_PROMO_TRI, PC9_PROMO];
 function pc9HojeBRT() { return dataBRT(new Date()); }
 function pc9PromoValida(hoje, promo) { return (hoje || pc9HojeBRT()) <= (promo || PC9_PROMO).ate; }
