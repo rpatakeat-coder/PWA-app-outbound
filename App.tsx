@@ -5391,7 +5391,7 @@ function MainApp() {
       const pelaTabela = chave && contextoPino ? contextoPino.etapaDePara.get(chave) ?? null : null;
       const peloSnapshot = contextoPino ? contextoPino.tempoPorNegocio.get(String(pend.dealId))?.etapaCodigo ?? null : null;
       setFichaPendente({
-        client: c, checkinEm: visitadoEm, etapaAtual: pelaTabela ?? peloSnapshot, primeiraVisita: (c.visit_count ?? 0) <= 1,
+        client: c, checkinEm: (c.visited_at && diaBRT(new Date(c.visited_at)) === hoje ? String(c.visited_at) : visitadoEm), etapaAtual: pelaTabela ?? peloSnapshot, primeiraVisita: (c.visit_count ?? 0) <= 1,
         avisoAntes: `Antes, termine esta ficha. O Cheguei em ${nomeB} já contou${horaB ? ` às ${horaB}` : ''}, e a ficha de lá abre logo depois.`,
       });
     })();
@@ -7546,7 +7546,7 @@ function MainApp() {
                   const chave = textoNormalizado(c.etapa);
                   const pelaTabela = chave && contextoPino ? contextoPino.etapaDePara.get(chave) ?? null : null;
                   const peloSnapshot = contextoPino ? contextoPino.tempoPorNegocio.get(String(alvo.dealId))?.etapaCodigo ?? null : null;
-                  setFichaPendente({ client: c, checkinEm: visitadoEm, etapaAtual: pelaTabela ?? peloSnapshot, primeiraVisita: (c.visit_count ?? 0) <= 1 });
+                  setFichaPendente({ client: c, checkinEm: (c.visited_at && diaBRT(new Date(c.visited_at)) === hoje ? String(c.visited_at) : visitadoEm), etapaAtual: pelaTabela ?? peloSnapshot, primeiraVisita: (c.visit_count ?? 0) <= 1 });
                   return;
                 }
                 setDesfechoPendente({ idHubspot: alvo.dealId, cliente: alvo.nome, visitadoEm });

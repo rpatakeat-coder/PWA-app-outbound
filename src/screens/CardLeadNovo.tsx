@@ -466,7 +466,7 @@ function Fatos({ d }: { d: DadosCardNovo }) {
   // recém-aberto e mais avaliado: sem telefone, nota, foto, horário nem sócio (prancha §6)
   if (d.pino.familia === 'rec' || d.pino.familia === 'av') return null;
   // Distância e posição já estão no topo; aqui ficam os sinais.
-  const sinais = fatosDoCard(d).filter((f) => !f.texto.startsWith('≈') && f.texto !== 'posição exata' && f.texto !== distanciaTexto(d.distanciaM));
+  const sinais = fatosDoCard({ ...d, semPasso: semPassoDoCard(d) }).filter((f) => !f.texto.startsWith('≈') && f.texto !== 'posição exata' && f.texto !== distanciaTexto(d.distanciaM));
   if (!sinais.length) return null;
   return (
     <View style={s.fatos}>
@@ -708,6 +708,14 @@ function Bloco({ titulo, linhas }: { titulo: string; linhas: LinhaBloco[] }) {
     </View>
   );
 }
+/** Dá para afirmar que este negócio está sem próximo passo? Aberto (Prospecção a Negociação), já visitado, meu, com
+ *  as tarefas lidas e nenhuma em aberto. A mesma regra no chip do cartão e no bloco PRÓXIMO PASSO. */
+export function semPassoDoCard(d: DadosCardNovo): boolean {
+  const c = d.client;
+  return !d.combinado && !!d.semPassoConfiavel && d.pino.familia === 'lead' && !!c.id_hubspot && !!c.visited_at
+    && ['1395880469', '1396005401', '1395880470', '1395880471', '1395880472'].includes(String(d.etapaCodigo ?? ''));
+}
+
 export function BlocosDaRua({ d }: { d: DadosCardNovo }) {
   const { pino: p, client: c } = d;
   const lp = p.familia === 'rec' && c.lead_prospeccao_id ? String(c.lead_prospeccao_id) : null;
@@ -751,8 +759,7 @@ export function BlocosDaRua({ d }: { d: DadosCardNovo }) {
   else if (!d.combinado && p.familia !== 'cli' && !c.visited_at) proximo.push({ t: '1ª visita', s: null });
   /* SEM PRÓXIMO PASSO EM VERMELHO (handoff App Field 4.4, 01/12/26): negócio aberto já visitado e sem nada
      marcado de hoje em diante. Diz o que fazer, no mesmo lugar onde o passo apareceria. */
-  else if (!d.combinado && d.semPassoConfiavel && p.familia === 'lead' && !!c.id_hubspot && c.visited_at
-    && ['1395880469', '1396005401', '1395880470', '1395880471', '1395880472'].includes(String(d.etapaCodigo ?? '')))
+  else if (semPassoDoCard(d))
     proximo.push({ t: 'Sem próximo passo', s: 'marque a data em Pôr no plano, ou mande para Reciclagem ou Perdido em Outra etapa', cobra: true });
   return (
     <>

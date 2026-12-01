@@ -58,11 +58,13 @@ export function textoDoToque(t: string): string {
 }
 
 /** `aproximado`: a MESMA conta do alerta de localização do card (não só geo_approximate). */
-export function fatosDoCard(d: { client: Client; pino: Pino; distanciaM: number | null; aproximado?: boolean }): Fato[] {
+export function fatosDoCard(d: { client: Client; pino: Pino; distanciaM: number | null; aproximado?: boolean; semPasso?: boolean }): Fato[] {
   const { client: c, pino } = d;
   const f: Fato[] = [];
   const dist = distanciaTexto(d.distanciaM);
   if (dist) f.push({ texto: dist });
+  /* SEM PRÓXIMO PASSO vem primeiro e em vermelho (01/12/26): é o que o executivo resolve agora, no botão ao lado */
+  if (d.semPasso) f.push({ texto: 'sem próximo passo', aviso: true });
   if (pino.etiqueta && !pino.queda) f.push({ texto: textoDoToque(pino.etiqueta.texto), aviso: pino.etiqueta.texto === 'cobrar' || pino.etiqueta.texto.includes('parado') });
   f.push((d.aproximado ?? c.geo_approximate) ? { texto: '≈ posição aproximada', aviso: true } : { texto: 'posição exata' });
   const quem = contatoNome(c);
