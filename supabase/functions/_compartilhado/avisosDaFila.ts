@@ -51,7 +51,9 @@ export function motivoDoAviso(i: Pick<ItemAviso, 'porque' | 'negocio' | 'prazo' 
   const m = /^Follow-up de hoje:\s*(.*)$/i.exec(p);
   if (m) {
     let resto = m[1].replace(/^(?:visita|follow.?up|reuni[aã]o|tarefa)\s*[-–—:]\s*/i, '').trim();
-    if (!resto || resto.toLowerCase() === (i.negocio || '').trim().toLowerCase()) resto = '';
+    /* o que o executivo digitou só para preencher ('LIGAR', 'visita', 'follow up') não é combinado: o verbo já está no título */
+    if (!resto || resto.toLowerCase() === (i.negocio || '').trim().toLowerCase() || /^(ligar|liga[cç][aã]o|visitar?|follow.?up|retorno|whats(app)?|reuni[aã]o).?$/i.test(resto)) resto = '';
+    if (resto && resto === resto.toUpperCase()) resto = resto.toLowerCase();
     p = resto ? `Combinado para hoje: ${minuscula(resto)}` : 'Combinado para hoje';
   }
   return p || 'É o primeiro da sua fila';
@@ -84,6 +86,11 @@ export function montarAviso(
     tipo, ref, deal: i.dealId,
     aviso: { titulo: titulo ?? tituloDe(i), texto: curto(texto, 150), tag, url: urlApp('cartao', i.dealId), acoes: botoes(i.dealId) },
   });
+  /* SÓ VISITA ATRASADA NA FILA: do celular, o que dá para fazer é remarcar para um dia da rota */
+  const remarcar = (tipo: string, ref: string) => {
+    const v = itens.filter((i) => novo(i) && i.presencial && sec(i) === 'atrasados').sort(ordem)[0];
+    return v ? sai(tipo, ref, v, `${motivoDoAviso(v, hoje)}. Remarque para um dia da sua rota, em um toque, e ele sai dos atrasados.`, 'janela', curto(`${nome(v)} · Remarcar a visita`, 64)) : null;
+  };
   /* o que ainda cabe hoje: o que vence hoje e o atrasado de até uma semana (a fila inteira não é meta do dia) */
   const deHoje = (i: ItemAviso) => sec(i) === 'hoje' || (sec(i) === 'atrasados' && atraso(i) <= 7);
 
@@ -102,7 +109,7 @@ export function montarAviso(
     }
     /* sem ligação pendente: a hora do almoço serve para o que está sem passo, que se resolve do celular */
     const s = itens.filter((i) => novo(i) && sec(i) === 'sem_passo').sort((a, b) => b.score - a.score)[0];
-    if (!s) return null;
+    if (!s) return remarcar('janela', '1230');
     return sai('janela', '1230', s, 'Está sem próximo passo. Marque a data agora, em um toque, e ele volta para a sua agenda.', 'janela', curto(`${nome(s)} · Marcar o próximo passo`, 64));
   }
 
@@ -133,7 +140,7 @@ export function montarAviso(
     }
     /* 3º: o que está sem próximo passo */
     const s = itens.filter((i) => novo(i) && sec(i) === 'sem_passo').sort((a, b) => b.score - a.score)[0];
-    if (!s) return null;
+    if (!s) return remarcar('faltam', '1730');
     const nSem = itens.filter((i) => sec(i) === 'sem_passo').length;
     return sai('faltam', '1730', s, `Está sem próximo passo. Marque a data antes de fechar o dia.${nSem > 1 ? ` São ${nSem} sem passo na sua carteira.` : ''}`, 'janela', curto(`${nome(s)} · Marcar o próximo passo`, 64));
   }

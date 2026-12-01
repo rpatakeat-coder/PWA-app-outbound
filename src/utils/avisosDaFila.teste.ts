@@ -43,5 +43,10 @@ const m18 = montarAviso('1805', fila, 0, new Set(['negocio:a', 'negocio:b']), de
 ok(m18.deal === 'velho' && /Parado há 56 dias/.test(m18.aviso.texto), '18:05 pega o que sobrou e diz que é decisão');
 ok([m12, m17, mv, msp, m18].every((x) => x.aviso.titulo.length <= 64 && x.aviso.texto.length <= 150), 'títulos até 64 e textos até 150 caracteres');
 
+ok(motivoDoAviso(I({ porque: 'Follow-up de hoje: LIGAR' }), hoje) === 'Combinado para hoje', 'texto que só repete o verbo (LIGAR) não vira combinado');
+ok(motivoDoAviso(I({ porque: 'Follow-up de hoje: LEVAR A MAQUININHA' }), hoje) === 'Combinado para hoje: levar a maquininha', 'caixa alta vira minúscula');
+const soVisita = { hoje, itens: [I({ dealId: 'v', negocio: 'Grupo Tropicalia', verbo: 'Visitar', presencial: true })] };
+ok(montarAviso('1230', soVisita, 0, new Set(), dep)!.aviso.titulo === 'Grupo Tropicalia · Remarcar a visita', 'só visita atrasada: o aviso pede para remarcar');
+
 console.log(falhas ? `\n${falhas} falha(s)` : '\navisos da fila: tudo certo');
 if (falhas) process.exit(1);
