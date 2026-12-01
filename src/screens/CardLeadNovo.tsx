@@ -747,6 +747,11 @@ export function BlocosDaRua({ d }: { d: DadosCardNovo }) {
   const proximo: LinhaBloco[] = [];
   if (d.combinado && !d.combinado.vencido) proximo.push({ t: d.combinado.texto, s: d.combinado.quando });
   else if (!d.combinado && p.familia !== 'cli' && !c.visited_at) proximo.push({ t: '1ª visita', s: null });
+  /* SEM PRÓXIMO PASSO EM VERMELHO (handoff App Field 4.4, 01/12/26): negócio aberto já visitado e sem nada
+     marcado de hoje em diante. Diz o que fazer, no mesmo lugar onde o passo apareceria. */
+  else if (!d.combinado && p.familia === 'lead' && !!c.id_hubspot && c.visited_at
+    && ['1395880469', '1396005401', '1395880470', '1395880471', '1395880472'].includes(String(d.etapaCodigo ?? '')))
+    proximo.push({ t: 'Sem próximo passo', s: 'marque a data em Pôr no plano, ou mande para Reciclagem ou Perdido em Outra etapa', cobra: true });
   return (
     <>
       <Bloco titulo="O QUE COBRA" linhas={cobra} />
