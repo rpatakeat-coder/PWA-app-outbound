@@ -37,7 +37,7 @@ import {
 } from '../components/icons';
 import { acaoRapida, diaBRT } from '../utils/abaTarefas';
 import { compromissosDoDia, estadoDasParadas, paradaParaCasar, separarCompromissos } from '../utils/agendaNovo';
-import { acaoPorId, rotuloDaAcao } from '../utils/acoesDoPlano';
+import { acaoPorId, rotuloDaParada } from '../utils/acoesDoPlano';
 import { diaCurto, montarFeitoNoDia, type FichaDoDia, type RegistroDoDia, type VisitaDoDia } from '../utils/feitoNoDia';
 // FERIADO (auditoria 01/11/26): o "Pôr amanhã" usava a conta do servidor sem a lista de
 // feriados e punha a parada no 02/11 (Finados). A de desfechoVisita já pula feriado nacional.
@@ -310,7 +310,7 @@ export default function AgendaNovoScreen({
     && !(k.fonte === 'app' && reunioes.some((r) => `app-${r.id}` === k.id && (r.status === 'realizada' || r.status === 'nao_aconteceu'))));
   const sep = separarCompromissos(compromissos);
   /** o chip da parada (0175) e os selos dos compromissos casados com ela */
-  const chipDaParada = (p: FieldRouteStopWithClient) => rotuloDaAcao(p.acao, p.client?.status === 'churn');
+  const chipDaParada = (p: FieldRouteStopWithClient) => rotuloDaParada({ acao: p.acao, status: p.client?.status ?? null, etapaRotulo: p.client?.etapa ?? null });
 
   /* TERMINAR AS ATIVIDADES DO DIA (28/09/2026). A visita se termina no Cheguei. O que é SÓ
      LIGAÇÃO — retorno, cobrança, follow-up — se confirma com o registro (a mesma regra da aba

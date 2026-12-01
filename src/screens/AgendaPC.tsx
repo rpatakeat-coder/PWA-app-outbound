@@ -20,7 +20,7 @@ import { supabase } from '../integrations/supabase/client';
 import { useTarefasDoCrm } from '../hooks/useTarefasDoCrm';
 import { useClientSearch } from '../hooks/useClients';
 import { compromissosDoDia, paradaParaCasar, seloDoCompromisso, separarCompromissos, type Compromisso } from '../utils/agendaNovo';
-import { acaoPorId, rotuloDaAcao } from '../utils/acoesDoPlano';
+import { acaoPorId, rotuloDaParada } from '../utils/acoesDoPlano';
 import { ehDiaUtil } from '../utils/desfechoVisita';
 import { lerSemanaDoPlano, PROPOSITOS } from '../utils/semanaDoPlano';
 import { montarPreparo, usePreparo } from '../utils/preparo';
@@ -538,7 +538,7 @@ export default function AgendaPC(props: Props) {
               <Text style={semEtapa ? { color: 'var(--ambar-texto)' } : null}>{etapaOuTipo(c, ctx.etapa) ?? 'sem etapa'}</Text>
               {' · '}
               <Text style={!c.bairro ? { color: 'var(--ambar-texto)' } : null}>{c.bairro ?? 'sem bairro no cadastro'}</Text>
-              {acaoPorId(i.acao) ? <Text style={{ fontWeight: '700' }}>{` · ${rotuloDaAcao(i.acao, c.status === 'churn')}`}</Text> : null}
+              {rotuloDaParada({ acao: i.acao, status: c.status, etapaRotulo: c.etapa ?? null }) ? <Text style={{ fontWeight: '700' }}>{` · ${rotuloDaParada({ acao: i.acao, status: c.status, etapaRotulo: c.etapa ?? null })}`}</Text> : null}
               {i.estado === 'entra' ? <Text style={{ color: 'var(--vermelho-texto)', fontWeight: '700' }}>{' · a confirmar'}</Text> : null}
             </Text>
           </View>

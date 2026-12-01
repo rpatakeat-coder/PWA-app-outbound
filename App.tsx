@@ -132,6 +132,7 @@ import { useAvisos } from './src/hooks/useAvisos';
 import type { CamposCadastro } from './src/screens/FichaDeRua';
 import PorNoPlano from './src/screens/PorNoPlano';
 import type { AcaoId } from './src/utils/acoesDoPlano';
+import { rotuloDaParada } from './src/utils/acoesDoPlano';
 import { ROTULO_ETAPA, ETAPA as ETAPA_FS } from './src/utils/fichaDeRua';
 import { negocioAcao } from './src/utils/negocioAcao';
 import { subirPlanoDaFila } from './src/utils/planoDoPino';
@@ -5409,7 +5410,6 @@ function MainApp() {
      visita do DIA: conta a visita provada fora do plano também (visitas_com_prova de hoje, por restaurante). */
   const familiaNoMapa = useMemo(() => { const m = new Map<string, string>(); itensMapaNovo.forEach(({ c, p }) => m.set(c.id, p.familia)); return m; }, [itensMapaNovo]);
   const diaDoHoje = useMemo(() => {
-    const TIPO: Record<string, string> = { demo: 'Demo', follow: 'Retorno', reuniao: 'Reunião', prosp: 'Prospecção', rel: 'Relacionamento', cobrar: 'Cobrança' };
     const QUENTES = ['Conversa com decisor', 'Demo/Proposta', 'Negociação'];
     const estados = new Map((entradaV3.paradas ?? []).map((p) => [p.id, p.estado]));
     const stops = opsDeHojeV3.stops.filter((st) => st.status !== 'removed' && st.status !== 'skipped' && !!st.client);
@@ -5417,7 +5417,8 @@ function MainApp() {
       id: st.client_id,
       hora: (st as { horario_fixo?: string | null }).horario_fixo?.slice(0, 5) ?? null,
       nome: st.client ? getClientPrimaryName(st.client) : 'parada',
-      tipo: TIPO[String((st as { acao?: string | null }).acao ?? '')] ?? 'Visita',
+      /* o nome da parada é o do planejamento (acoesDoPlano.rotuloDaParada): reativação, relacionamento, follow-up... */
+      tipo: rotuloDaParada({ acao: (st as { acao?: string | null }).acao ?? null, status: st.client?.status ?? null, etapaRotulo: st.client?.etapa ?? null }) ?? 'Visita',
       quente: QUENTES.includes(String(st.client?.etapa ?? '')),
       recem: familiaNoMapa.get(st.client_id) === 'rec',
       feita: estados.get(st.client_id) === 'com_prova',

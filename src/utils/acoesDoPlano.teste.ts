@@ -1,5 +1,5 @@
 // Teste do plano único. Roda: npx tsx src/utils/acoesDoPlano.teste.ts
-import { ACOES, LIMITE_DO_DIA, acaoDoProposito, acaoSugerida, ehReativacao, rotuloDaAcao, casarCompromisso, diaComEspaco, diaSugerido, nomeNormalizado, propositoDaAcao } from './acoesDoPlano';
+import { ACOES, LIMITE_DO_DIA, acaoDoProposito, acaoSugerida, ehReativacao, rotuloDaAcao, rotuloDaParada, casarCompromisso, diaComEspaco, diaSugerido, nomeNormalizado, propositoDaAcao } from './acoesDoPlano';
 import { ETAPA } from './fichaDeRua';
 
 let falhas = 0;
@@ -21,6 +21,15 @@ ok(acaoSugerida({ etapa: null, tipoPino: 'lead', cliente: false }).motivo === 'A
 ok(ehReativacao({ etapa: null, tipoPino: 'ex' }) && ehReativacao({ etapa: null, tipoPino: null, status: 'churn' }) && !ehReativacao({ etapa: ETAPA.visita, tipoPino: 'lead' }), 'quem é lead de reativação');
 ok(rotuloDaAcao('prosp', true) === 'Visita de reativação' && rotuloDaAcao('prosp', false) === 'Visita de prospecção', 'o nome do chip muda só na prospecção');
 ok(rotuloDaAcao('demo', true) === 'Demo' && rotuloDaAcao('xx', true) === null, 'os outros chips não mudam');
+// o nome da parada no Hoje e na Agenda (01/12/26): a mesma regra do Planejamento do Cockpit
+ok(rotuloDaParada({ acao: 'prosp', status: 'churn' }) === 'Visita de reativação', 'ex-cliente com prospecção marcada é reativação');
+ok(rotuloDaParada({ acao: 'prosp', status: 'lead', etapaRotulo: 'Reciclagem' }) === 'Visita de reativação' && rotuloDaParada({ acao: 'prosp', status: 'lead', etapaRotulo: 'Perdido' }) === 'Visita de reativação', 'Reciclagem e Perdido também');
+ok(rotuloDaParada({ acao: 'prosp', status: 'lead', etapaRotulo: 'Prospecção' }) === 'Visita de prospecção', 'lead novo continua prospecção');
+ok(rotuloDaParada({ acao: 'rel', status: 'cliente' }) === 'Visita de relacionamento' && rotuloDaParada({ acao: null, status: 'cliente' }) === 'Visita de relacionamento' && rotuloDaParada({ acao: undefined, status: 'ganho_fs' }) === 'Visita de relacionamento', 'cliente é relacionamento, com ou sem ação marcada');
+ok(rotuloDaParada({ acao: null, status: 'churn' }) === 'Visita de reativação', 'ex-cliente sem ação marcada é reativação');
+ok(rotuloDaParada({ acao: 'prosp', status: 'cliente' }) === 'Visita de prospecção', 'ação marcada num cliente vale como foi marcada');
+ok(rotuloDaParada({ acao: 'follow', status: 'lead' }) === 'Follow-up' && rotuloDaParada({ acao: 'demo', status: 'churn' }) === 'Demo', 'as outras ações não mudam de nome');
+ok(rotuloDaParada({ acao: null, status: 'lead', etapaRotulo: 'Visita' }) === null, 'lead comum sem ação: quem chama decide');
 ok(acaoSugerida({ etapa: ETAPA.visita, tipoPino: null, cliente: false }).id === 'follow', 'Visita → follow-up');
 ok(acaoSugerida({ etapa: ETAPA.demo, tipoPino: null, cliente: false }).motivo === 'Demo/Proposta → Demo', 'Demo/Proposta → Demo, com o motivo');
 ok(acaoSugerida({ etapa: ETAPA.pagamento, tipoPino: null, cliente: false }).id === 'cobrar', 'Ag. Pagamento → cobrar');

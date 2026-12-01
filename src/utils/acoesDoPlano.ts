@@ -71,6 +71,21 @@ export function rotuloDaAcao(id: string | null | undefined, reativacao: boolean)
   return a.id === 'prosp' && reativacao ? 'Visita de reativação' : a.rotulo;
 }
 
+/* O NOME DA PARADA, UM SÓ (01/12/26, Julyan: "aquilo que fizemos de reativação, relacionamento etc. tem que ir pro
+   app também, porque o planejamento deles tem que refletir na aba Hoje do executivo"). A aba Hoje tinha uma
+   tabela própria (Prospecção, Relacionamento, Retorno) e o ex-cliente saía como "Prospecção". Esta é a regra do
+   Planejamento do Cockpit (PLV3.acaoDoItem), para o Hoje e a Agenda dizerem a mesma palavra:
+     · com ação marcada, vale a ação (a prospecção de ex-cliente, Reciclagem ou Perdido é "Visita de reativação");
+     · sem ação, cliente é "Visita de relacionamento" e lead de reativação é "Visita de reativação";
+     · sem ação e sem nada disso, null: quem chama decide o que mostra ("Visita", ou nada). */
+export function rotuloDaParada(p: { acao: string | null | undefined; status?: string | null; etapaRotulo?: string | null }): string | null {
+  const cliente = p.status === 'cliente' || p.status === 'ganho_fs';
+  const reativacao = !cliente && (p.status === 'churn' || p.etapaRotulo === 'Reciclagem' || p.etapaRotulo === 'Perdido');
+  const marcada = rotuloDaAcao(p.acao, reativacao);
+  if (marcada) return marcada;
+  return cliente ? 'Visita de relacionamento' : reativacao ? 'Visita de reativação' : null;
+}
+
 /** O sugerido pela etapa (§4.2): ex-cliente, Reciclagem e Perdido → reativação; conta-alvo →
  *  prospecção; Visita → follow-up; Decisor/Demo → Demo; Negociação → follow-up; Ag. Pagamento →
  *  cobrar; cliente → relacionamento. */
