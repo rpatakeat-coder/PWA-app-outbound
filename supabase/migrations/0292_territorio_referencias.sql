@@ -18,7 +18,7 @@
 --                             do territorio_chao) e com ponto PRÓPRIO: a coordenada que se repete em 4 clientes ou
 --                             mais é o centro da cidade no geocodificador, não um endereço, e fica de fora;
 --   · a conta com a coordenada repetida em 4 contas ou mais também fica de fora, pelo mesmo motivo;
---   · a conta que É o cliente (mesmo ponto, ou a até 60 m com a mesma primeira palavra no nome) fica de fora;
+--   · a conta que É um cliente ativo (nome que começa igual ao de um cliente a até 150 m) fica de fora;
 --   · a distância           = em linha reta, em metros, arredondada de 10 em 10;
 --   · o bairro              = a MESMA chave do resumo e do chão ('praca|municipio|bairro'), pelas praças rj, sp e vv.
 --
@@ -72,17 +72,17 @@ $$
          order by 2 limit 1
       ) n
      where lp.pk in ('rj', 'sp', 'vv') and n.d <= 500
-       -- a conta que É o cliente fica de fora (medido em 02/12: 23 contas a 0 m com o mesmo restaurante, ex. Mandacaru
-       -- Gastrobar): no mesmo ponto (até 15 m), ou a até 60 m com a mesma primeira palavra no nome
-       and not (n.d <= 15 or (n.d <= 60 and length(split_part(public._territorio_chave(lp.nome), ' ', 1)) >= 4
-                and split_part(public._territorio_chave(lp.nome), ' ', 1) = split_part(public._territorio_chave(n.ref), ' ', 1)))
-       -- e a conta cujo nome começa igual ao de QUALQUER cliente a até 150 m ("Seu Quinto Botequim" × "Seu Quinto",
-       -- "Balthazar" × "Balthazar (Loja LP)"): o mais perto pode ser o vizinho, e o cliente repetido, o segundo
+       -- a conta que É um cliente ativo fica de fora (medido em 02/12: Mandacaru Gastrobar, Cabana da Orla, "Seu Quinto
+       -- Botequim" × "Seu Quinto"): a mesma primeira palavra não genérica, ou o nome que começa igual, com qualquer
+       -- cliente a até 150 m. O vizinho no mesmo prédio com OUTRO nome fica: é conta boa (a base foi limpa na 0293).
        and not exists (select 1 from cli c2
                         where c2.la between lp.la - 0.0014 and lp.la + 0.0014 and c2.lo between lp.lo - 0.0015 and lp.lo + 0.0015
-                          and length(public._territorio_chave(c2.nome)) >= 5 and length(public._territorio_chave(lp.nome)) >= 5
-                          and (public._territorio_chave(lp.nome) like public._territorio_chave(c2.nome) || '%'
-                               or public._territorio_chave(c2.nome) like public._territorio_chave(lp.nome) || '%'))
+                          and ((length(split_part(public._territorio_chave(lp.nome), ' ', 1)) >= 4
+                                and split_part(public._territorio_chave(lp.nome), ' ', 1) not in ('restaurante', 'churrascaria', 'pizzaria', 'lanchonete', 'hamburgueria', 'padaria', 'cafeteria', 'quiosque', 'cantina')
+                                and split_part(public._territorio_chave(lp.nome), ' ', 1) = split_part(public._territorio_chave(c2.nome), ' ', 1))
+                            or (length(public._territorio_chave(c2.nome)) >= 5 and length(public._territorio_chave(lp.nome)) >= 5
+                                and (public._territorio_chave(lp.nome) like public._territorio_chave(c2.nome) || '%'
+                                     or public._territorio_chave(c2.nome) like public._territorio_chave(lp.nome) || '%'))))
   ), g as (
     select pk || '|' || km || '|' || kb as k,
            count(*) filter (where d <= 200) as n200, count(*) as n500,
