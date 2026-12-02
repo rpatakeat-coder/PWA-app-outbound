@@ -1,0 +1,436 @@
+// Aba Hubia do app de rua (02/12/2026).
+//
+// A Hubia é a IA do TakeatHub: conhece a wiki, a FAQ, as regras e as lojas. No Cockpit ela já
+// era o balão e uma aba; aqui é a mesma conversa, na mão de quem está na porta do restaurante.
+// A pergunta vai para a Edge Function `hubia`, a mesma do Cockpit: é ela que guarda a chave,
+// confere quem pergunta, aplica o limite por hora e junta o material do Field.
+//
+// As regras são as do Cockpit, porque moram na função e não na tela: a Hubia é a fonte
+// principal, não informa preço, e só informa (não grava nada).
+//
+// Foto: no celular o botão oferece a câmera ou a galeria. A imagem é reduzida no aparelho
+// antes de sair (foto de celular tem vários megas e a rua nem sempre tem sinal).
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+
+import { supabase } from '../integrations/supabase/client';
+import { IconCamera, IconCheck, IconClose, IconCopiar, IconEnviar, IconHubia, IconImagem, IconMicrofone, useIconColors } from '../components/icons';
+import { useKeyboardHeight } from '../components/KeyboardAvoidingView';
+import {
+  blocosDaResposta, cumprimentoDaHora, miniValida, nomeDaFonte, PERGUNTAS_DA_FOTO, SUGESTOES, textoLimpo,
+  type Foto, type Turno,
+} from '../utils/hubia';
+
+const TETO_FOTOS = 3;
+const chaveDaConversa = (id: string) => `takeat-hubia:${id}`;
+
+function lerConversa(id: string): { turnos: Turno[]; memoria: unknown[] } {
+  try {
+    const j = JSON.parse(sessionStorage.getItem(chaveDaConversa(id)) || 'null') as { turnos?: Turno[]; memoria?: unknown[] } | null;
+    const turnos = Array.isArray(j?.turnos) ? j.turnos.filter((t) => t && (t.role === 'user' || t.role === 'model') && typeof t.text === 'string') : [];
+    return { turnos, memoria: Array.isArray(j?.memoria) ? j.memoria : [] };
+  } catch { return { turnos: [], memoria: [] }; }
+}
+
+/** Reduz a foto no aparelho: lado maior de 1600 px, JPEG. Devolve null se não der para abrir. */
+function reduzir(arq: File): Promise<Foto | null> {
+  return new Promise((ok) => {
+    if (!arq || !String(arq.type).startsWith('image/')) { ok(null); return; }
+    const url = URL.createObjectURL(arq);
+    const img = new window.Image();
+    img.onload = () => {
+      const desenha = (lado: number, q: number) => {
+        const f = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight, 1));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * f));
+        c.height = Math.max(1, Math.round(img.naturalHeight * f));
+        const x = c.getContext('2d');
+        if (!x) return '';
+        x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', q);
+      };
+      let cheia = ''; let mini = '';
+      try {
+        cheia = desenha(1600, 0.82);
+        if (cheia.length > 1_500_000) cheia = desenha(1280, 0.72);
+        if (cheia.length > 1_500_000) cheia = desenha(1024, 0.6);
+        mini = desenha(220, 0.7);
+      } catch { cheia = ''; }
+      URL.revokeObjectURL(url);
+      const boa = cheia.startsWith('data:image/jpeg;base64,') && cheia.length <= 1_500_000;
+      ok(boa ? { mimeType: 'image/jpeg', data: cheia.slice(cheia.indexOf(',') + 1), mini } : null);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ok(null); };
+    img.src = url;
+  });
+}
+
+type Reconhecedor = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((ev: { error?: string }) => void) | null; onend: (() => void) | null };
+function criarReconhecedor(): Reconhecedor | null {
+  const w = window as unknown as { SpeechRecognition?: new () => Reconhecedor; webkitSpeechRecognition?: new () => Reconhecedor };
+  const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
+  if (!Rec) return null;
+  try { return new Rec(); } catch { return null; }
+}
+const temVoz = () => {
+  const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+  return typeof window !== 'undefined' && !!(w.SpeechRecognition || w.webkitSpeechRecognition);
+};
+
+export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId: string; nome?: string | null; alturaRodape: number }) {
+  const cores = useIconColors();
+  const teclado = useKeyboardHeight();
+  const inicio = useRef(lerConversa(pessoaId)).current;
+  const [turnos, setTurnos] = useState<Turno[]>(inicio.turnos);
+  const memoria = useRef<unknown[]>(inicio.memoria);
+  const [texto, setTexto] = useState('');
+  const [fotos, setFotos] = useState<Foto[]>([]);
+  const [menuFoto, setMenuFoto] = useState(false);
+  const [preparando, setPreparando] = useState(false);
+  const [lendo, setLendo] = useState(false);
+  const [comFoto, setComFoto] = useState(false);
+  const [segundos, setSegundos] = useState(0);
+  const [erro, setErro] = useState('');
+  const [ouvindo, setOuvindo] = useState(false);
+  const [copiado, setCopiado] = useState<number | null>(null);
+  const [apoioAberto, setApoioAberto] = useState<number | null>(null);
+  const rolagem = useRef<ScrollView>(null);
+  const rec = useRef<Reconhecedor | null>(null);
+  const vivo = useRef(true);
+  useEffect(() => () => { vivo.current = false; try { rec.current?.stop(); } catch { /* já parado */ } }, []);
+
+  useEffect(() => {
+    try { sessionStorage.setItem(chaveDaConversa(pessoaId), JSON.stringify({ turnos: turnos.slice(-24), memoria: memoria.current })); } catch { /* sem espaço: vale até fechar */ }
+  }, [turnos, pessoaId]);
+
+  useEffect(() => {
+    if (!lendo) return;
+    const desde = Date.now();
+    setSegundos(0);
+    const t = setInterval(() => setSegundos(Math.round((Date.now() - desde) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [lendo]);
+
+  const descer = useCallback(() => { setTimeout(() => rolagem.current?.scrollToEnd({ animated: true }), 60); }, []);
+  useEffect(() => { descer(); }, [turnos.length, lendo, erro, descer]);
+
+  const perguntar = useCallback((bruto: string, imagens: Foto[]) => {
+    const q = bruto.trim() || (imagens.length ? 'O que você vê nesta imagem? Diga o que importa para a venda.' : '');
+    if (lendo || q.length < 3) return;
+    const historico = turnos.slice(-8).map((t) => ({ role: t.role, text: t.text }));
+    setTurnos((ts) => [...ts, { role: 'user', text: q, fotos: imagens.map((f) => f.mini) }]);
+    setTexto(''); setFotos([]); setMenuFoto(false); setErro(''); setComFoto(imagens.length > 0); setLendo(true);
+    const falhou = (msg?: string) => {
+      if (!vivo.current) return;
+      setTurnos((ts) => ts.slice(0, -1));
+      setErro(msg || 'A Hubia não respondeu agora. Tente de novo.');
+      setTexto(bruto.trim()); setFotos(imagens); setLendo(false);
+    };
+    supabase.functions.invoke('hubia', {
+      body: { pergunta: q, historico, memoria: memoria.current, contexto: 'Está no aplicativo de rua, no celular.', midias: imagens.length ? imagens.map((f) => ({ mimeType: f.mimeType, data: f.data })) : undefined },
+    }).then(async ({ data, error }) => {
+      if (error) {
+        let msg = '';
+        try { const j = await (error as { context?: { json?: () => Promise<{ erro?: string }> } }).context?.json?.(); msg = j?.erro ?? ''; } catch { msg = ''; }
+        falhou(msg); return;
+      }
+      const d = data as { ok?: boolean; resposta?: string; erro?: string; fontes?: string[]; apoio?: string[]; aviso?: string; memoria?: unknown[] } | null;
+      if (!d?.ok || !d.resposta) { falhou(d?.erro); return; }
+      if (!vivo.current) return;
+      memoria.current = Array.isArray(d.memoria) ? d.memoria : [];
+      setTurnos((ts) => [...ts, { role: 'model', text: d.resposta ?? '', fontes: d.fontes ?? [], apoio: d.apoio ?? [], aviso: d.aviso ?? '', de: q }]);
+      setLendo(false);
+    }, () => falhou('Não consegui falar com a Hubia agora. Veja o sinal e tente de novo.'));
+  }, [lendo, turnos]);
+
+  const entrarFotos = useCallback((lista: File[]) => {
+    const imagens = lista.filter((a) => String(a.type).startsWith('image/'));
+    setMenuFoto(false);
+    if (!lista.length) return;
+    if (!imagens.length) { setErro('A Hubia lê foto e print. Outro tipo de arquivo ainda não.'); return; }
+    const cabem = Math.max(0, TETO_FOTOS - fotos.length);
+    if (!cabem) { setErro('São até 3 imagens por pergunta.'); return; }
+    setPreparando(true); setErro('');
+    void Promise.all(imagens.slice(0, cabem).map(reduzir)).then((prontas) => {
+      if (!vivo.current) return;
+      const boas = prontas.filter((f): f is Foto => !!f);
+      setFotos((fs) => [...fs, ...boas].slice(0, TETO_FOTOS));
+      setPreparando(false);
+      setErro(boas.length < prontas.length ? 'Não consegui abrir uma das imagens. Tente outra foto.' : imagens.length > cabem ? 'São até 3 imagens por pergunta: fiquei com as primeiras.' : '');
+    });
+  }, [fotos.length]);
+
+  /* o campo de arquivo é criado na hora do toque: o clique precisa sair do gesto da pessoa */
+  const abrirArquivo = (camera: boolean) => {
+    const c = document.createElement('input');
+    c.type = 'file'; c.accept = 'image/*';
+    if (camera) c.setAttribute('capture', 'environment'); else c.multiple = true;
+    c.onchange = () => entrarFotos(Array.from(c.files ?? []));
+    c.click();
+    setMenuFoto(false);
+  };
+
+  const ouvir = () => {
+    if (ouvindo) { try { rec.current?.stop(); } catch { /* já parado */ } return; }
+    const r = criarReconhecedor();
+    if (!r || lendo) return;
+    r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false;
+    r.onresult = (ev) => {
+      let dito = '';
+      for (let k = 0; k < ev.results.length; k++) dito += ev.results[k][0].transcript;
+      setTexto(dito.slice(0, 600));
+    };
+    r.onerror = (ev) => {
+      if (ev?.error === 'no-speech' || ev?.error === 'aborted') return;
+      const negou = ev?.error === 'not-allowed' || ev?.error === 'service-not-allowed';
+      setErro(negou ? 'O microfone está bloqueado para o app. Libere nas permissões do navegador ou digite a pergunta.' : 'Não consegui ouvir agora. Tente de novo ou digite a pergunta.');
+    };
+    r.onend = () => { rec.current = null; if (vivo.current) setOuvindo(false); };
+    rec.current = r; setErro(''); setOuvindo(true);
+    try { r.start(); } catch { rec.current = null; setOuvindo(false); }
+  };
+
+  const votar = (i: number, qual: 'sim' | 'nao') => {
+    const t = turnos[i];
+    if (!t || t.voto) return;
+    setTurnos((ts) => ts.map((x, k) => (k === i ? { ...x, voto: qual } : x)));
+    void supabase.from('conhecimento_eventos')
+      .insert({ tipo: 'cartao', cartao: qual === 'sim' ? 'hubia-ajudou' : 'hubia-nao-ajudou', termo: String(t.de ?? '').slice(0, 80), achou: qual === 'sim' } as never)
+      .then(() => { /* gravado, ou fica só na tela */ }, () => { /* sem sinal */ });
+  };
+  const copiar = (i: number) => {
+    const t = turnos[i];
+    if (!t || !navigator.clipboard?.writeText) return;
+    void navigator.clipboard.writeText(textoLimpo(t.text)).then(() => {
+      setCopiado(i);
+      setTimeout(() => { if (vivo.current) setCopiado((c) => (c === i ? null : c)); }, 1800);
+    }, () => { /* sem permissão de copiar */ });
+  };
+
+  const vazio = !turnos.length && !lendo;
+  const podeEnviar = !lendo && !preparando && (texto.trim().length >= 3 || fotos.length > 0);
+  /* com o teclado aberto, a barra de abas fica atrás dele: o campo sobe só o que falta */
+  const folga = Math.max(0, teclado - alturaRodape);
+
+  return (
+    <View style={[s.tela, { paddingBottom: folga }]} testID="aba-hubia">
+      <ScrollView ref={rolagem} style={s.rolagem} contentContainerStyle={s.conteudo} keyboardShouldPersistTaps="handled">
+        {vazio && (
+          <View style={s.abre}>
+            <View style={s.selo}><IconHubia width={30} height={30} fill="#FFFFFF" /></View>
+            <Text style={s.abreTitulo}>{cumprimentoDaHora(nome)}</Text>
+            <Text style={s.abreTexto}>Aqui é a Hubia. Pergunte do jeito que você fala, ou mande uma foto: o cardápio, a tela do sistema que o dono usa, a maquininha.</Text>
+            <View style={s.sugestoes}>
+              {SUGESTOES.map((g) => (
+                <TouchableOpacity key={g.pergunta} accessibilityRole="button" style={s.sugestao} onPress={() => perguntar(g.pergunta, [])}>
+                  <Text style={s.sugestaoKicker}>{g.assunto}</Text>
+                  <Text style={s.sugestaoTexto}>{g.pergunta}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+        {turnos.map((t, i) => t.role === 'user' ? (
+          <View key={i} style={s.minha}>
+            {(t.fotos ?? []).filter(miniValida).length > 0 && (
+              <View style={s.minhaFotos}>
+                {(t.fotos ?? []).filter(miniValida).map((m, k) => (
+                  <Image key={k} source={{ uri: m }} style={s.minhaFoto} accessibilityLabel={`Imagem ${k + 1} que você enviou`} />
+                ))}
+              </View>
+            )}
+            <Text style={s.minhaTexto}>{t.text}</Text>
+          </View>
+        ) : (
+          <View key={i} style={s.dela}>
+            {blocosDaResposta(t.text).map((b, k) => (
+              <View key={k} style={b.tipo === 'citacao' ? s.citacao : b.tipo === 'item' ? s.item : undefined}>
+                {b.tipo === 'item' && <Text style={s.marcador}>•</Text>}
+                <Text style={[s.delaTexto, b.tipo === 'titulo' && s.delaTitulo, b.tipo === 'item' && s.itemTexto]}>
+                  {b.partes.map((p, n) => p.link ? (
+                    <Text key={n} style={s.link} accessibilityRole="link" onPress={() => { void Linking.openURL(p.link as string); }}>{p.texto}</Text>
+                  ) : (
+                    <Text key={n} style={p.forte ? s.forte : undefined}>{p.texto}</Text>
+                  ))}
+                </Text>
+              </View>
+            ))}
+            <View style={s.fontes}>
+              <Text style={s.fontesRotulo}>{(t.fontes?.length || t.apoio?.length) ? 'CONSULTOU' : 'HUBIA'}</Text>
+              {(t.fontes ?? []).map((f) => <View key={f} style={s.fonte}><Text style={s.fonteTexto}>{nomeDaFonte(f)}</Text></View>)}
+              {!!t.apoio?.length && (
+                <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: apoioAberto === i }} style={[s.fonte, s.fonteField]} onPress={() => setApoioAberto(apoioAberto === i ? null : i)}>
+                  <Text style={[s.fonteTexto, s.fonteFieldTexto]}>Material do Field · {t.apoio.length}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            {apoioAberto === i && (t.apoio ?? []).map((a) => <Text key={a} style={s.apoio}>{a}</Text>)}
+            {!!t.aviso && <Text style={s.aviso}>{t.aviso}</Text>}
+            <View style={s.acoes}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={copiado === i ? 'Copiado' : 'Copiar a resposta'} style={s.acao} onPress={() => copiar(i)}>
+                {copiado === i ? <IconCheck width={18} height={18} fill={cores.brand} /> : <IconCopiar width={18} height={18} fill={cores.muted} />}
+                <Text style={s.acaoTexto}>{copiado === i ? 'Copiado' : 'Copiar'}</Text>
+              </TouchableOpacity>
+              <View style={s.votos}>
+                {t.voto ? (
+                  <Text style={s.votoFeito}>{t.voto === 'sim' ? 'Você marcou que ajudou' : 'Você marcou que não ajudou'}</Text>
+                ) : (
+                  <>
+                    <TouchableOpacity accessibilityRole="button" style={s.voto} onPress={() => votar(i, 'sim')}><Text style={s.votoTexto}>Ajudou</Text></TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="button" style={s.voto} onPress={() => votar(i, 'nao')}><Text style={s.votoTexto}>Não ajudou</Text></TouchableOpacity>
+                  </>
+                )}
+              </View>
+            </View>
+          </View>
+        ))}
+        {lendo && (
+          <View style={s.dela} accessibilityRole="progressbar" accessibilityLabel="A Hubia está consultando as fontes">
+            <View style={s.fontes}>
+              {[...(comFoto ? ['Imagem'] : []), 'Wiki', 'Regras', 'Lojas', 'Field'].map((f) => <View key={f} style={s.fonte}><Text style={s.fonteTexto}>{f}</Text></View>)}
+            </View>
+            <Text style={s.lendoTexto}>Consultando as fontes · {segundos} s</Text>
+            <Text style={s.lendoNota}>A resposta completa leva de 20 segundos a 1 minuto.</Text>
+          </View>
+        )}
+        {!!erro && <View style={s.erro}><Text style={s.erroTexto}>{erro}</Text></View>}
+        {turnos.length > 0 && !lendo && (
+          <TouchableOpacity accessibilityRole="button" style={s.nova} onPress={() => { memoria.current = []; setTurnos([]); setErro(''); setFotos([]); setApoioAberto(null); }}>
+            <Text style={s.novaTexto}>Nova conversa</Text>
+          </TouchableOpacity>
+        )}
+      </ScrollView>
+
+      {(fotos.length > 0 || preparando) && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.faixaFotos} contentContainerStyle={s.faixaFotosDentro} keyboardShouldPersistTaps="handled">
+          {fotos.map((f, k) => (
+            <View key={k} style={s.foto}>
+              <Image source={{ uri: f.mini }} style={s.fotoImg} accessibilityLabel={`Imagem ${k + 1} anexada`} />
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Tirar a imagem ${k + 1}`} hitSlop={10} style={s.fotoX} onPress={() => setFotos((fs) => fs.filter((_, n) => n !== k))}>
+                <IconClose width={14} height={14} fill="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          ))}
+          {preparando && <View style={[s.foto, s.fotoPreparando]}><Text style={s.fotoPreparandoTexto}>Preparando</Text></View>}
+          {fotos.length > 0 && !lendo && PERGUNTAS_DA_FOTO.map((q) => (
+            <TouchableOpacity key={q} accessibilityRole="button" style={s.chip} onPress={() => perguntar(q, fotos)}>
+              <Text style={s.chipTexto}>{q}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
+      {menuFoto && !lendo && (
+        <View style={s.menuFoto}>
+          <TouchableOpacity accessibilityRole="button" style={s.opcaoFoto} onPress={() => abrirArquivo(true)}>
+            <IconCamera width={20} height={20} fill={cores.brand} /><Text style={s.opcaoFotoTexto}>Tirar foto</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" style={s.opcaoFoto} onPress={() => abrirArquivo(false)}>
+            <IconImagem width={20} height={20} fill={cores.brand} /><Text style={s.opcaoFotoTexto}>Da galeria</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      <View style={s.barra}>
+        <TouchableOpacity
+          accessibilityRole="button" accessibilityLabel="Mandar foto ou print" accessibilityState={{ expanded: menuFoto, disabled: lendo }}
+          disabled={lendo} style={[s.redondo, fotos.length > 0 && s.redondoAtivo, lendo && s.apagado]}
+          onPress={() => { if (fotos.length >= TETO_FOTOS) setErro('São até 3 imagens por pergunta.'); else setMenuFoto((m) => !m); }}
+        >
+          <IconCamera width={20} height={20} fill={fotos.length > 0 ? cores.brand : cores.muted} />
+        </TouchableOpacity>
+        {temVoz() && (
+          <TouchableOpacity
+            accessibilityRole="button" accessibilityLabel={ouvindo ? 'Parar de ouvir' : 'Falar em vez de digitar'} accessibilityState={{ selected: ouvindo, disabled: lendo }}
+            disabled={lendo} style={[s.redondo, ouvindo && s.redondoOuvindo, lendo && s.apagado]} onPress={ouvir}
+          >
+            <IconMicrofone width={20} height={20} fill={ouvindo ? '#FFFFFF' : cores.muted} />
+          </TouchableOpacity>
+        )}
+        <TextInput
+          testID="hubia-campo"
+          value={texto} onChangeText={setTexto} editable={!lendo} maxLength={600}
+          placeholder={ouvindo ? 'Pode falar…' : fotos.length ? 'Pergunte sobre a foto' : 'Pergunte à Hubia'}
+          placeholderTextColor={cores.muted} style={s.campo} returnKeyType="send" enterKeyHint="send"
+          onSubmitEditing={() => { if (podeEnviar) perguntar(texto, fotos); }} onFocus={descer}
+        />
+        <TouchableOpacity
+          accessibilityRole="button" accessibilityLabel="Enviar" accessibilityState={{ disabled: !podeEnviar }}
+          disabled={!podeEnviar} style={[s.enviar, !podeEnviar && s.enviarApagado]} onPress={() => perguntar(texto, fotos)}
+        >
+          <IconEnviar width={20} height={20} fill="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+      <Text style={s.nota}>A Hubia só informa. Confira antes de prometer ao cliente.</Text>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: 'var(--bg)' },
+  rolagem: { flex: 1 },
+  conteudo: { padding: 16, paddingBottom: 20, gap: 12 },
+  abre: { alignItems: 'center', gap: 10, paddingTop: 12 },
+  selo: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--vermelho-acao)' },
+  abreTitulo: { fontSize: 22, lineHeight: 28, fontWeight: '800', color: 'var(--text)', textAlign: 'center' },
+  abreTexto: { fontSize: 14, lineHeight: 21, color: 'var(--text-muted)', textAlign: 'center', maxWidth: 420 },
+  sugestoes: { alignSelf: 'stretch', gap: 8, marginTop: 8 },
+  sugestao: { minHeight: 60, justifyContent: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--surface)' },
+  sugestaoKicker: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: 'var(--vermelho-texto)' },
+  sugestaoTexto: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: 'var(--text)' },
+  minha: { alignSelf: 'flex-end', maxWidth: '88%', gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, borderBottomRightRadius: 6, backgroundColor: 'var(--vermelho-acao)' },
+  minhaTexto: { fontSize: 15, lineHeight: 22, color: '#FFFFFF' },
+  minhaFotos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  minhaFoto: { width: 92, height: 92, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)' },
+  dela: { alignSelf: 'flex-start', maxWidth: '94%', gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18, borderBottomLeftRadius: 6, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--surface)' },
+  delaTexto: { fontSize: 15, lineHeight: 23, color: 'var(--text)' },
+  delaTitulo: { fontWeight: '800' },
+  forte: { fontWeight: '800' },
+  link: { color: 'var(--vermelho-texto)', textDecorationLine: 'underline', fontWeight: '600' },
+  item: { flexDirection: 'row', gap: 8, paddingLeft: 2 },
+  marcador: { fontSize: 15, lineHeight: 23, color: 'var(--text-muted)' },
+  itemTexto: { flex: 1, minWidth: 0 },
+  citacao: { paddingVertical: 8, paddingHorizontal: 12, borderLeftWidth: 3, borderLeftColor: 'var(--vermelho-acao)', borderRadius: 8, backgroundColor: 'var(--bg)' },
+  fontes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 },
+  fontesRotulo: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: 'var(--text-muted)' },
+  fonte: { minHeight: 24, justifyContent: 'center', paddingHorizontal: 9, borderRadius: 999, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)' },
+  fonteTexto: { fontSize: 11.5, fontWeight: '600', color: 'var(--text-muted)' },
+  fonteField: { minHeight: 32, borderColor: 'var(--vermelho-acao)' },
+  fonteFieldTexto: { color: 'var(--vermelho-texto)' },
+  apoio: { fontSize: 12.5, lineHeight: 18, color: 'var(--text-muted)' },
+  aviso: { fontSize: 12.5, lineHeight: 18, color: 'var(--ambar-texto)' },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 2 },
+  acao: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8 },
+  acaoTexto: { fontSize: 13, fontWeight: '600', color: 'var(--text-muted)' },
+  votos: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  voto: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: 'var(--border)' },
+  votoTexto: { fontSize: 12.5, fontWeight: '600', color: 'var(--text-muted)' },
+  votoFeito: { fontSize: 12.5, color: 'var(--text-muted)' },
+  lendoTexto: { fontSize: 15, fontWeight: '700', color: 'var(--text)' },
+  lendoNota: { fontSize: 12.5, lineHeight: 18, color: 'var(--text-muted)' },
+  erro: { padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'var(--tint-red-border)', backgroundColor: 'var(--tint-red)' },
+  erroTexto: { fontSize: 14, lineHeight: 20, color: 'var(--tint-red-text)' },
+  nova: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  novaTexto: { fontSize: 13.5, fontWeight: '700', color: 'var(--vermelho-texto)', textDecorationLine: 'underline' },
+  faixaFotos: { flexGrow: 0, borderTopWidth: 1, borderTopColor: 'var(--border)', backgroundColor: 'var(--surface)' },
+  faixaFotosDentro: { alignItems: 'center', gap: 8, paddingTop: 10, paddingHorizontal: 12 },
+  foto: { width: 64, height: 64, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)' },
+  fotoImg: { width: '100%', height: '100%' },
+  fotoX: { position: 'absolute', top: 3, right: 3, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(17,17,17,0.72)' },
+  fotoPreparando: { alignItems: 'center', justifyContent: 'center' },
+  fotoPreparandoTexto: { fontSize: 9.5, fontWeight: '700', color: 'var(--text-muted)' },
+  chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)' },
+  chipTexto: { fontSize: 13, fontWeight: '600', color: 'var(--text)' },
+  menuFoto: { flexDirection: 'row', gap: 8, paddingTop: 10, paddingHorizontal: 12, backgroundColor: 'var(--surface)' },
+  opcaoFoto: { flex: 1, minWidth: 0, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)' },
+  opcaoFotoTexto: { fontSize: 14, fontWeight: '700', color: 'var(--text)' },
+  barra: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, paddingHorizontal: 12, backgroundColor: 'var(--surface)' },
+  redondo: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)' },
+  redondoAtivo: { borderColor: 'var(--vermelho-acao)', backgroundColor: 'var(--tint-red)' },
+  redondoOuvindo: { borderColor: 'var(--vermelho-acao)', backgroundColor: 'var(--vermelho-acao)' },
+  apagado: { opacity: 0.5 },
+  campo: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)', fontSize: 16, color: 'var(--text)', outlineStyle: 'none' } as never,
+  enviar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--vermelho-acao)' },
+  enviarApagado: { backgroundColor: 'var(--border)' },
+  nota: { paddingTop: 6, paddingBottom: 8, paddingHorizontal: 14, textAlign: 'center', fontSize: 11.5, lineHeight: 16, color: 'var(--text-muted)', backgroundColor: 'var(--surface)' },
+});

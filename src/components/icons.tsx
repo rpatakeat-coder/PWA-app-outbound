@@ -166,6 +166,13 @@ export const IconFlame = (p: PropsIcone) => <IconeTraco {...p} d="M8.5 14.5A2.5 
 export const IconZap = (p: PropsIcone) => <IconeTraco {...p} d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />;
 export const IconTarget = (p: PropsIcone) => <IconeTraco {...p} d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />;
 export const IconShieldCheck = (p: PropsIcone) => <IconeTraco {...p} d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zM9 12l2 2 4-4" />;
+/* Aba Hubia (02/12/26): o kit não tem câmera, microfone, enviar, imagem, copiar nem o hexágono dela. */
+export const IconHubia = (p: PropsIcone) => <IconeTraco {...p} d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5zM12 8.5l3 1.75v3.5L12 15.5l-3-1.75v-3.5z" />;
+export const IconCamera = (p: PropsIcone) => <IconeTraco {...p} d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.3-2h6l1.3 2h1.2A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM12 15.9a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z" />;
+export const IconImagem = (p: PropsIcone) => <IconeTraco {...p} d="M6 4.5h12A2.5 2.5 0 0 1 20.5 7v10a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17V7A2.5 2.5 0 0 1 6 4.5zM4 17l5-4.5 3.5 3 3-2.5 4.5 4M9 11.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2z" />;
+export const IconMicrofone = (p: PropsIcone) => <IconeTraco {...p} d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />;
+export const IconEnviar = (p: PropsIcone) => <IconeTraco {...p} d="M21 3 10.5 13.5M21 3l-6.5 18-4-8.500L2 9z" />;
+export const IconCopiar = (p: PropsIcone) => <IconeTraco {...p} d="M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5 15V6a2 2 0 0 1 2-2h9" />;
 
 /**
  * Cores de icone conforme o tema.

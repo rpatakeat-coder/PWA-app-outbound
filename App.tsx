@@ -49,6 +49,7 @@ import {
   IconHome,
   IconLocation,
   IconLocationFilled,
+  IconHubia,
   IconMail,
   IconPlus,
   IconRefresh,
@@ -196,6 +197,7 @@ import { lerDeepLink, semDeepLink } from './src/utils/deepLink';
 import { DECISOR_STAGE_ID, FUNNEL_STAGE_IDS, STAGES, TEMP_COLORS, stageTemperature } from './src/constants/stages';
 import { useStages } from './src/hooks/useStages';
 import PlaybookScreen, { opcoesDoPlaybook } from './src/screens/PlaybookScreen';
+import HubiaScreen from './src/screens/HubiaScreen';
 import { objecoesDaCasa, objecoesDoPlaybook } from './src/utils/playbook';
 import { opcoesDaFila } from './src/utils/dadosDaFila';
 import ListaCarteiraWeb from './src/screens/ListaCarteiraWeb';
@@ -395,7 +397,7 @@ const STATUS_OPTIONS: { value: ClientStatus; label: string; color: string }[] = 
   { value: 'ex_cliente', label: 'Ex-cliente', color: 'var(--brand-text)' },
 ];
 
-type AppTab = 'map' | 'list' | 'route' | 'agenda' | 'tasks' | 'playbook' | 'meu' | 'config';
+type AppTab = 'map' | 'list' | 'route' | 'agenda' | 'tasks' | 'playbook' | 'meu' | 'config' | 'hubia';
 
 // Limpa e normaliza telefone pra wa.me. Aceita "(27) 99618-3875" / "27996183875"
 // / "5527996183875" e devolve "5527996183875" (com DDI 55 default Brasil).
@@ -8334,6 +8336,8 @@ function MainApp() {
         return { titulo: 'Configurações', sub: 'Conta, aparência e administração' };
       case 'playbook':
         return { titulo: 'Playbook', sub: 'Resposta primeiro · funciona sem sinal' };
+      case 'hubia':
+        return { titulo: 'Hubia', sub: 'Tire a dúvida na hora, com texto, voz ou foto' };
       default:
         return { titulo: 'Meu desempenho', sub: 'Os mesmos números do Cockpit' };
     }
@@ -8420,6 +8424,9 @@ function MainApp() {
       // auditoria 02/11/26: o número do selo é o do cabeçalho e da tela (contagemDoHoje), não mais
       // paradas + reuniões + tarefas do CRM de hoje (seloAgenda), que nenhuma tela mostrava junto
       { aba: 'tasks' as AppTab, rotulo: 'Hoje', Icone: IconClipboardCheck, ativa: tab === 'tasks' || tab === 'agenda' || tab === 'route', selo: naFila || null, seloClaro: true, seloTexto: seloAtrasados },
+      // HUBIA NO RODAPÉ (02/12/26, Julyan: "pensei que ela estaria do lado da aba Eu"): a IA do
+      // TakeatHub, a mesma do Cockpit, para tirar dúvida na porta do restaurante, com texto, voz ou foto.
+      { aba: 'hubia' as AppTab, rotulo: 'Hubia', Icone: IconHubia as typeof IconLocation, ativa: tab === 'hubia', selo: null },
       { aba: 'meu' as AppTab, rotulo: 'Eu', Icone: IconTrendingUp as typeof IconLocation, ativa: tab === 'meu' || tab === 'playbook' || tab === 'config', selo: null },
     ]),
   ];
@@ -8464,6 +8471,7 @@ function MainApp() {
     { aba: 'tasks', rotulo: 'Hoje', Icone: IconClipboardCheck, badge: undefined, selo: seloAtrasados ?? undefined, visivel: !isViewer },
     // No computador o Playbook não aparecia (auditoria das abas, 04/10/26); a tela já existia.
     { aba: 'playbook', rotulo: 'Playbook', Icone: IconBook as typeof IconLocation, visivel: !isViewer },
+    { aba: 'hubia', rotulo: 'Hubia', Icone: IconHubia as typeof IconLocation, visivel: !isViewer },
     { aba: 'cockpit', rotulo: 'Gestão', Icone: IconBarGraph, visivel: verGestao },
     // D1: na lateral para todos (o gestor que vende também tem variável e temporada); só o "view" não
     { aba: 'meu', rotulo: 'Meu desempenho', Icone: IconTrendingUp, visivel: !isViewer },
@@ -8768,6 +8776,8 @@ function MainApp() {
             )
           ) : tab === 'playbook' ? (
             <Text style={styles.headerTitulo}>Playbook</Text>
+          ) : tab === 'hubia' ? (
+            <Text style={styles.headerTitulo}>Hubia</Text>
           ) : tab === 'meu' || tab === 'config' ? (
             /* Configuracoes nao e' aba: chega pelo menu do perfil, e sem o
                arrow_back ficaria sem saida. "Meu desempenho" virou a aba Eu em
@@ -9207,6 +9217,8 @@ function MainApp() {
         </BarreiraDaAba>
       ) : tab === 'playbook' ? (
         <PlaybookScreen email={profile?.email} proximaParada={proximaParadaDoPlano} />
+      ) : tab === 'hubia' ? (
+        <HubiaScreen pessoaId={profile?.id ?? 'eu'} nome={profile?.full_name} alturaRodape={layout.ehDesktop ? 0 : (alturaRodape ?? 0)} />
       ) : tab === 'config' ? (
         <ConfiguracoesScreen
           profile={profile}
@@ -9836,8 +9848,9 @@ function MainApp() {
                     de 360 com fonte a 130% vira ~280 px) não cabem os dois sem invadir a aba Eu: fica a
                     pílula, que é o que pede ação; o número segue no rótulo de acessibilidade. */}
                 {(!!a.seloTexto || a.selo != null) && (
-                  <View style={styles.navSelos} pointerEvents="none">
-                    {a.selo != null && !(a.seloTexto && janelaTela.width < 360) && (
+                  <View style={[styles.navSelos, !!a.seloTexto && janelaTela.width < 480 && styles.navSelosQuatroAbas]} pointerEvents="none">
+                    {/* com a Hubia são 4 abas (02/12/26): no celular a pílula sozinha já encosta na aba vizinha */}
+                    {a.selo != null && !(a.seloTexto && janelaTela.width < 480) && (
                       <View style={[styles.navBadge, styles.navBadgeNaFila, a.seloClaro && styles.navBadgeClaro]}>
                         <Text style={[styles.navBadgeText, a.seloClaro && styles.navBadgeTextClaro]}>
                           {a.selo > 99 ? '99+' : a.selo}
@@ -13665,6 +13678,7 @@ const styles = StyleSheet.create({
      não são mais absolutos, então nunca se sobrepõem. */
   navSelos: { position: 'absolute', top: -9, left: 14, flexDirection: 'row', alignItems: 'center', gap: 3 },
   navBadgeNaFila: { position: 'relative', top: 0, right: 0 },
+  navSelosQuatroAbas: { left: 8 },
   navSeloTexto: { height: 18, paddingHorizontal: 6, borderRadius: 9, backgroundColor: 'var(--text)', borderWidth: 1.5, borderColor: 'var(--surface)', justifyContent: 'center', boxSizing: 'content-box' } as never,
   navSeloTextoT: { color: 'var(--surface)', fontSize: 10, lineHeight: 14, fontWeight: '800', whiteSpace: 'nowrap' } as never,
   navItemText: { fontSize: 11, lineHeight: 16, letterSpacing: 0.5, fontWeight: '500', color: 'var(--text-faint)' },
