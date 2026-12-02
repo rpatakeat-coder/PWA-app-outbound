@@ -501,7 +501,8 @@ async function rodarAgora(svc: ReturnType<typeof createClient>, dryRun: boolean,
       visto.add(chave);
       const c = lugar.get(v.client_id);
       // só lead com negócio: a visita ao cliente ativo tem outra folha, e sem negócio a ficha não cobra passo
-      if (!c || c.status !== 'lead' || !c.id_hubspot) continue;
+      /* 02/12/26: o ex-cliente também recebe a ficha de rua (qualFolha.ts), com ou sem negócio do Field */
+      if (!c || !((c.status === 'lead' && c.id_hubspot) || c.status === 'churn')) continue;
       if (fs.some((x) => x.client_id === v.client_id && x.criado_por === v.visited_by && x.criado_em >= v.visited_at)) continue;
       const linha: Record<string, unknown> = { uid: v.visited_by, tipo: 'ficha' };
       relatorio.push(linha);

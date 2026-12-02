@@ -103,6 +103,7 @@ import FolhaDoMapa, { type ItemFolha } from './src/screens/FolhaDoMapa';
 import BarraPlanejar, { type ParadaDoDia } from './src/screens/BarraPlanejar';
 import type { CamadaAgenda, ItemPC, SugestaoPC } from './src/screens/AgendaPC';
 import { melhorPosicao, metros } from './src/utils/rotaDoDia';
+import { pedeFichaDeRua, pedeRelacionamento } from './src/utils/qualFolha';
 import { pinoDeGps } from './src/utils/mesmoLugar';
 import {
   GRAVACAO_DA_MIRA, GRAVACAO_DO_CHEGUEI, chaveDaPerguntaDoPino, decidirPinoNaPorta, deveSugerirMoverPino, gravacaoDoPino,
@@ -5381,7 +5382,7 @@ function MainApp() {
         const r = await comPrazo(Promise.resolve(q), 4000);
         c = ((r as { data?: Client | null } | undefined)?.data) ?? null;
       } catch { c = null; }
-      if (!c || c.status !== 'lead') {
+      if (!c || !pedeFichaDeRua(c.status)) {
         /* não deu para abrir a de trás: a nova abre como sempre, a de trás continua na faixa */
         const x = fichaDepois.current; fichaDepois.current = null;
         if (x) setFichaPendente(x);
@@ -5589,7 +5590,7 @@ function MainApp() {
     // Handoff v4.1 §6.4: check-in repetido no mesmo dia não vira segunda
     // visita. Quem já fez check-in hoje neste lead vai direto ao registro —
     // sem gravar outra client_visits nem outra tarefa de visita no HubSpot.
-    if (contextoPino && client.status === 'lead' && visitadoHoje(client.visited_at) && !!profile?.id && client.visited_by === profile.id) {
+    if (contextoPino && pedeFichaDeRua(client.status) && visitadoHoje(client.visited_at) && !!profile?.id && client.visited_by === profile.id) {
       const chave = textoNormalizado(client.etapa);
       const pelaTabela = chave ? contextoPino.etapaDePara.get(chave) ?? null : null;
       const peloSnapshot = client.id_hubspot ? contextoPino.tempoPorNegocio.get(String(client.id_hubspot))?.etapaCodigo ?? null : null;
@@ -5989,8 +5990,9 @@ function MainApp() {
           /* A FICHA ABRE MESMO SEM SINAL (auditoria 14/10/26): antes o executivo tinha de lembrar de
              voltar depois. Tudo o que ela manda já sabe ir para a fila, atrás do check-in. */
           /* cliente ativo sem sinal: a folha abre igual; a resposta espera o check-in subir (responder_relacionamento) */
-          if (client.status === 'cliente') setRelacionamentoPendente({ client, acaoId });
-          if (contextoPino && client.status === 'lead') {
+          if (pedeRelacionamento(client.status)) setRelacionamentoPendente({ client, acaoId });
+          /* ex-cliente também recebe a ficha (02/12/26, qualFolha.ts): a visita de reativação ficava sem registro */
+          if (contextoPino && pedeFichaDeRua(client.status)) {
             const chave = textoNormalizado(client.etapa);
             const pelaTabela = chave ? contextoPino.etapaDePara.get(chave) ?? null : null;
             const peloSnapshot = client.id_hubspot ? contextoPino.tempoPorNegocio.get(String(client.id_hubspot))?.etapaCodigo ?? null : null;
@@ -6080,7 +6082,7 @@ function MainApp() {
         : corrigirPino
         ? `Check-in em ${nomeDoLead} · pino corrigido (estava a ${Math.round(distance)} m)`
         : `Check-in em ${nomeDoLead} registrado`, 'ok');
-      if (visitado.status === 'cliente') setRelacionamentoPendente({ client: { ...client, ...visitado } as Client, acaoId });
+      if (pedeRelacionamento(visitado.status)) setRelacionamentoPendente({ client: { ...client, ...visitado } as Client, acaoId });
       // +20 só quando o servidor confirma a prova (a temporada, docs/10 §2.6 D)
       void avisarSeVisitaProvada(client.id, (t) => Toast.mostrar(t, 'ok'), async () => {
         await queryClient.invalidateQueries({ queryKey: ['ranking_executivo'] });
@@ -6096,7 +6098,7 @@ function MainApp() {
       void queryClient.invalidateQueries({ queryKey: ['fila_tarefas'] });
       void queryClient.invalidateQueries({ queryKey: ['feito_no_dia'] });
       void queryClient.invalidateQueries({ queryKey: ['preparo'] });
-      if (contextoPino && visitado.status === 'lead') {
+      if (contextoPino && pedeFichaDeRua(visitado.status)) {
         // Etapa atual no código do Cockpit: texto do app pela etapa_de_para,
         // senão a do snapshot (0105).
         const chave = textoNormalizado(visitado.etapa);
@@ -6741,7 +6743,7 @@ function MainApp() {
         pino: classificarPino(selectedClient, contextoPino),
         planoNumero: (() => { const i = routeDisplayClients.findIndex((c) => c.id === selectedClient.id); return i >= 0 ? i + 1 : null; })(),
         naRota: routeStopClientIds.has(selectedClient.id),
-        visitadoHoje: selectedClient.status === 'lead' && visitadoHoje(selectedClient.visited_at) && !!profile?.id && (selectedClient as Client & { visited_by?: string | null }).visited_by === profile.id,
+        visitadoHoje: pedeFichaDeRua(selectedClient.status) && visitadoHoje(selectedClient.visited_at) && !!profile?.id && (selectedClient as Client & { visited_by?: string | null }).visited_by === profile.id,
         distanciaM: userLocation && selectedClient.latitude != null && selectedClient.longitude != null
           ? haversineMeters(userLocation.latitude, userLocation.longitude, Number(selectedClient.latitude), Number(selectedClient.longitude))
           : null,
