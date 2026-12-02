@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@d9e6c501.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@04e72a2d.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "d9e6c501";
+  var VERSAO = "04e72a2d";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -19127,9 +19127,11 @@ function pbMatrizHTML(pessoas, paginas, categorias) {
     + '</tbody></table></div></div>';
 }
 
+const PB_QUEM_LEU_NA_TELA = false;
 async function renderPlaybookDoTime() {
   const el = document.getElementById('pbTimeBloco');
   if (!el) return;
+  if (!PB_QUEM_LEU_NA_TELA) { el.innerHTML = ''; return; }
   if (!(sessaoAtual && sessaoAtual.role === 'manager')) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="gx-secao"><div class="gx-secao-nota">Lendo o progresso do time…</div></div>';
 
@@ -33661,10 +33663,8 @@ GV2.celSistema = function (n) {
 };
 
 GV2.render.propostas = function () {
-  const b = GV2.base, modo = GV2.estado.prop;
-  const seg = GV2.segHTML('prop', [['acomp', 'Acompanhar o time'], ['vender', 'Vender']], modo);
-  return GV2.cabHTML('Propostas', modo === 'vender' ? 'monte a proposta e envie ao cliente' : 'quanto o time envia e o que está na mesa do dono', seg)
-    + '<div class="gv2-corpo is-fixo">' + (modo === 'vender' ? '<div class="gv2-vender-host" data-gv2-vender></div>' : GV2.render.propAcomp()) + GV2.faltaHTML() + '</div>';
+  return GV2.cabHTML('Propostas', 'monte a proposta e envie ao cliente', '')
+    + '<div class="gv2-corpo is-fixo"><div class="gv2-vender-host" data-gv2-vender></div>' + GV2.faltaHTML() + '</div>';
 };
 GV2.render.propAcomp = function () {
   const b = GV2.base, P = b.propostas;
@@ -34979,7 +34979,7 @@ GV2.testes = {
   }
 };
 
-GV2.estado = { aba: 'time', rua: 'hoje', prop: 'acomp', filtro: 'quentes', pessoa: null, praca: null, destaque: null,
+GV2.estado = { aba: 'time', rua: 'hoje', prop: 'vender', filtro: 'quentes', pessoa: null, praca: null, destaque: null,
   rxm: 'funil', prf: 'todas', pr: null, prMenu: false, cz: null, cam: ['vis', 'lead'], fala: 'dor',
   daily: null, menu: false, compromissos: {}, comp1a1: {}, cobrados: {}, lote: null, propSel: 0, veu: null };
 
@@ -35441,6 +35441,8 @@ GV2.encerrarDaily = async function () {
 
 GV2.ir = function (aba, extra) {
   if (aba === 'prospeccao') return GV2.visitar('rotas');
+
+  if (aba === 'playbook') return GV2.visitar('playbook');
   GV2.sairVisita();
   GV2.estado.aba = aba; GV2.estado.menu = false; GV2.estado.daily = null;
   if (aba === 'rua' && extra) GV2.estado.rua = extra;
