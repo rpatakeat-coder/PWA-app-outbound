@@ -152,6 +152,20 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
   const [erroDaTela, setErro] = useState('');
   const erro = erroDaTela || conversa.erro;
   const [ouvindo, setOuvindo] = useState(false);
+  /* depois de falar, a pergunta segue sozinha em instantes; tocar no campo ou em Corrigir segura */
+  const [vaiSozinha, setVaiSozinha] = useState(false);
+  const envioEm = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dito = useRef('');
+  const [alturaCampo, setAlturaCampo] = useState(48);
+  const campoRef = useRef<TextInput>(null);
+  const segurar = useCallback(() => { if (envioEm.current) clearTimeout(envioEm.current); envioEm.current = null; setVaiSozinha(false); }, []);
+  useEffect(() => () => { if (envioEm.current) clearTimeout(envioEm.current); }, []);
+  /* o texto falado é longo: o campo rola até o fim para a última palavra ficar à vista */
+  useEffect(() => {
+    if (!ouvindo && !vaiSozinha) return;
+    const no = campoRef.current as unknown as { scrollTop?: number; scrollHeight?: number } | null;
+    if (no && typeof no.scrollHeight === 'number') no.scrollTop = no.scrollHeight;
+  }, [texto, ouvindo, vaiSozinha]);
   const [copiado, setCopiado] = useState<number | null>(null);
   const [apoioAberto, setApoioAberto] = useState<number | null>(null);
   const rolagem = useRef<ScrollView>(null);
@@ -180,9 +194,9 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
   const perguntar = useCallback((bruto: string, imagens: Foto[]) => {
     const q = bruto.trim();
     if (lendo || (q.length < 3 && !imagens.length)) return;
-    setTexto(''); setFotos([]); setMenuFoto(false); setErro('');
+    segurar(); setTexto(''); setAlturaCampo(48); setFotos([]); setMenuFoto(false); setErro('');
     perguntarAHubia(pessoaId, bruto, imagens);
-  }, [lendo, pessoaId]);
+  }, [lendo, pessoaId, segurar]);
 
   const entrarFotos = useCallback((lista: File[]) => {
     const imagens = lista.filter((a) => String(a.type).startsWith('image/') || ehPdf(a));
@@ -214,23 +228,38 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
 
   const ouvir = () => {
     if (ouvindo) { try { rec.current?.stop(); } catch { /* já parado */ } return; }
+    segurar();
     const r = criarReconhecedor();
     if (!r || lendo) return;
+    dito.current = '';
     r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false;
     r.onresult = (ev) => {
-      let dito = '';
-      for (let k = 0; k < ev.results.length; k++) dito += ev.results[k][0].transcript;
-      setTexto(dito.slice(0, 600));
+      let ouvido = '';
+      for (let k = 0; k < ev.results.length; k++) ouvido += ev.results[k][0].transcript;
+      dito.current = ouvido.slice(0, 600);
+      setTexto(dito.current);
     };
     r.onerror = (ev) => {
       if (ev?.error === 'no-speech' || ev?.error === 'aborted') return;
       const negou = ev?.error === 'not-allowed' || ev?.error === 'service-not-allowed';
       setErro(negou ? 'O microfone está bloqueado para o app. Libere nas permissões do navegador ou digite a pergunta.' : 'Não consegui ouvir agora. Tente de novo ou digite a pergunta.');
     };
-    r.onend = () => { rec.current = null; if (vivo.current) setOuvindo(false); };
+    r.onend = () => {
+      rec.current = null;
+      if (!vivo.current) return;
+      setOuvindo(false);
+      const fala = dito.current.trim();
+      if (fala.length < 3) return;
+      setVaiSozinha(true);
+      envioEm.current = setTimeout(() => { envioEm.current = null; if (!vivo.current) return; setVaiSozinha(false); perguntarRef.current(fala); }, 1800);
+    };
     rec.current = r; setErro(''); setOuvindo(true);
     try { r.start(); } catch { rec.current = null; setOuvindo(false); }
   };
+
+  /* o envio que sai do temporizador precisa das fotos e do perguntar de agora, não dos de quando a fala começou */
+  const perguntarRef = useRef<(fala: string) => void>(() => undefined);
+  perguntarRef.current = (fala: string) => perguntar(fala, fotos);
 
   const votar = (i: number, qual: 'sim' | 'nao') => {
     const t = turnos[i];
@@ -368,6 +397,20 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
           ))}
         </ScrollView>
       )}
+      {(ouvindo || vaiSozinha) && (
+        <View style={s.escuta} accessibilityLiveRegion="polite">
+          <View style={s.escutaTopo}>
+            <View style={[s.escutaPonto, !ouvindo && s.escutaPontoParado]} />
+            <Text style={s.escutaRotulo}>{ouvindo ? 'OUVINDO' : 'ENVIANDO EM INSTANTES'}</Text>
+            {vaiSozinha && (
+              <TouchableOpacity accessibilityRole="button" style={s.escutaCorrigir} onPress={() => { segurar(); campoRef.current?.focus(); }}>
+                <Text style={s.escutaCorrigirTexto}>Corrigir antes</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+          <Text style={s.escutaTexto}>{texto || 'Pode falar. Toque no microfone quando terminar.'}</Text>
+        </View>
+      )}
       {menuFoto && !lendo && (
         <View style={s.menuFoto}>
           <TouchableOpacity accessibilityRole="button" style={s.opcaoFoto} onPress={() => abrirArquivo('camera')}>
@@ -399,10 +442,16 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
         )}
         <TextInput
           testID="hubia-campo"
-          value={texto} onChangeText={setTexto} editable={!lendo} maxLength={600}
-          placeholder={ouvindo ? 'Pode falar…' : fotos.length ? 'Pergunte sobre o anexo' : 'Pergunte à Hubia'}
-          placeholderTextColor={cores.muted} style={s.campo} returnKeyType="send" enterKeyHint="send"
-          onSubmitEditing={() => { if (podeEnviar) perguntar(texto, fotos); }} onFocus={descer}
+          ref={campoRef} multiline
+          value={ouvindo || vaiSozinha ? '' : texto} onChangeText={(v) => { segurar(); setTexto(v); if (!v) setAlturaCampo(48); }} editable={!lendo} maxLength={600}
+          placeholder={ouvindo ? 'Ouvindo…' : vaiSozinha ? 'Enviando…' : fotos.length ? 'Pergunte sobre o anexo' : 'Pergunte à Hubia'}
+          placeholderTextColor={cores.muted} style={[s.campo, { height: ouvindo || vaiSozinha ? 48 : alturaCampo }]} enterKeyHint="send"
+          onContentSizeChange={(e) => setAlturaCampo(Math.max(48, Math.min(124, Math.ceil(e.nativeEvent.contentSize.height) + 2)))}
+          onKeyPress={(e) => {
+            const ev = e as unknown as { nativeEvent: { key: string; shiftKey?: boolean }; preventDefault?: () => void };
+            if (ev.nativeEvent.key === 'Enter' && !ev.nativeEvent.shiftKey) { ev.preventDefault?.(); if (podeEnviar) perguntar(texto, fotos); }
+          }}
+          onFocus={() => { segurar(); descer(); }}
         />
         <TouchableOpacity
           accessibilityRole="button" accessibilityLabel="Enviar" accessibilityState={{ disabled: !podeEnviar }}
@@ -478,12 +527,20 @@ const s = StyleSheet.create({
   menuFoto: { flexDirection: 'row', gap: 8, paddingTop: 10, paddingHorizontal: 12, backgroundColor: 'var(--surface)' },
   opcaoFoto: { flex: 1, minWidth: 0, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)' },
   opcaoFotoTexto: { fontSize: 14, fontWeight: '700', color: 'var(--text)' },
-  barra: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 10, paddingHorizontal: 12, backgroundColor: 'var(--surface)' },
+  escuta: { gap: 6, paddingTop: 12, paddingHorizontal: 16, backgroundColor: 'var(--surface)', borderTopWidth: 1, borderTopColor: 'var(--border)' },
+  escutaTopo: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
+  escutaPonto: { width: 10, height: 10, borderRadius: 5, backgroundColor: 'var(--vermelho-acao)' },
+  escutaPontoParado: { backgroundColor: 'var(--text-faint)' },
+  escutaRotulo: { flex: 1, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: 'var(--text-muted)' },
+  escutaCorrigir: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: 'var(--vermelho-acao)' },
+  escutaCorrigirTexto: { fontSize: 12.5, fontWeight: '700', color: 'var(--vermelho-texto)' },
+  escutaTexto: { fontSize: 17, lineHeight: 25, fontWeight: '600', color: 'var(--text)' },
+  barra: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 10, paddingHorizontal: 12, backgroundColor: 'var(--surface)' },
   redondo: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)' },
   redondoAtivo: { borderColor: 'var(--vermelho-acao)', backgroundColor: 'var(--tint-red)' },
   redondoOuvindo: { borderColor: 'var(--vermelho-acao)', backgroundColor: 'var(--vermelho-acao)' },
   apagado: { opacity: 0.5 },
-  campo: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)', fontSize: 16, color: 'var(--text)', outlineStyle: 'none' } as never,
+  campo: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, lineHeight: 22, borderRadius: 24, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)', fontSize: 16, color: 'var(--text)', outlineStyle: 'none' } as never,
   enviar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'var(--vermelho-acao)' },
   enviarApagado: { backgroundColor: 'var(--border)' },
   nota: { paddingTop: 6, paddingBottom: 8, paddingHorizontal: 14, textAlign: 'center', fontSize: 11.5, lineHeight: 16, color: 'var(--text-muted)', backgroundColor: 'var(--surface)' },

@@ -8412,7 +8412,7 @@ function MainApp() {
   const nAtrasadosFila = gruposDoHoje((filaNaTela.data?.itens ?? []) as Array<{ venceu: boolean; motivo: string; grupo: string; etapaId: string; prazo?: string | null }>,
     (filaNaTela.data as { hoje?: string } | undefined)?.hoje ?? (diaBRT(new Date()) ?? '')).atrasados.length;
   const seloAtrasados = nAtrasadosFila ? `${nAtrasadosFila} ${nAtrasadosFila === 1 ? 'atrasado' : 'atrasados'}` : null;
-  const abasDoRodape: Array<{ aba: AppTab; rotulo: string; Icone: typeof IconLocation; ativa: boolean; selo: number | null; seloClaro?: boolean; seloTexto?: string | null }> = [
+  const abasDoRodape: Array<{ aba: AppTab; rotulo: string; Icone: typeof IconLocation; ativa: boolean; selo: number | null; seloClaro?: boolean; seloTexto?: string | null; seloAtraso?: number | null }> = [
     { aba: 'map', rotulo: 'Mapa', Icone: tab === 'map' ? IconLocationFilled : IconLocation, ativa: tab === 'map' || tab === 'list', selo: null },
     ...(isViewer ? [] : [
       // 6 ABAS -> 3 (handoff "espinha do dia" 2.1, 28/10/26): o executivo so usa
@@ -8423,7 +8423,7 @@ function MainApp() {
       // vence hoje, e o selo de texto segue mostrando os atrasados.
       // auditoria 02/11/26: o número do selo é o do cabeçalho e da tela (contagemDoHoje), não mais
       // paradas + reuniões + tarefas do CRM de hoje (seloAgenda), que nenhuma tela mostrava junto
-      { aba: 'tasks' as AppTab, rotulo: 'Hoje', Icone: IconClipboardCheck, ativa: tab === 'tasks' || tab === 'agenda' || tab === 'route', selo: naFila || null, seloClaro: true, seloTexto: seloAtrasados },
+      { aba: 'tasks' as AppTab, rotulo: 'Hoje', Icone: IconClipboardCheck, ativa: tab === 'tasks' || tab === 'agenda' || tab === 'route', selo: naFila || null, seloClaro: true, seloTexto: seloAtrasados, seloAtraso: nAtrasadosFila || null },
       // HUBIA NO RODAPÉ (02/12/26, Julyan: "pensei que ela estaria do lado da aba Eu"): a IA do
       // TakeatHub, a mesma do Cockpit, para tirar dúvida na porta do restaurante, com texto, voz ou foto.
       { aba: 'hubia' as AppTab, rotulo: 'Hubia', Icone: IconHubia as typeof IconLocation, ativa: tab === 'hubia', selo: null },
@@ -9848,8 +9848,15 @@ function MainApp() {
                     de 360 com fonte a 130% vira ~280 px) não cabem os dois sem invadir a aba Eu: fica a
                     pílula, que é o que pede ação; o número segue no rótulo de acessibilidade. */}
                 {(!!a.seloTexto || a.selo != null) && (
-                  <View style={[styles.navSelos, !!a.seloTexto && janelaTela.width < 480 && styles.navSelosQuatroAbas]} pointerEvents="none">
-                    {/* com a Hubia são 4 abas (02/12/26): no celular a pílula sozinha já encosta na aba vizinha */}
+                  <View style={styles.navSelos} pointerEvents="none">
+                    {/* COM A HUBIA SÃO 4 ABAS (02/12/26): no celular a pílula "N atrasados" invadia a aba vizinha
+                        (Julyan: "fica sobressaindo"). Em tela estreita o atraso vira o selo vermelho com o
+                        número; a palavra segue no rótulo de acessibilidade e na tela do Hoje. */}
+                    {!!a.seloAtraso && janelaTela.width < 480 && (
+                      <View style={[styles.navBadge, styles.navBadgeNaFila]}>
+                        <Text style={styles.navBadgeText}>{a.seloAtraso > 99 ? '99+' : a.seloAtraso}</Text>
+                      </View>
+                    )}
                     {a.selo != null && !(a.seloTexto && janelaTela.width < 480) && (
                       <View style={[styles.navBadge, styles.navBadgeNaFila, a.seloClaro && styles.navBadgeClaro]}>
                         <Text style={[styles.navBadgeText, a.seloClaro && styles.navBadgeTextClaro]}>
@@ -9857,7 +9864,7 @@ function MainApp() {
                         </Text>
                       </View>
                     )}
-                    {!!a.seloTexto && (
+                    {!!a.seloTexto && janelaTela.width >= 480 && (
                       <View style={styles.navSeloTexto}><Text style={styles.navSeloTextoT} numberOfLines={1}>{a.seloTexto}</Text></View>
                     )}
                   </View>
@@ -13678,7 +13685,6 @@ const styles = StyleSheet.create({
      não são mais absolutos, então nunca se sobrepõem. */
   navSelos: { position: 'absolute', top: -9, left: 14, flexDirection: 'row', alignItems: 'center', gap: 3 },
   navBadgeNaFila: { position: 'relative', top: 0, right: 0 },
-  navSelosQuatroAbas: { left: 8 },
   navSeloTexto: { height: 18, paddingHorizontal: 6, borderRadius: 9, backgroundColor: 'var(--text)', borderWidth: 1.5, borderColor: 'var(--surface)', justifyContent: 'center', boxSizing: 'content-box' } as never,
   navSeloTextoT: { color: 'var(--surface)', fontSize: 10, lineHeight: 14, fontWeight: '800', whiteSpace: 'nowrap' } as never,
   navItemText: { fontSize: 11, lineHeight: 16, letterSpacing: 0.5, fontWeight: '500', color: 'var(--text-faint)' },
