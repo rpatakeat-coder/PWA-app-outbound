@@ -84,28 +84,33 @@ export function indexar(trechos: Trecho[]): Indice {
   return { trechos, rad, peso };
 }
 
+// Palavras que só existem no trabalho do Field: uma delas sozinha já diz que a pergunta é nossa
+// ("quem é o meu padrinho?"). Não entra aqui palavra que também é do produto (plano, sistema,
+// delivery, pagamento, cardápio): essas continuam precisando de duas para trazer material.
+const NOSSAS = new Set(radicais('padrinho daily rampa rampagem reciclagem trilha selo selos formatura marcos cockpit planejamento placar bônus comissão variável funil cheguei check-in role-play prospecção follow-up decisor objeção hubspot onboarding carteira território microrrota'));
+
 // Devolve os trechos que respondem à pergunta, até `tetoTotal` caracteres, ou NADA.
 //
 // A régua é alta de propósito (02/12/2026): a Hubia responde melhor sozinha sobre o produto, e
 // material que só "parece" com a pergunta atrapalha. Só conta palavra da pergunta que esteja no
 // TÍTULO, nas CHAVES do manual ou na PISTA da página; palavra que aparece só no corpo do texto
 // é coincidência e não escolhe nada. E precisa casar pelo menos duas palavras fortes (uma, se a
-// pergunta só tem uma ou duas).
+// pergunta só tem uma ou duas, ou se a palavra é das NOSSAS).
 export function escolher(ix: Indice, pergunta: string, tetoTotal = 4200, maximo = 4): Trecho[] {
   const q = radicais(pergunta);
   if (!q.length) return [];
   const precisa = Math.min(2, q.length);
   const pontos = ix.trechos.map((t, i) => {
     const r = ix.rad[i];
-    let s = 0, fortes = 0;
+    let s = 0, fortes = 0, nossa = false;
     for (const k of q) {
       const p = ix.peso.get(k);
       if (!p) continue;
       const noTitulo = r.t.has(k), naPista = r.p.has(k);
-      if (noTitulo || naPista) { fortes++; s += (noTitulo ? 3 : 0) * p + (naPista ? 1.6 : 0) * p; }
+      if (noTitulo || naPista) { fortes++; if (NOSSAS.has(k)) nossa = true; s += (noTitulo ? 3 : 0) * p + (naPista ? 1.6 : 0) * p; }
       else if (r.x.has(k)) s += 0.3 * p; // só desempata entre quem já passou
     }
-    if (fortes < precisa) return { i, s: 0 };
+    if (fortes < precisa && !nossa) return { i, s: 0 };
     // o manual diz onde clicar e vem na frente; a trilha complementa e vem atrás
     if (t.fonte === 'manual') s *= 2;
     if (t.fonte === 'trilha') s *= 0.8;
