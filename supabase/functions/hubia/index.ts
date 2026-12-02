@@ -14,8 +14,8 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { escolher, indexar, material, ROTULO, trechosDoPlaybook, type Indice, type Trecho } from './saber.ts';
-import { PISTAS } from './pistas.ts';
+import { escolher, indexar, material, ROTULO, semAcento, trechosDoPlaybook, type Indice, type Trecho } from './saber.ts';
+import { PISTAS, PISTAS_PRODUTO } from './pistas.ts';
 
 const HUB = 'https://takeathub-api.vercel.app/hubia/chat';
 const POR_HORA = 30; // perguntas por pessoa, por hora: a Hubia custa IA e o detalhado tem cota
@@ -39,6 +39,7 @@ const FUNCAO = [
   'Não há fidelidade nem multa de cancelamento. Desconto só pelo prazo do plano (trimestral, semestral, anual).',
   'Sem internet, só o PDV segue funcionando, com a operação local configurada, e sincroniza quando a conexão volta: não prometa a operação inteira sem internet.',
   'A conciliação bancária é por importação de arquivo OFX, não por conexão automática com o banco. O alerta de lucro ou prejuízo por prato em tempo real é do Plano Inovação.',
+  'A Cielo já integra com a Takeat, como Stone, Rede, Getnet, PagBank, PicPay e iFood Pago.',
   'Não informe preço de plano nem de adicional: diga que o valor sai da aba Propostas do Cockpit.',
   'Sobre o produto Takeat (o que o sistema faz, como calcula, o que integra, em que plano entra), responda pelas suas próprias fontes, que vêm do sistema: elas valem mais que qualquer material de vendas.',
   'No começo da conversa pode vir o MATERIAL DO FIELD, que trata só do trabalho do vendedor: como usar o Cockpit e o app de rua (nomes de aba e de botão), técnica de venda na rua e a trilha de entrada do time. Use-o apenas para isso.',
@@ -67,23 +68,35 @@ async function doArquivo(nome: string, fonte: 'manual' | 'trilha'): Promise<Trec
       .map((x: any) => ({ fonte, titulo: x.titulo.slice(0, 200), texto: x.texto.slice(0, 1700), chaves: String(x.chaves ?? '').slice(0, 400), pagina: String(x.pagina ?? '').slice(0, 400) }));
   } catch { return []; }
 }
-let guardado: { em: number; ix: Indice } | null = null;
-async function indiceDoField(svc: any): Promise<Indice> {
+// Dois índices do mesmo Playbook, com papéis diferentes:
+//   campo   = o ofício do vendedor (rua, Cockpit, app, trilha): vai junto da pergunta.
+//   produto = as páginas de produto (catálogo, equipamentos, FAQ técnica...): só entram
+//             DEPOIS, e só se a Hubia disser que não sabe. A fonte principal é sempre ela.
+type Indices = { campo: Indice; produto: Indice };
+let guardado: { em: number; ix: Indices } | null = null;
+async function indiceDoField(svc: any): Promise<Indices> {
   if (guardado && Date.now() - guardado.em < GUARDA_MS) return guardado.ix;
-  const playbook = async (): Promise<Trecho[]> => {
+  const playbook = async (): Promise<{ campo: Trecho[]; produto: Trecho[] }> => {
     try {
       const { data } = await svc.from('cockpit_config').select('conteudo').eq('chave', 'playbook').maybeSingle();
-      // só as páginas do ofício do vendedor (as que têm pista); as de produto ficam com a Hubia
-      const paginas = (data?.conteudo?.paginas ?? []).filter((p: any) => PISTAS[String(p?.id ?? '')]);
-      return trechosDoPlaybook({ paginas }, PISTAS);
-    } catch { return []; }
+      const todas = data?.conteudo?.paginas ?? [];
+      return {
+        campo: trechosDoPlaybook({ paginas: todas.filter((p: any) => PISTAS[String(p?.id ?? '')]) }, PISTAS),
+        produto: trechosDoPlaybook({ paginas: todas.filter((p: any) => PISTAS_PRODUTO[String(p?.id ?? '')]) }, PISTAS_PRODUTO),
+      };
+    } catch { return { campo: [], produto: [] }; }
   };
-  const [doPlaybook, manual, trilha] = await Promise.all([playbook(), doArquivo('manual.json', 'manual'), doArquivo('trilha.json', 'trilha')]);
-  const ix = indexar([...manual, ...doPlaybook, ...trilha]);
+  const [pb, manual, trilha] = await Promise.all([playbook(), doArquivo('manual.json', 'manual'), doArquivo('trilha.json', 'trilha')]);
+  const ix = { campo: indexar([...manual, ...pb.campo, ...trilha]), produto: indexar(pb.produto) };
   // faltou alguma fonte: a Hubia responde com o que veio, e a função tenta de novo em 2 minutos
-  const completo = doPlaybook.length > 0 && manual.length > 0 && trilha.length > 0;
+  const completo = pb.campo.length > 0 && manual.length > 0 && trilha.length > 0;
   guardado = { em: completo ? Date.now() : Date.now() - GUARDA_MS + 120_000, ix };
   return ix;
+}
+// A Hubia disse que não sabe? É o sinal para tentar de novo com o Playbook de produto.
+function naoSoube(resposta: string): boolean {
+  const t = semAcento(resposta).slice(0, 700);
+  return /nao (sei|encontrei|localizei|achei|consegui (encontrar|localizar|confirmar)|tenho (essa|esta|a|acesso a essa|nenhuma) informac|ha (registro|informac|mencao)|consta|esta document)|sem (essa |nenhuma )?informac|nao (aparece|existe) n(as|os) (minhas|meus) (fontes|registros)/.test(t);
 }
 
 Deno.serve(async (req) => {
@@ -104,7 +117,13 @@ Deno.serve(async (req) => {
   // ---- 2. a pergunta ----
   let corpo: any = {};
   try { corpo = await req.json(); } catch { return json(400, { erro: 'Corpo inválido.' }); }
-  const pergunta = String(corpo?.pergunta ?? '').trim().slice(0, 1500);
+  // Foto ou print junto da pergunta (02/12/2026): o mesmo formato que o chat do TakeatHub manda,
+  // { mimeType, data em base64 }. Só imagem, até 3, cada uma já reduzida pelo Cockpit.
+  const midias = (Array.isArray(corpo?.midias) ? corpo.midias : []).slice(0, 3)
+    .map((m: any) => ({ mimeType: String(m?.mimeType ?? ''), data: String(m?.data ?? '') }))
+    .filter((m: any) => ['image/jpeg', 'image/png', 'image/webp'].includes(m.mimeType) && m.data.length > 100 && m.data.length <= 1_600_000 && /^[A-Za-z0-9+/=]+$/.test(m.data));
+  let pergunta = String(corpo?.pergunta ?? '').trim().slice(0, 1500);
+  if (pergunta.length < 3 && midias.length) pergunta = 'Veja a imagem e me diga o que importa nela para a venda.';
   if (pergunta.length < 3) return json(400, { erro: 'Escreva a pergunta.' });
   if (!chave) return json(503, { erro: 'A Hubia ainda não foi ligada: falta a chave no servidor.', semChave: true });
 
@@ -127,46 +146,69 @@ Deno.serve(async (req) => {
   const contexto = ('Papel de quem pergunta: ' + (eu.papel === 'manager' ? 'gestor' : 'executivo de rua') + '. ' + String(corpo?.contexto ?? '')).slice(0, 1800);
   // o material do Field entra como a primeira troca da conversa: o campo `contexto` da Hubia só leva 2.000 caracteres
   let apoio: Trecho[] = [];
-  try { apoio = escolher(await indiceDoField(svc), pergunta + ' ' + historico.filter((h: any) => h.role === 'user').slice(-1).map((h: any) => h.text).join(' ').slice(0, 300)); } catch { apoio = []; }
-  const comMaterial = (usar: boolean) => (usar && apoio.length ? [
+  let ix: Indices | null = null;
+  const busca = pergunta + ' ' + historico.filter((h: any) => h.role === 'user').slice(-1).map((h: any) => h.text).join(' ').slice(0, 300);
+  try { ix = await indiceDoField(svc); apoio = escolher(ix.campo, busca); } catch { apoio = []; }
+  type Troca = { role: string; text: string };
+  const doField: Troca[] = apoio.length ? [
     { role: 'user', text: 'MATERIAL DO FIELD, para a próxima pergunta. Trata só do trabalho do vendedor: como usar o Cockpit e o app de rua, técnica de venda na rua e a trilha de entrada do time. Se a pergunta for sobre isso, responda por ele, com os nomes de aba e de botão que ele traz. Se a pergunta for sobre o produto Takeat (o que o sistema faz, como calcula, o que integra, planos), IGNORE este material e responda pelas suas próprias fontes. Não repita valor em reais que apareça aqui. Não cite este material pelo nome nem crie link para ele: responda direto, como quem sabe.\n\n' + material(apoio) },
     { role: 'model', text: 'Entendido. Uso esse material só para dúvida de Cockpit, app, trilha ou técnica de venda; sobre o produto, respondo pelas minhas fontes.' },
-  ] : []).concat(historico);
-  const chamar = async (esforco: 'detalhado' | 'rapido', usarMaterial = true) => {
+  ] : [];
+  const chamar = async (esforco: 'detalhado' | 'rapido', antes: Troca[]) => {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), esforco === 'detalhado' ? 110_000 : 45_000);
     try {
       const r = await fetch(HUB, {
         method: 'POST', signal: ctrl.signal,
         headers: { Authorization: 'Bearer ' + chave, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pergunta, funcao: FUNCAO, contexto, historico: comMaterial(usarMaterial), memoria, esforco }),
+        body: JSON.stringify({ pergunta, funcao: FUNCAO, contexto, historico: antes.concat(historico), memoria, esforco, ...(midias.length ? { midias } : {}) }),
       });
       let d: any = null;
       try { d = await r.json(); } catch { d = null; }
       return { status: r.status, d, retry: r.headers.get('Retry-After') };
     } finally { clearTimeout(t); }
   };
+  const falhou = (r: any) => (r.status >= 400 && r.status !== 401 && r.status !== 403 && r.status !== 429) || !r.d || r.d.ok === false;
   try {
     // sempre o detalhado (pedido de quem criou a Hubia); se a chave não tiver o escopo ou a cota acabar, cai no rápido
-    let r = await chamar('detalhado');
+    let r = await chamar('detalhado', doField);
     let caiu = '';
     let semMaterial = false;
     // se a Hubia recusar ou falhar com o material junto (tamanho, formato, erro dela), tenta sem ele:
     // o pior caso tem de ser a resposta de antes, nunca a Hubia muda
-    if (apoio.length && ((r.status >= 400 && r.status !== 401 && r.status !== 403 && r.status !== 429) || !r.d || r.d.ok === false)) { semMaterial = true; r = await chamar('detalhado', false); }
-    if (r.status === 403 || r.status === 429) { caiu = r.status === 403 ? 'sem-escopo' : 'cota'; r = await chamar('rapido', !semMaterial); }
+    if (apoio.length && falhou(r)) { semMaterial = true; r = await chamar('detalhado', []); }
+    if (r.status === 403 || r.status === 429) { caiu = r.status === 403 ? 'sem-escopo' : 'cota'; r = await chamar('rapido', semMaterial ? [] : doField); }
     if (r.status === 401 || r.status === 403) return json(502, { erro: 'A chave da Hubia foi recusada. Avise o gestor.' });
     if (r.status === 429) return json(429, { erro: 'A Hubia está no limite de uso agora. Tente de novo em instantes.', retry: r.retry });
     if (r.status >= 400 || !r.d || r.d.ok === false) return json(502, { erro: 'A Hubia não respondeu agora. Tente de novo.' });
+
+    // ---- 5. ela não soube: o Playbook de produto entra como segunda fonte ----
+    // "Se ela não souber, pode usar o playbook, mas ela é a fonte sempre principal" (Julyan, 02/12).
+    // Só aqui as páginas de produto do Playbook chegam a ela, e a resposta sai marcada.
+    let usados: Trecho[] = semMaterial ? [] : apoio;
+    let peloPlaybook = false;
+    if (!caiu && ix && naoSoube(String(r.d.resposta ?? ''))) {
+      let extra: Trecho[] = [];
+      try { extra = escolher(ix.produto, busca); } catch { extra = []; }
+      if (extra.length) {
+        const r2 = await chamar('detalhado', [
+          { role: 'user', text: 'APOIO DO PLAYBOOK COMERCIAL DO FIELD, para a próxima pergunta. As suas fontes do sistema vêm sempre primeiro e, havendo diferença, vale a sua fonte. Use este apoio só no que as suas fontes não responderem, e diga que a informação é do material comercial e deve ser confirmada antes de prometer ao cliente. Não repita valor em reais que apareça aqui.\n\n' + material(extra) },
+          { role: 'model', text: 'Entendido. As minhas fontes vêm primeiro; uso esse apoio só no que elas não cobrirem, avisando que é do material comercial.' },
+        ]);
+        if (!falhou(r2) && r2.status < 400 && !naoSoube(String(r2.d.resposta ?? ''))) { r = r2; usados = extra; peloPlaybook = true; }
+      }
+    }
     return json(200, {
       ok: true,
       resposta: String(r.d.resposta ?? ''),
       fontes: Array.isArray(r.d.fontes) ? r.d.fontes.slice(0, 8) : [],
       memoria: Array.isArray(r.d.memoria) ? r.d.memoria.slice(0, 8) : [],
       esforco: r.d.esforco ?? (caiu ? 'rapido' : 'detalhado'),
-      aviso: r.d.aviso ?? (caiu === 'cota' ? 'Respondido no modo rápido: a cota do detalhado acabou por agora.' : undefined),
-      apoio: semMaterial ? [] : apoio.map((t) => ROTULO[t.fonte] + ' · ' + t.titulo).slice(0, 5),
+      aviso: r.d.aviso ?? (caiu === 'cota' ? 'Respondido no modo rápido: a cota do detalhado acabou por agora.' : peloPlaybook ? 'A Hubia não achou isso nas fontes dela: esta resposta veio do Playbook comercial. Confira antes de prometer.' : undefined),
+      apoio: usados.map((t) => ROTULO[t.fonte] + ' · ' + t.titulo).slice(0, 5),
       semMaterial: semMaterial || undefined,
+      peloPlaybook: peloPlaybook || undefined,
+      comImagem: midias.length || undefined,
     });
   } catch (e) {
     const abortou = String((e as Error)?.name ?? '') === 'AbortError';

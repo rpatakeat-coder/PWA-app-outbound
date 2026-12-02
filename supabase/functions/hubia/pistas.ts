@@ -30,3 +30,21 @@ export const PISTAS: Record<string, string> = {
   'plano-carreira': 'carreira promoção crescer líder team leader degraus avaliação o que a empresa mede',
   'rotina-gestor': 'gestor líder 1:1 um a um ritual auditoria do funil cobrança do time',
 };
+
+// As páginas de PRODUTO do Playbook. Não vão junto da pergunta: só entram como segunda fonte,
+// quando a Hubia diz que não sabe ("se ela não souber, pode usar o playbook, mas ela é a fonte
+// sempre principal", Julyan, 02/12/2026). A resposta sai marcada como vinda do Playbook comercial.
+export const PISTAS_PRODUTO: Record<string, string> = {
+  'ecossistema-takeat': 'ecossistema pilares o que a Takeat faz produto módulos comparativo concorrência diferencial por que a Takeat',
+  'catalogo-solucoes': 'funcionalidade módulo em que plano entra qual plano tem KDS garçom digital cardápio QR code totem delivery cashback fidelidade reservas estoque ficha técnica fiscal nota CFO IA Teka CRM adicional',
+  'concorrencia': 'concorrente concorrência battlecard comparar marketplace iFood sistema barato',
+  'dark-kitchen': 'dark kitchen marca virtual várias marcas mesma cozinha CNPJ delivery só delivery',
+  'rota-inteligente': 'rota inteligente entregador motoboy despacho delivery próprio agrupar pedidos',
+  'conciliacao-ofx': 'conciliação bancária OFX extrato banco financeiro fechar o mês caixa',
+  'multilojas': 'multiloja multilojas franquia rede várias lojas unidades filiais franqueadora Enterprise CNPJs',
+  'equipamentos': 'equipamento computador impressora tablet totem SiTef TEF balança maquininha requisito mínimo Windows internet',
+  'displays-comandas': 'display comanda material de mesa QR code na mesa placa acrílico solicitar pedir material',
+  'faq': 'pode dar desconto cortesia fidelidade multa cancelar internet cair offline maquininha adquirente Stone Cielo Rede balança integração iFood 99Food política comercial',
+  'mapa-dor-solucao': 'dor problema do dono fila falta de garçom gestão margem fidelização divisão de conta estoque qual módulo resolve',
+  'links-uteis': 'link links atalho onde fica site demonstração ambiente demo formulário grupo',
+};
