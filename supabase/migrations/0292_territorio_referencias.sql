@@ -1,4 +1,4 @@
--- 0291 · TERRITÓRIO · CONTAS PERTO DE QUEM JÁ É CLIENTE (02/12/26)
+-- 0292 · TERRITÓRIO · CONTAS PERTO DE QUEM JÁ É CLIENTE (02/12/26)
 --
 -- Por quê: Julyan, 02/12/26: "eu preciso de onde eles devam atacar e trabalhar, ao lado de referências nossas, as
 -- sugestões de leads próximos, da Casa dos Dados, até do Google... por onde tem mais cliente, a Takeat é mais bem
@@ -76,6 +76,13 @@ $$
        -- Gastrobar): no mesmo ponto (até 15 m), ou a até 60 m com a mesma primeira palavra no nome
        and not (n.d <= 15 or (n.d <= 60 and length(split_part(public._territorio_chave(lp.nome), ' ', 1)) >= 4
                 and split_part(public._territorio_chave(lp.nome), ' ', 1) = split_part(public._territorio_chave(n.ref), ' ', 1)))
+       -- e a conta cujo nome começa igual ao de QUALQUER cliente a até 150 m ("Seu Quinto Botequim" × "Seu Quinto",
+       -- "Balthazar" × "Balthazar (Loja LP)"): o mais perto pode ser o vizinho, e o cliente repetido, o segundo
+       and not exists (select 1 from cli c2
+                        where c2.la between lp.la - 0.0014 and lp.la + 0.0014 and c2.lo between lp.lo - 0.0015 and lp.lo + 0.0015
+                          and length(public._territorio_chave(c2.nome)) >= 5 and length(public._territorio_chave(lp.nome)) >= 5
+                          and (public._territorio_chave(lp.nome) like public._territorio_chave(c2.nome) || '%'
+                               or public._territorio_chave(c2.nome) like public._territorio_chave(lp.nome) || '%'))
   ), g as (
     select pk || '|' || km || '|' || kb as k,
            count(*) filter (where d <= 200) as n200, count(*) as n500,
