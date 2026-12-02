@@ -16,11 +16,14 @@ import { GARGALOS, montarBlocoDesfecho, proximoDiaUtil, type Desfecho, type Garg
 
 export { GARGALOS };
 
-export const COMO_FOI: { id: Desfecho; rotulo: string }[] = [
-  { id: 'falou_com_decisor', rotulo: 'Falei com quem decide' },
-  { id: 'decisor_ausente', rotulo: 'Quem decide não estava' },
-  { id: 'sem_interesse', rotulo: 'Não quis conversar' },
-  { id: 'estabelecimento_fechado', rotulo: 'Estava fechado' },
+/* "ME BARRARAM" (02/12/26, handoff App Field 3.4 D). É o mesmo desfecho que se chamava "Não quis conversar": o
+   valor gravado continua 'sem_interesse' (é o que o banco e o Cockpit leem); muda o nome e o que vem depois.
+   Cada resposta ganhou a linha de baixo do desenho. */
+export const COMO_FOI: { id: Desfecho; rotulo: string; sub?: string }[] = [
+  { id: 'falou_com_decisor', rotulo: 'Falei com quem decide', sub: 'dono, sócio ou gerente' },
+  { id: 'decisor_ausente', rotulo: 'Quem decide não estava', sub: 'falei com outra pessoa' },
+  { id: 'estabelecimento_fechado', rotulo: 'Estava fechado', sub: 'porta fechada agora' },
+  { id: 'sem_interesse', rotulo: 'Me barraram', sub: 'não deixaram chegar' },
 ];
 
 /* 'apresentei' (14/10/26, handoff "app menos tela"): a demo foi feita na hora. Não existe em
@@ -101,6 +104,16 @@ export function dataDaVolta(hoje: string, dias: number): string {
 const LIGAR_LUGAR: OpcaoAgora = { id: 'ligar_amanha', rotulo: 'Tentar por telefone', proximo: 'ligar_amanha', sub: 'ligar amanhã para o lugar' };
 const RECICLAR_TERCEIRA: OpcaoAgora = { id: 'reciclagem', rotulo: 'Mandar para Reciclagem', proximo: 'reciclagem', sub: 'volta numa data' };
 const MAIS_UMA: OpcaoAgora = { id: 'voltar7', rotulo: 'Mais uma visita', proximo: 'voltar7', sub: 'escolha o dia' };
+/* ME BARRARAM: tentar de novo ou deixar para depois (Reciclagem, com o motivo já escrito). */
+const TENTAR_DE_NOVO: OpcaoAgora = { id: 'voltar7', rotulo: 'Tentar de novo em outro horário', proximo: 'voltar7', sub: 'escolha o dia' };
+const DEIXAR_PARA_DEPOIS: OpcaoAgora = { id: 'reciclagem', rotulo: 'Deixar para depois', proximo: 'reciclagem', sub: 'vai para Reciclagem' };
+export const MOTIVO_RECICLAGEM_BARRADO = 'Barrado na porta';
+/* FECHOU DE VEZ (handoff 3.4 C): o lugar não existe mais. Vai para Perdido. O desenho pede um motivo novo no
+   HubSpot ("Estabelecimento fechou"); o Julyan decidiu não mexer na configuração: grava "Outros", com o texto. */
+export const ID_FECHOU_DE_VEZ = 'fechou_de_vez';
+export const TEXTO_FECHOU_DE_VEZ = 'Estabelecimento fechou';
+const FECHOU_DE_VEZ: OpcaoAgora = { id: ID_FECHOU_DE_VEZ, rotulo: 'Fechou de vez', proximo: 'sem_interesse', sub: 'vai para Perdido · sai do mapa' };
+export const ehFechouDeVez = (f: Pick<Ficha, 'comoFoi' | 'proximo'>): boolean => f.comoFoi === 'estabelecimento_fechado' && f.proximo === 'sem_interesse';
 const FECHOU: OpcaoAgora = { id: 'fechou', rotulo: 'Fechou', proximo: 'fechou', sub: 'emitir a cobrança' };
 const NEGOCIANDO: OpcaoAgora = { id: 'negociando', rotulo: 'Negociando o preço', proximo: 'negociando', sub: 'vai a Negociação' };
 const RETORNO: OpcaoAgora = { id: 'retorno', rotulo: 'Vai pensar', proximo: 'retorno', sub: 'retorno no dia que escolher' };
@@ -128,8 +141,8 @@ export function opcoesAgora(comoFoi: Desfecho | null, etapa: string | null = nul
       if (etapa === ETAPA.onboarding || etapa === ETAPA.ganho) return [JA_CLIENTE, VOLTAR7, LIGAR];
       return [APRESENTEI, REUNIAO_HOJE, ...REUNIOES, VOLTAR7, LIGAR, ...rec, SEM];
     case 'decisor_ausente': return [{ id: 'voltar_horario', rotulo: 'Voltar no horário do dono', proximo: 'voltar_horario' }, VOLTAR7, LIGAR, ...rec, ...(fora ? [] : [SEM])];
-    case 'sem_interesse': return [VOLTAR7, LIGAR, ...rec, ...(fora ? [] : [SEM])];
-    case 'estabelecimento_fechado': return [{ id: 'voltar_amanha', rotulo: 'Voltar amanhã', proximo: 'voltar_amanha' }, VOLTAR7, LIGAR];
+    case 'sem_interesse': return [TENTAR_DE_NOVO, LIGAR, ...(fora ? [] : [DEIXAR_PARA_DEPOIS, SEM])];
+    case 'estabelecimento_fechado': return [{ id: 'voltar_amanha', rotulo: 'Voltar amanhã', proximo: 'voltar_amanha' }, VOLTAR7, LIGAR, ...(fora ? [] : [FECHOU_DE_VEZ])];
     default: return [];
   }
 }
@@ -460,6 +473,22 @@ export function faltaNoProximo(f: Ficha): string | null {
   if (f.proximo === 'reciclagem' && !f.voltaReciclagem) return 'quando volta';
   if (f.proximo === 'reciclagem' && !f.motivoReciclagem.trim()) return 'o motivo';
   return null;
+}
+
+/* AS DUAS REGRAS QUE AVISAM (02/12/26). O desenho trava: "Perdido só depois de falar com quem decide" e "Quem
+   decide é obrigatório quando você falou com ele". O Julyan: "aviso, não trava". A ficha salva do mesmo jeito; o
+   aviso aparece na hora da escolha, em amarelo. "Fechou de vez" é a exceção da própria regra: o lugar acabou.
+     jaFalou          alguma ficha anterior deste lugar falou com quem decide
+     decisorConhecido o negócio já tem o nome de quem decide */
+export function avisosDeRegra(f: Ficha, ctx: { jaFalou: boolean; decisorConhecido: boolean }): string[] {
+  const out: string[] = [];
+  if (f.comoFoi === 'falou_com_decisor' && !f.decisor.trim() && !ctx.decisorConhecido) {
+    out.push('Falta o nome de quem decide. Sem ele, a próxima visita começa do zero. Dá para salvar assim mesmo.');
+  }
+  if (f.proximo === 'sem_interesse' && f.comoFoi !== 'falou_com_decisor' && !ctx.jaFalou && !ehFechouDeVez(f)) {
+    out.push('Você ainda não falou com quem decide. O combinado é voltar ou mandar para Reciclagem: Perdido é para quando quem decide disse não. Dá para salvar assim mesmo.');
+  }
+  return out;
 }
 
 /** ONDE está o que falta, na ordem da tela: o botão "Falta …" rola até lá (handoff 3.2). */

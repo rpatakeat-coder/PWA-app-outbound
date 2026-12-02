@@ -62,9 +62,9 @@ import { aoMudarOPlano } from '../utils/planoDoPino';
 import { lerSemanaDoPlano, type DiaDoPlano } from '../utils/semanaDoPlano';
 import {
   COMO_FOI_FILA, DIAS_FILA, MOTIVOS_SEM_INTERESSE, dataDoChip, diaCurto, diasSugeridos, fraseDaVolta, notaDaFila,
-  pedidoDaVolta, rotuloComoFoi, textoDoSalvar, type ComoFoiFila,
+  pedidoDaReciclagem, pedidoDaVolta, rotuloComoFoi, textoDoSalvar, type ComoFoiFila, type DestinoSemInteresse,
 } from '../utils/registroDaFila';
-import { AJUDA_MOTIVO, MOTIVOS_QUE_EXIGEM_TEXTO, rotuloDoMotivo } from '../utils/fichaDeRua';
+import { AJUDA_MOTIVO, MOTIVOS_QUE_EXIGEM_TEXTO, MOTIVOS_RECICLAGEM, VOLTAS_RECICLAGEM, dataDaVolta, rotuloDoMotivo } from '../utils/fichaDeRua';
 import { oQueFazer } from '../utils/textoDaTarefa';
 
 // ---- o que o servidor devolve: em ../utils/dadosDaFila (auditoria 02/11/26: a tela carrega sob demanda) ----
@@ -93,6 +93,7 @@ const ETAPA: Record<string, { rotulo: string; cor: string }> = {
   '1395880473': { rotulo: 'Ag. Pagamento', cor: '#1E9E7B' },
 };
 const PERDIDO = '1396006164';
+const RECICLAGEM = '1398311191';
 /* as etapas na ordem e com o nome do Cockpit (GV2.ETAPA_IDS e PLV3.etapa): 0 Prospecção … 5 Ag. Pagamento */
 const ETAPA_IDS = ['1395880469', '1396005401', '1395880470', '1395880471', '1395880472', '1395880473'];
 const ETAPA_COCKPIT = ['Prospecção', 'Visita', 'Conversa com Decisor', 'Demo/Proposta', 'Negociação', 'Ag. Pagamento'];
@@ -135,7 +136,7 @@ function useFeitas(hoje: string) {
 }
 
 // ---- registro dentro do card (toques 2 e 3) ---------------------------------------------
-type DadosRegistro = { comoFoi: ComoFoiFila; volta: string | null; motivo: string | null; detalhe: string };
+type DadosRegistro = { comoFoi: ComoFoiFila; volta: string | null; motivo: string | null; detalhe: string; reciclagem?: { motivo: string } | null };
 
 function RegistroInline({ item, hoje, feriados, grande = false, discouEm, aoSalvar, aoSair, inicial = null }: {
   item: CardDaFila; hoje: string; feriados: string[]; grande?: boolean; discouEm: string | null;
@@ -150,6 +151,11 @@ function RegistroInline({ item, hoje, feriados, grande = false, discouEm, aoSalv
   const [motivo, setMotivo] = useState<string | null>(null);
   const [detalhe, setDetalhe] = useState('');
   const [confirmar, setConfirmar] = useState(false);
+  /* sem interesse: agora não (Reciclagem) ou não vai comprar (Perdido). 02/12/26 */
+  const [destino, setDestino] = useState<DestinoSemInteresse | null>(null);
+  const [diasRec, setDiasRec] = useState<number>(30);
+  const [motivoRec, setMotivoRec] = useState('');
+  const [outroMotivoRec, setOutroMotivoRec] = useState(false);
   const algoMarcado = !!comoFoi;
   // O X do card e o verbo de outro card perguntam aqui se podem fechar (avisa, nunca trava).
   const marcadoRef = useRef(false);
@@ -159,13 +165,15 @@ function RegistroInline({ item, hoje, feriados, grande = false, discouEm, aoSalv
     pedidoDeSaidaAtual = fn;
     return () => { if (pedidoDeSaidaAtual === fn) pedidoDeSaidaAtual = null; };
   }, []);
-  const salvar = textoDoSalvar({ comoFoi, volta, outroDia, motivo, detalhe });
+  const voltaRec = destino === 'reciclagem' ? dataDaVolta(hoje, diasRec) : null;
+  const salvar = textoDoSalvar({ comoFoi, volta: comoFoi === 'sem_interesse' ? voltaRec : volta, outroDia, motivo, detalhe, destino: comoFoi === 'sem_interesse' ? destino : undefined, motivoRec });
   const alturaChip = grande ? 52 : 44;
 
   const escolherComoFoi = (c: ComoFoiFila) => {
     setComoFoi(c); setConfirmar(false);
     const sug = diasSugeridos(c);
     setOutroDia(false); setMotivo(null); setDetalhe('');
+    setDestino(null); setDiasRec(30); setMotivoRec(''); setOutroMotivoRec(false);
     if (sug) { setDias(sug); setVolta(dataDoChip(hoje, sug, feriados)); } else { setDias(null); setVolta(null); }
   };
   const chip = (chave: string, rotulo: string, ativo: boolean, aoTocar: () => void, largo = false) => (
@@ -199,7 +207,30 @@ function RegistroInline({ item, hoje, feriados, grande = false, discouEm, aoSalv
       <Text style={s.rotuloSecao}>COMO FOI?</Text>
       <View style={s.grade2}>{COMO_FOI_FILA.map((c) => chip(c.id, c.rotulo, comoFoi === c.id, () => escolherComoFoi(c.id), true))}</View>
 
-      {comoFoi === 'sem_interesse' ? (
+      {comoFoi === 'sem_interesse' && (
+        <>
+          <Text style={s.rotuloSecao}>E AGORA?</Text>
+          <View style={s.grade2}>
+            {chip('rec', 'Agora não · Reciclagem', destino === 'reciclagem', () => { setDestino('reciclagem'); setConfirmar(false); }, true)}
+            {chip('per', 'Não vai comprar · Perdido', destino === 'perdido', () => { setDestino('perdido'); setConfirmar(false); }, true)}
+          </View>
+        </>
+      )}
+      {comoFoi === 'sem_interesse' && destino === 'reciclagem' ? (
+        <>
+          <Text style={s.rotuloSecao}>QUANDO VOLTA?</Text>
+          <View style={s.linhaChips}>{VOLTAS_RECICLAGEM.map((d) => chip('v' + d, `${d} dias`, diasRec === d, () => setDiasRec(d)))}</View>
+          <Text style={s.rotuloSecao}>MOTIVO</Text>
+          <View style={s.linhaChips}>
+            {MOTIVOS_RECICLAGEM.map((m) => chip('mr' + m, m, !outroMotivoRec && motivoRec === m, () => { setOutroMotivoRec(false); setMotivoRec(m); }))}
+            {chip('mr-outro', 'Outro', outroMotivoRec, () => { setOutroMotivoRec(true); setMotivoRec(''); })}
+          </View>
+          {outroMotivoRec && (
+            <TextInput value={motivoRec} onChangeText={setMotivoRec} placeholder="Qual o motivo?" placeholderTextColor="var(--text-faint)" style={s.campoTexto} maxLength={120} />
+          )}
+          <Text style={s.ajuda}>{`O negócio vai para Reciclagem e volta em ${voltaRec ? diaCurto(voltaRec) : ''}, com o passo "Retomar contato".`}</Text>
+        </>
+      ) : comoFoi === 'sem_interesse' && destino === null ? null : comoFoi === 'sem_interesse' ? (
         <>
           <Text style={s.rotuloSecao}>MOTIVO</Text>
           <View style={s.linhaChips}>{MOTIVOS_SEM_INTERESSE.map((m) => chip(m, rotuloDoMotivo(m), motivo === m, () => setMotivo(m)))}</View>
@@ -264,7 +295,7 @@ function RegistroInline({ item, hoje, feriados, grande = false, discouEm, aoSalv
         </>
       ) : null}
 
-      <Pressable accessibilityRole="button" disabled={!salvar.pode} onPress={() => comoFoi && aoSalvar({ comoFoi, volta, motivo, detalhe })}
+      <Pressable accessibilityRole="button" disabled={!salvar.pode} onPress={() => comoFoi && aoSalvar(comoFoi === 'sem_interesse' && destino === 'reciclagem' ? { comoFoi, volta: voltaRec, motivo: null, detalhe: '', reciclagem: { motivo: motivoRec.trim() } } : { comoFoi, volta, motivo, detalhe })}
         style={[s.salvar, { minHeight: grande ? 56 : 50 }, !salvar.pode && s.salvarFalta]}>
         <Text style={[s.salvarTexto, !salvar.pode && s.salvarFaltaTexto]}>{salvar.texto}</Text>
       </Pressable>
@@ -559,14 +590,17 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
     }
     if (d.comoFoi === 'sem_interesse') {
       setRecemFeita(acaoId);
-      somar({ id: null, acaoId, estado: 'pendente', dealId: i.dealId, hora, negocio: i.negocio, resultado: `Sem interesse · ${d.motivo}`, volta: null, perdido: d.motivo },
+      /* agora não = Reciclagem, com volta e passo; não vai comprar = Perdido (02/12/26) */
+      const rec = d.reciclagem && d.volta ? { motivo: d.reciclagem.motivo, volta: d.volta } : null;
+      const destinoTxt = rec ? 'Reciclagem' : 'Perdido';
+      somar({ id: null, acaoId, estado: 'pendente', dealId: i.dealId, hora, negocio: i.negocio, resultado: rec ? `Agora não · ${rec.motivo}` : `Sem interesse · ${d.motivo}`, volta: rec ? rec.volta : null, perdido: rec ? null : d.motivo },
         { etapaAnterior: i.etapaId, tarefaId: i.tarefaId ?? null, origem: origemDe(i, canal), secao: secaoDoFeito(i) });
-      const corpo = { op: 'mudar-etapa', dealId: i.dealId, novaEtapa: PERDIDO,
+      const corpo = rec ? { op: 'mudar-etapa', dealId: i.dealId, novaEtapa: RECICLAGEM, propriedades: {} } : { op: 'mudar-etapa', dealId: i.dealId, novaEtapa: PERDIDO,
         // "O que pesou" vai sempre que escrito (14/10/26), não só no Outros
         propriedades: { motivo_do_perdido: d.motivo, ...(d.detalhe.trim() ? { observacao__desqualificado: d.detalhe.trim().slice(0, 200) } : {}) } };
-      const pedido: PedidoDaAba = { op: 'perdido', corpo, feitaAcaoId: acaoId,
+      const pedido: PedidoDaAba = { op: 'perdido', corpo, feitaAcaoId: acaoId, ...(rec ? { antes: pedidoDaReciclagem({ dealId: i.dealId, volta: rec.volta, motivo: rec.motivo }) } : {}),
         contato: { canal, acaoId, clientId: i.clientId, dealId: i.dealId, ownerId, resultado: 'sem_interesse', em } };
-      const rotulo = `Perdido · ${i.negocio}`;
+      const rotulo = `${destinoTxt} · ${i.negocio}`;
       let desfeito = false;
       const timer = setTimeout(async () => {
         naJanela.delete(acaoId);
@@ -581,7 +615,7 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
             return;
           }
           mostrar(i.dealId); tirar(i.dealId);
-          Toast.mostrar(ehRecusa(e) ? `Não foi para Perdido: ${(e as Error).message}` : 'Não consegui mover para Perdido. Tente de novo.', 'erro');
+          Toast.mostrar(ehRecusa(e) ? `Não foi para ${destinoTxt}: ${(e as Error).message}` : `Não consegui mover para ${destinoTxt}. Tente de novo.`, 'erro');
         }
       }, 5000);
       naJanela.set(acaoId, { timer, rotulo, pedido });
@@ -590,7 +624,7 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
         desfeito = true; clearTimeout(timer); naJanela.delete(acaoId); mostrar(i.dealId); tirar(i.dealId); semSaida(i.dealId);
       };
       sairComDesfazer(i.dealId, desfazerPerdido);
-      Toast.mostrar(`Feito · ${i.negocio} · foi para Perdido`, 'ok', { rotulo: 'Desfazer', onPress: desfazerPerdido });
+      Toast.mostrar(rec ? `Feito · ${i.negocio} · foi para Reciclagem, volta ${diaCurto(rec.volta)}` : `Feito · ${i.negocio} · foi para Perdido`, 'ok', { rotulo: 'Desfazer', onPress: desfazerPerdido });
       return;
     }
     const volta = d.volta!;

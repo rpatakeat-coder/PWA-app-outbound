@@ -7,7 +7,7 @@
 // obrigatório, e pedir o nome do lugar para "Bar do Zé".
 import {
   opcoesAgora, HORARIOS, ondeFalta, dataDaVolta,
-  ETAPA, FICHA_VAZIA, etapaSugerida, faltandoParaEtapa, montarPropriedades, movimentoPermitido, notaDaVisita,
+  ETAPA, FICHA_VAZIA, COMO_FOI, ID_FECHOU_DE_VEZ, TEXTO_FECHOU_DE_VEZ, avisosDeRegra, ehFechouDeVez, etapaSugerida, faltandoParaEtapa, montarPropriedades, movimentoPermitido, notaDaVisita,
   pareceNomeDePessoa, proximoPassoDaFicha, rotuloSalvar, faltaNoProximo, proximoDiaUtil, type Ficha,
   degrausDaFicha, escadaAte, horaLivre, valorValido, normalizarCelular,
   GARGALO_OUTRA, HORARIO_OUTRO, MOTIVOS_PERDIDO, dorDaFicha, horarioDaFicha, horarioParaHubspot, pedeHorarioDoDono, papelDaFicha, papelParaHubspot, rotuloDoHorario, rotuloDoMotivo, tipoDaFicha,
@@ -92,7 +92,23 @@ ok(!Object.keys(montarPropriedades(ETAPA.perdido, { motivo_do_perdido: 'Preço' 
 
 // ---- v4.1: "E agora?" depende do "Como foi?" ----
 ok(opcoesAgora('decisor_ausente')[0].proximo === 'voltar_horario', 'quem decide não estava: primeira opção é voltar no horário do dono');
-ok(!opcoesAgora('estabelecimento_fechado').some((o) => o.proximo === 'sem_interesse'), 'estava fechado: não oferece sem interesse');
+/* 02/12/26 (pacote do design, 2ª leva) */
+{
+  const fech = opcoesAgora('estabelecimento_fechado');
+  ok(fech.filter((o) => o.proximo === 'sem_interesse').length === 1 && fech[fech.length - 1].id === ID_FECHOU_DE_VEZ && fech[fech.length - 1].rotulo === 'Fechou de vez', 'estava fechado: a única saída para Perdido é "Fechou de vez", por último');
+  ok(!opcoesAgora('estabelecimento_fechado', ETAPA.ganho).some((o) => o.id === ID_FECHOU_DE_VEZ), 'cliente ganho: "Fechou de vez" não aparece (não leva negócio ganho a Perdido)');
+  ok(COMO_FOI.find((c) => c.id === 'sem_interesse')?.rotulo === 'Me barraram' && COMO_FOI.every((c) => !!c.sub), '"Me barraram" é o nome do desfecho sem_interesse, e toda resposta tem a linha de baixo');
+  const barr = opcoesAgora('sem_interesse');
+  ok(barr[0].rotulo === 'Tentar de novo em outro horário' && barr[0].proximo === 'voltar7' && barr.some((o) => o.rotulo === 'Deixar para depois' && o.proximo === 'reciclagem'), 'me barraram: tentar de novo (volta com dia) ou deixar para depois (Reciclagem)');
+  ok(ehFechouDeVez(F({ comoFoi: 'estabelecimento_fechado', proximo: 'sem_interesse' })) && !ehFechouDeVez(F({ comoFoi: 'sem_interesse', proximo: 'sem_interesse' })), 'fechou de vez = estava fechado + perdido');
+  const ctx = { jaFalou: false, decisorConhecido: false };
+  ok(avisosDeRegra(F({ comoFoi: 'decisor_ausente', proximo: 'sem_interesse' }), ctx).length === 1 && /ainda não falou com quem decide/.test(avisosDeRegra(F({ comoFoi: 'decisor_ausente', proximo: 'sem_interesse' }), ctx)[0]), 'perdido sem ter falado com quem decide: avisa');
+  ok(avisosDeRegra(F({ comoFoi: 'decisor_ausente', proximo: 'sem_interesse' }), { jaFalou: true, decisorConhecido: false }).length === 0, 'já falou com quem decide numa visita anterior: sem aviso');
+  ok(avisosDeRegra(F({ comoFoi: 'estabelecimento_fechado', proximo: 'sem_interesse' }), ctx).length === 0, 'fechou de vez é a exceção: sem aviso');
+  ok(avisosDeRegra(F({ comoFoi: 'falou_com_decisor', proximo: 'voltar7' }), ctx).length === 1 && /nome de quem decide/.test(avisosDeRegra(F({ comoFoi: 'falou_com_decisor', proximo: 'voltar7' }), ctx)[0]), 'falou com quem decide sem dizer o nome: avisa');
+  ok(avisosDeRegra(F({ comoFoi: 'falou_com_decisor', decisor: 'Carlos' }), ctx).length === 0 && avisosDeRegra(F({ comoFoi: 'falou_com_decisor' }), { jaFalou: false, decisorConhecido: true }).length === 0, 'com o nome na ficha ou no negócio: sem aviso');
+  ok(rotuloSalvar(F({ comoFoi: 'decisor_ausente', proximo: 'sem_interesse', motivoPerdido: 'Preço' })).pode && rotuloSalvar(F({ comoFoi: 'estabelecimento_fechado', proximo: 'sem_interesse', motivoPerdido: 'Outros', motivoTexto: TEXTO_FECHOU_DE_VEZ })).pode, 'os avisos não travam: a ficha salva; "Fechou de vez" já vem com o motivo e o texto');
+}
 ok(opcoesAgora('falou_com_decisor').filter((o) => o.proximo === 'reuniao').map((o) => o.dias).join() === '0,1,3,5', 'falou com quem decide: reunião hoje e em 1, 3 e 5 dias úteis');
 ok(opcoesAgora(null).length === 0, 'sem desfecho: nenhuma opção');
 {

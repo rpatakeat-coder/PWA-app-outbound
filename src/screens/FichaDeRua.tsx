@@ -30,6 +30,7 @@ import {
   PROXIMOS_PARA_NEGOCIACAO, degrausDaFicha, dorDaFicha, ehVolta, escadaAte, etapaSugerida, horaLivre, horarioDaFicha, horarioParaHubspot, notaDaVisita, pedeHorarioDoDono, opcoesAgora, papelDaFicha, papelParaHubspot,
   proximoDiaUtil, proximoPassoDaFicha, rotuloSalvar, valorValido,
   MOTIVOS_RECICLAGEM, MOTIVO_RECICLAGEM_TERCEIRA, VOLTAS_RECICLAGEM, dataDaVolta, ondeFalta,
+  ID_FECHOU_DE_VEZ, MOTIVO_RECICLAGEM_BARRADO, TEXTO_FECHOU_DE_VEZ, avisosDeRegra,
   type Ficha, type OndeFalta,
 } from '../utils/fichaDeRua';
 import { STAGE_COLOR_BY_ID } from '../constants/stages';
@@ -329,6 +330,8 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
     && !!sabido?.carregado && !sabido.jaFalou;
   /* "Sem retorno" só depois de 3 tentativas em dias diferentes (handoff 3.6): a regra vira trava visível */
   const semRetornoLiberado = visitas >= 3;
+  /* os dois avisos de regra (02/12/26): aparecem, não travam */
+  const regras = sabido?.carregado ? avisosDeRegra(fEf, { jaFalou: !!sabido.jaFalou, decisorConhecido: !!sabido.decisor }) : [];
   const passoPrevisto = proximoPassoDaFicha(fEf, hoje);
   /* Completar agora: quem decide, celular, dor e sistema — "N de 4 já sabidos" */
   const sabidos = [decisorEf, celularEf, dorEf, sistemaEf].filter(Boolean).length;
@@ -867,7 +870,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                 ) : (
                   <View {...marca('comoFoi')} style={[s.secaoBloco, destaque === 'comoFoi' && s.destaque]}>
                     <Text style={s.secao}>1 · COMO FOI?</Text>
-                    <View style={s.grade}>{COMO_FOI.map((c) => opcaoGrade(c.id, rotuloDe(c.id, c.rotulo), false, () => escolherComoFoi(c.id)))}</View>
+                    <View style={s.grade}>{COMO_FOI.map((c) => opcaoGrade(c.id, rotuloDe(c.id, c.rotulo), false, () => escolherComoFoi(c.id), c.sub))}</View>
                   </View>
                 )}
 
@@ -894,12 +897,15 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                         setOutroMotivoRec(false);
                         if (o.proximo === 'apresentei' || PROXIMOS_PARA_NEGOCIACAO.includes(o.proximo)) set({ plano: f.plano || sabido?.plano || '', mrr: f.mrr || sabido?.mrr || '' });
                         set({
-                          proximo: o.proximo, diasReuniao: o.dias ?? null, horaReuniao: null, motivoPerdido: o.proximo === 'sem_interesse' ? f.motivoPerdido : null,
+                          /* "Fechou de vez" já diz o motivo: Outros, com o texto (o HubSpot não tem "Estabelecimento fechou") */
+                          proximo: o.proximo, diasReuniao: o.dias ?? null, horaReuniao: null,
+                          motivoPerdido: o.id === ID_FECHOU_DE_VEZ ? 'Outros' : o.proximo === 'sem_interesse' ? (f.motivoPerdido === 'Outros' && f.motivoTexto === TEXTO_FECHOU_DE_VEZ ? null : f.motivoPerdido) : null,
+                          ...(o.id === ID_FECHOU_DE_VEZ ? { motivoTexto: TEXTO_FECHOU_DE_VEZ } : f.motivoTexto === TEXTO_FECHOU_DE_VEZ ? { motivoTexto: '' } : {}),
                           /* "Voltar amanhã" já diz o dia; as outras voltas esperam o executivo escolher */
                           dataVolta: o.proximo === 'voltar_amanha' ? proximoDiaUtil(hoje, 1) : (ehVolta(o.proximo) ? f.dataVolta : null),
                           /* Reciclagem: 30 dias já vem marcado; na terceira visita o motivo também */
                           voltaReciclagem: o.proximo === 'reciclagem' ? (f.voltaReciclagem ?? 30) : null,
-                          motivoReciclagem: o.proximo === 'reciclagem' ? (f.motivoReciclagem || (terceira ? MOTIVO_RECICLAGEM_TERCEIRA : '')) : '',
+                          motivoReciclagem: o.proximo === 'reciclagem' ? (f.motivoReciclagem || (terceira ? MOTIVO_RECICLAGEM_TERCEIRA : f.comoFoi === 'sem_interesse' ? MOTIVO_RECICLAGEM_BARRADO : '')) : '',
                         });
                         if (o.proximo === 'voltar_amanha') setOutraDataVolta(false);
                       }, o.sub))}
@@ -997,6 +1003,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                     </Text>
                   </>
                 )}
+                {regras.map((t) => <Text key={t} style={s.aviso} accessibilityLiveRegion="polite">{t}</Text>)}
                 {f.proximo === 'sem_interesse' && (
                   <View {...marca('motivo')} style={[s.secaoBloco, (destaque === 'motivo' || destaque === 'texto') && s.destaque]}>
                     <Text style={s.secao}>MOTIVO DA PERDA</Text>

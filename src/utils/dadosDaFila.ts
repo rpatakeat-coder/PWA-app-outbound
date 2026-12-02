@@ -52,11 +52,14 @@ const hojeBRT = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 
    na janela vai para a fila no pagehide, como o concluirComDesfazer. Registrado no carregamento
    do módulo (o App.tsx importa este módulo de forma estática): sobe mesmo se a aba não abrir. */
 export type PedidoDaAba =
-  | { op: 'perdido'; corpo: Record<string, unknown>; feitaAcaoId: string; contato: Contato }
+  /* `antes` (02/12/26): a Reciclagem pela aba Hoje cria o próximo passo ("Retomar contato") ANTES de mudar a
+     etapa. Nessa ordem, se a etapa falhar e a fila repetir, o passo é só substituído (um negócio, um passo). */
+  | { op: 'perdido'; corpo: Record<string, unknown>; feitaAcaoId: string; contato: Contato; antes?: Record<string, unknown> }
   | { op: 'adiar'; tarefaId: string | null; amanha: string; corpo: Record<string, unknown> | null };
 
 export async function enviarDaAba(p: PedidoDaAba): Promise<void> {
   if (p.op === 'perdido') {
+    if (p.antes) await negocioAcao(p.antes);
     await negocioAcao(p.corpo);
     void gravarContato(p.contato);
     await marcarGravada(p.feitaAcaoId, {});

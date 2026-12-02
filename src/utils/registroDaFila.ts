@@ -68,8 +68,24 @@ export function pedidoDaVolta(o: { dealId: string; volta: string; pessoa: string
 }
 
 /** O que o botão Salvar diz enquanto falta algo — nunca fica cinza calado. */
-export function textoDoSalvar(o: { comoFoi: ComoFoiFila | null; volta: string | null; outroDia: boolean; motivo: string | null; detalhe: string }): { pode: boolean; texto: string } {
+/* "SEM INTERESSE" TEM DUAS SAÍDAS TAMBÉM NA ABA HOJE (02/12/26, handoff App Field): "agora não" vai para Reciclagem
+   com a data de volta e o motivo; "não vai comprar" vai para Perdido. Antes só existia o Perdido aqui, e quem
+   pedia para voltar em janeiro era perdido por telefone. `destino` nulo = ainda não escolheu. */
+export type DestinoSemInteresse = 'reciclagem' | 'perdido';
+export function pedidoDaReciclagem(o: { dealId: string; volta: string; motivo: string }) {
+  return {
+    op: 'nota', tipoAcao: 'proximo-passo', dealId: o.dealId, data: o.volta, tipo: 'follow-up',
+    texto: `Retomar contato · reciclagem · ${o.motivo.trim().slice(0, 120)}`,
+  } as const;
+}
+export function textoDoSalvar(o: { comoFoi: ComoFoiFila | null; volta: string | null; outroDia: boolean; motivo: string | null; detalhe: string; destino?: DestinoSemInteresse | null; motivoRec?: string }): { pode: boolean; texto: string } {
   if (!o.comoFoi) return { pode: false, texto: 'Marque como foi' };
+  if (o.comoFoi === 'sem_interesse' && o.destino === null) return { pode: false, texto: 'Agora não, ou não vai comprar?' };
+  if (o.comoFoi === 'sem_interesse' && o.destino === 'reciclagem') {
+    if (!o.volta) return { pode: false, texto: 'Escolha quando volta' };
+    if (!(o.motivoRec ?? '').trim()) return { pode: false, texto: 'Escolha o motivo' };
+    return { pode: true, texto: 'Salvar' };
+  }
   if (o.comoFoi === 'sem_interesse') {
     if (!o.motivo) return { pode: false, texto: 'Escolha o motivo' };
     if (MOTIVOS_QUE_EXIGEM_TEXTO.includes(o.motivo) && !o.detalhe.trim()) return { pode: false, texto: 'Escreva o que pesou' };
