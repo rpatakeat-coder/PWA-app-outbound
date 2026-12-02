@@ -261,6 +261,7 @@ const LINK_FORA = { takeatos: 'https://takeatos.vercel.app', hubspot: 'https://a
 const AgendaPC = React.lazy(() => import('./src/screens/AgendaPC'));
 const CamadasAgenda = React.lazy(() => import('./src/screens/AgendaPC').then((m) => ({ default: m.CamadasAgenda })));
 const FichaDeRua = React.lazy(() => import('./src/screens/FichaDeRua'));
+const MeuFunilCelular = React.lazy(() => import('./src/screens/MeuFunilCelular'));
 const MudarEtapaNovo = React.lazy(() => import('./src/screens/MudarEtapaNovo'));
 const ChangeStageModal = React.lazy(() => import('./src/screens/ChangeStageModal').then((m) => ({ default: m.ChangeStageModal })));
 const RotaScreen = React.lazy(() => import('./src/screens/RotaScreen').then((m) => ({ default: m.RotaScreen })));
@@ -5413,6 +5414,8 @@ function MainApp() {
 
   /** "O time na rua · hoje": a folha do gestor, aberta por uma linha do menu do perfil. */
   const [timeNaRua, setTimeNaRua] = useState(false);
+  /* Meu funil no celular (02/12/26): a carteira por etapa, pela aba Eu */
+  const [funilAberto, setFunilAberto] = useState(false);
   /* ENTRE PORTAS (espinha do dia 2.7). Nasce quando ele acaba de dar o desfecho: esta de pe na
      rua e ainda nao andou, que e o melhor momento do dia para dois minutos de telefone. O
      "Depois" esconde por 30 min — adia, nao cancela. */
@@ -9242,6 +9245,7 @@ function MainApp() {
              segue existindo para a foto do perfil. "Recém-abertos da semana" volta ao MAPA na
              lente certa, em vez de abrir mais uma tela — o executivo quer ver onde eles estão. */
           linhas={isViewer ? [] : [
+            { chave: 'funil', rotulo: 'Meu funil', sub: 'seus negócios por etapa e o próximo passo de cada um', aoTocar: () => setFunilAberto(true) },
             { chave: 'agenda', rotulo: 'Planejar a semana', sub: 'a agenda da semana inteira', aoTocar: () => setTab('agenda') },
             { chave: 'playbook', rotulo: 'Playbook', sub: 'a biblioteca, com busca', aoTocar: () => setTab('playbook') },
             { chave: 'novos', rotulo: 'Recém-abertos da semana', sub: contadorDaSemana?.texto ?? null, aoTocar: () => { setLente('novos'); setTab('map'); } },
@@ -10717,6 +10721,11 @@ function MainApp() {
             }
           }}
         />
+        </React.Suspense>
+      )}
+      {funilAberto && (
+        <React.Suspense fallback={null}>
+          <MeuFunilCelular visivel={funilAberto} aoFechar={() => setFunilAberto(false)} aoAbrirLead={(id) => { setTab('map'); void openClientById(id); }} />
         </React.Suspense>
       )}
       {relacionamentoPendente && (

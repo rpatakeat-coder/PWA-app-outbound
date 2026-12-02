@@ -382,7 +382,9 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
   const porChave = (k: string) => linhas.find((l) => l.chave === k) ?? null;
   const ATALHOS = ['agenda', 'playbook', 'novos'];
   const atalhos = ATALHOS.map(porChave).filter((l): l is NonNullable<typeof l> => !!l);
-  const mais = linhas.filter((l) => !ATALHOS.includes(l.chave));
+  /* MEU FUNIL (02/12/26): tem linha própria, larga, acima dos atalhos. Dentro do "Mais" ninguém acharia. */
+  const funil = porChave('funil');
+  const mais = linhas.filter((l) => !ATALHOS.includes(l.chave) && l.chave !== 'funil');
   const nomeEu = (perfil?.nome || Qd.pessoa.nome || '').trim();
   const rampa = Qd.pessoa.fase === 'novato';
   const R = Qd.carreira?.rampa ?? null;
@@ -456,7 +458,17 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
   );
 
   const subAtalho = (k: string, sub: string | null | undefined) => (k === 'playbook' && !PB.fora ? `nível ${PB.nivel}${PB.proximo ? ` · próximo: ${PB.proximo}` : ''}` : sub ?? '');
-  const tiles = atalhos.length > 0 && (
+  const tiles = (atalhos.length > 0 || !!funil) && (
+    <>
+    {!!funil && (
+      <Pressable accessibilityRole="button" accessibilityLabel={funil.rotulo} onPress={funil.aoTocar} style={[st.atalho, st.atalhoLargo]}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={st.atalhoT} numberOfLines={1}>{funil.rotulo}</Text>
+          <Text style={st.mini2} numberOfLines={1}>{funil.sub ?? ''}</Text>
+        </View>
+        <Text style={st.atalhoSeta}>›</Text>
+      </Pressable>
+    )}
     <View style={[st.linha, { gap: 8, alignItems: 'stretch' }]}>
       {atalhos.map((l) => (
         <Pressable key={l.chave} accessibilityRole="button" accessibilityLabel={l.rotulo} onPress={l.aoTocar} style={st.atalho}>
@@ -465,6 +477,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
         </Pressable>
       ))}
     </View>
+    </>
   );
 
   const S0 = Qd.sequencias;
@@ -657,6 +670,8 @@ const st = StyleSheet.create({
   tileV: { fontSize: 22, lineHeight: 28, fontWeight: '900', fontVariant: ['tabular-nums'] },
   atalho: { flex: 1, minWidth: 0, minHeight: 64, padding: 10, gap: 2, borderRadius: 14, backgroundColor: 'var(--surface)', borderWidth: 1, borderColor: 'var(--border)', justifyContent: 'space-between' },
   atalhoT: { fontSize: 13, lineHeight: 17, fontWeight: '800', color: 'var(--text)' },
+  atalhoLargo: { flex: 0, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56 },
+  atalhoSeta: { fontSize: 20, lineHeight: 22, color: 'var(--text-muted)' },
   mini2: { fontSize: 10.5, lineHeight: 14, color: 'var(--text-muted)' },
   jogoLinha: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10 },
   folhaFundo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
