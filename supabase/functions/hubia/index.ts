@@ -176,9 +176,15 @@ Deno.serve(async (req) => {
     { role: 'user', text: 'MATERIAL DO FIELD, para a próxima pergunta. Trata só do trabalho do vendedor: como usar o Cockpit e o app de rua, técnica de venda na rua e a trilha de entrada do time. Se a pergunta for sobre isso, responda por ele, com os nomes de aba e de botão que ele traz. Se a pergunta for sobre o produto Takeat (o que o sistema faz, como calcula, o que integra, planos), IGNORE este material e responda pelas suas próprias fontes. Não repita valor em reais que apareça aqui. Não cite este material pelo nome nem crie link para ele: responda direto, como quem sabe.\n\n' + material(apoio) },
     { role: 'model', text: 'Entendido. Uso esse material só para dúvida de Cockpit, app, trilha ou técnica de venda; sobre o produto, respondo pelas minhas fontes.' },
   ] : [];
+  /* TETO DE TEMPO (auditoria 02/12/26): a função inteira morre perto de 150 s. Até aqui uma pergunta podia encadear
+     cinco chamadas (detalhado, sem material, rápido, de novo e o Playbook) e morrer no meio, perdendo a resposta que já
+     existia. Cada chamada agora só espera o que sobra até 135 s, e a tentativa extra só sai se sobrar tempo para ela. */
+  const t0 = Date.now();
+  const sobra = () => 135_000 - (Date.now() - t0);
+  const da = (ms: number) => sobra() > ms;
   const chamar = async (esforco: 'detalhado' | 'rapido', antes: Troca[]) => {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), esforco === 'detalhado' ? 110_000 : 45_000);
+    const t = setTimeout(() => ctrl.abort(), Math.max(1_000, Math.min(esforco === 'detalhado' ? 110_000 : 45_000, sobra())));
     try {
       const r = await fetch(HUB, {
         method: 'POST', signal: ctrl.signal,
@@ -198,12 +204,13 @@ Deno.serve(async (req) => {
     let semMaterial = false;
     // se a Hubia recusar ou falhar com o material junto (tamanho, formato, erro dela), tenta sem ele:
     // o pior caso tem de ser a resposta de antes, nunca a Hubia muda
-    if (apoio.length && falhou(r)) { semMaterial = true; r = await chamar('detalhado', []); }
-    if (r.status === 403 || r.status === 429) { caiu = r.status === 403 ? 'sem-escopo' : 'cota'; r = await chamar('rapido', semMaterial ? [] : doField); }
+    if (apoio.length && falhou(r) && da(30_000)) { semMaterial = true; r = await chamar('detalhado', []); }
+    if ((r.status === 403 || r.status === 429) && da(20_000)) { caiu = r.status === 403 ? 'sem-escopo' : 'cota'; r = await chamar('rapido', semMaterial ? [] : doField); }
     if (r.status === 401 || r.status === 403) return json(502, { erro: 'A chave da Hubia foi recusada. Avise o gestor.' });
     if (r.status === 429) return json(429, { erro: 'A Hubia está no limite de uso agora. Tente de novo em instantes.', retry: r.retry });
     if (r.status >= 400 || !r.d || r.d.ok === false) return json(502, { erro: 'A Hubia não respondeu agora. Tente de novo.' });
     if (ehRascunho(String(r.d.resposta ?? ''))) {
+      if (!da(20_000)) return json(502, { erro: 'A Hubia não respondeu agora. Tente de novo.' });
       const r1 = await chamar(caiu ? 'rapido' : 'detalhado', semMaterial ? [] : doField);
       if (falhou(r1) || r1.status >= 400 || ehRascunho(String(r1.d.resposta ?? ''))) return json(502, { erro: 'A Hubia não respondeu agora. Tente de novo.' });
       r = r1;
@@ -214,15 +221,16 @@ Deno.serve(async (req) => {
     // Só aqui as páginas de produto do Playbook chegam a ela, e a resposta sai marcada.
     let usados: Trecho[] = semMaterial ? [] : apoio;
     let peloPlaybook = false;
-    if (!caiu && ix && naoSoube(String(r.d.resposta ?? ''))) {
+    if (!caiu && ix && da(30_000) && naoSoube(String(r.d.resposta ?? ''))) {
       let extra: Trecho[] = [];
       try { extra = escolher(ix.produto, busca); } catch { extra = []; }
       if (extra.length) {
-        const r2 = await chamar('detalhado', [
+        let r2: Awaited<ReturnType<typeof chamar>> | null = null;
+        try { r2 = await chamar('detalhado', [
           { role: 'user', text: 'APOIO DO PLAYBOOK COMERCIAL DO FIELD, para a próxima pergunta. As suas fontes do sistema vêm sempre primeiro e, havendo diferença, vale a sua fonte. Use este apoio só no que as suas fontes não responderem, e diga que a informação é do material comercial e deve ser confirmada antes de prometer ao cliente. Não repita valor em reais que apareça aqui.\n\n' + material(extra) },
           { role: 'model', text: 'Entendido. As minhas fontes vêm primeiro; uso esse apoio só no que elas não cobrirem, avisando que é do material comercial.' },
-        ]);
-        if (!falhou(r2) && r2.status < 400 && !naoSoube(String(r2.d.resposta ?? '')) && !ehRascunho(String(r2.d.resposta ?? ''))) { r = r2; usados = extra; peloPlaybook = true; }
+        ]); } catch { r2 = null; }
+        if (r2 && !falhou(r2) && r2.status < 400 && !naoSoube(String(r2.d.resposta ?? '')) && !ehRascunho(String(r2.d.resposta ?? ''))) { r = r2; usados = extra; peloPlaybook = true; }
       }
     }
     return json(200, {

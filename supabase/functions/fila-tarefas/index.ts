@@ -582,6 +582,14 @@ Deno.serve(async (req: Request) => {
     };
   });
 
+  /* A RECICLAGEM DO MEU FUNIL (auditoria 02/12/26): os negócios do dono em Reciclagem que já vieram para a fila
+     pela tarefa de volta. Nenhuma leitura nova: é o que a fila já leu, separado da carteira (que a Lista e o
+     Limpar funil usam só com as etapas abertas). Quem está em Reciclagem sem tarefa não tem data de volta. */
+  const reciclagem = negocios.filter((n) => n.etapaId === '1398311191').map((n) => ({
+    dealId: n.dealId, clientId: n.clientId, negocio: n.nome, etapaId: n.etapaId, mrr: n.mrr,
+    bairro: clientePorDeal.get(n.dealId)?.bairro ?? null, proximoPasso: proximoPorDeal.get(n.dealId) ?? null,
+  }));
+
   /* A FILA DO DIA (0217): quanto está aberto em cada seção, para o % que o gestor vê e o push.
      Os combinados do 1:1 não passam por aqui (vêm do PDI): quem grava essa coluna é o app. */
   {
@@ -605,6 +613,7 @@ Deno.serve(async (req: Request) => {
     itens,
     proximos,
     carteira,
+    reciclagem,
     grupos: ORDEM_GRUPOS.map((g) => ({ id: g, rotulo: ROTULO_GRUPO[g] })),
     mrrEmJogo: itens.reduce((s, i) => s + (i.mrr ?? 0), 0),
     hoje,

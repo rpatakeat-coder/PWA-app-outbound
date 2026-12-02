@@ -29,9 +29,9 @@ export default function MeuFunilCelular({ visivel, aoFechar, aoAbrirLead }: Prop
   const [reciclagemAberta, setReciclagemAberta] = useState(false);
   const hoje = hojeBRT();
   const F = useMemo(() => {
-    const d = fila.data as { carteira?: LinhaDoFunil[]; itens?: Array<{ motivo: string; venceu: boolean; grupo: string; etapaId: string; dealId?: string }> } | undefined;
+    const d = fila.data as { carteira?: LinhaDoFunil[]; reciclagem?: LinhaDoFunil[]; itens?: Array<{ motivo: string; venceu: boolean; grupo: string; etapaId: string; dealId?: string }> } | undefined;
     const sem = new Set(semProximoPassoDaFila(d?.itens ?? []).ids);
-    return montarMeuFunil(d?.carteira ?? [], hoje, sem);
+    return montarMeuFunil((d?.carteira ?? []).concat(d?.reciclagem ?? []), hoje, sem);
   }, [fila.data, hoje]);
   const lendo = fila.isLoading && !fila.data;
   const semCarteira = !lendo && !(fila.data as { carteira?: unknown[] } | undefined)?.carteira;
