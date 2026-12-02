@@ -41,7 +41,8 @@ const FUNCAO = [
   'Sem internet, só o PDV segue funcionando, com a operação local configurada, e sincroniza quando a conexão volta: não prometa a operação inteira sem internet.',
   'A conciliação bancária é por importação de arquivo OFX, não por conexão automática com o banco. O alerta de lucro ou prejuízo por prato em tempo real é do Plano Inovação.',
   'Não informe preço de plano nem de adicional: diga que o valor sai da aba Propostas do Cockpit.',
-  'No começo da conversa pode vir o MATERIAL DO FIELD: trechos do Playbook do Field Sales e do manual do Cockpit e do app. Para dúvida de como vender na rua ou de como usar o Cockpit e o app, responda por ele, com os nomes de aba e de botão que ele traz.',
+  'Sobre o produto Takeat (o que o sistema faz, como calcula, o que integra, em que plano entra), responda pelas suas próprias fontes, que vêm do sistema: elas valem mais que qualquer material de vendas.',
+  'No começo da conversa pode vir o MATERIAL DO FIELD, que trata só do trabalho do vendedor: como usar o Cockpit e o app de rua (nomes de aba e de botão) e técnica de venda na rua. Use-o apenas para isso.',
   'Se não tiver certeza, diga que não sabe e indique confirmar com o líder. Não invente.',
 ].join(' ');
 
@@ -54,7 +55,9 @@ async function indiceDoField(svc: any): Promise<Indice> {
   let doPlaybook: Trecho[] = [];
   try {
     const { data } = await svc.from('cockpit_config').select('conteudo').eq('chave', 'playbook').maybeSingle();
-    doPlaybook = trechosDoPlaybook(data?.conteudo, PISTAS);
+    // só as páginas do ofício do vendedor (as que têm pista); as de produto ficam com a Hubia
+    const paginas = (data?.conteudo?.paginas ?? []).filter((p: any) => PISTAS[String(p?.id ?? '')]);
+    doPlaybook = trechosDoPlaybook({ paginas }, PISTAS);
   } catch { doPlaybook = []; }
   const ix = indexar([...MANUAL, ...doPlaybook]);
   // sem o Playbook a Hubia ainda responde pelo manual; tenta de novo na próxima pergunta
@@ -101,8 +104,8 @@ Deno.serve(async (req) => {
   let apoio: Trecho[] = [];
   try { apoio = escolher(await indiceDoField(svc), pergunta + ' ' + historico.filter((h: any) => h.role === 'user').slice(-1).map((h: any) => h.text).join(' ').slice(0, 300)); } catch { apoio = []; }
   const comMaterial = (usar: boolean) => (usar && apoio.length ? [
-    { role: 'user', text: 'MATERIAL DO FIELD (trechos do Playbook do Field Sales e do manual do Cockpit e do app, escolhidos para a próxima pergunta). Use como fonte principal se responder à pergunta; ignore se não tiver relação. Não repita valor em reais de plano ou adicional que apareça aqui: preço sai da aba Propostas.\n\n' + material(apoio) },
-    { role: 'model', text: 'Entendido. Uso esse material quando ele responder à pergunta.' },
+    { role: 'user', text: 'MATERIAL DO FIELD, para a próxima pergunta. Trata só do trabalho do vendedor: como usar o Cockpit e o app de rua, e técnica de venda na rua. Se a pergunta for sobre isso, responda por ele, com os nomes de aba e de botão que ele traz. Se a pergunta for sobre o produto Takeat (o que o sistema faz, como calcula, o que integra, planos), IGNORE este material e responda pelas suas próprias fontes. Não repita valor em reais que apareça aqui.\n\n' + material(apoio) },
+    { role: 'model', text: 'Entendido. Uso esse material só para dúvida de Cockpit, app ou técnica de venda; sobre o produto, respondo pelas minhas fontes.' },
   ] : []).concat(historico);
   const chamar = async (esforco: 'detalhado' | 'rapido', usarMaterial = true) => {
     const ctrl = new AbortController();

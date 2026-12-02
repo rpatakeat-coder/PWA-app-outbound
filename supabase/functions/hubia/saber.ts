@@ -84,30 +84,33 @@ export function indexar(trechos: Trecho[]): Indice {
   return { trechos, rad, peso };
 }
 
-// Devolve os trechos que mais respondem à pergunta, até `tetoTotal` caracteres.
-// Palavra no título ou nas chaves vale três vezes a palavra no corpo; o manual do Cockpit
-// tem um empurrão, porque é a única fonte que diz onde clicar.
-export function escolher(ix: Indice, pergunta: string, tetoTotal = 5200, maximo = 5): Trecho[] {
+// Devolve os trechos que respondem à pergunta, até `tetoTotal` caracteres, ou NADA.
+//
+// A régua é alta de propósito (02/12/2026): a Hubia responde melhor sozinha sobre o produto, e
+// material que só "parece" com a pergunta atrapalha. Só conta palavra da pergunta que esteja no
+// TÍTULO, nas CHAVES do manual ou na PISTA da página; palavra que aparece só no corpo do texto
+// é coincidência e não escolhe nada. E precisa casar pelo menos duas palavras fortes (uma, se a
+// pergunta só tem uma ou duas).
+export function escolher(ix: Indice, pergunta: string, tetoTotal = 4200, maximo = 4): Trecho[] {
   const q = radicais(pergunta);
   if (!q.length) return [];
+  const precisa = Math.min(2, q.length);
   const pontos = ix.trechos.map((t, i) => {
-    let s = 0, casou = 0;
+    const r = ix.rad[i];
+    let s = 0, fortes = 0;
     for (const k of q) {
       const p = ix.peso.get(k);
       if (!p) continue;
-      const r = ix.rad[i];
-      let v = r.t.has(k) ? 3 * p : r.x.has(k) ? p : 0;
-      // a pista da página soma ao que o trecho já tem: é ela que leva a pergunta ao capítulo certo
-      if (r.p.has(k)) v += 1.6 * p;
-      if (v) { s += v; casou++; }
+      const noTitulo = r.t.has(k), naPista = r.p.has(k);
+      if (noTitulo || naPista) { fortes++; s += (noTitulo ? 3 : 0) * p + (naPista ? 1.6 : 0) * p; }
+      else if (r.x.has(k)) s += 0.3 * p; // só desempata entre quem já passou
     }
+    if (fortes < precisa) return { i, s: 0 };
     if (t.fonte === 'manual') s *= 1.4;
-    // quem casa só uma palavra de uma pergunta de várias quase nunca responde
-    if (q.length >= 3 && casou < 2) s *= 0.35;
     return { i, s };
   }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
   if (!pontos.length) return [];
-  const corte = Math.max(pontos[0].s * 0.45, 2.2);
+  const corte = pontos[0].s * 0.55;
   const saida: Trecho[] = [];
   let soma = 0;
   for (const p of pontos) {
