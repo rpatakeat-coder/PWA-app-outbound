@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@86c5adcf.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@1211509c.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "86c5adcf";
+  var VERSAO = "1211509c";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -33948,7 +33948,7 @@ GV2.render.prova = function () {
   const b = GV2.base, K = GV2.kpisHoje(b);
   const cab = ['Executivo', 'Plano hoje', 'Paradas hoje', 'Visitas hoje', 'Meta dia', 'Quentes', 'Quentes sem passo', 'Sem próx. passo', 'Travados', 'Fech. / meta mês'];
   const lin = function (nome, c, forte) {
-    return { celulas: ['<span class="' + (forte ? 'cel-forte' : '') + '">' + GV2.e(nome) + '</span>'].concat(c.map(function (x) { return x === 'rampagem' ? '<i class="gv2-v5-tg">rampagem</i>' : '<span class="num' + (forte ? ' cel-forte' : '') + (!forte && (x === '0' || x === '—') ? ' gv2-prova-zero' : '') + '">' + GV2.e(x) + '</span>'; })) };
+    return { celulas: ['<span class="' + (forte ? 'cel-forte' : '') + '">' + GV2.e(nome) + '</span>'].concat(c.map(function (x) { return x === 'rampagem' ? '<span><i class="gv2-v5-tg">rampagem</i></span>' : '<span class="num' + (forte ? ' cel-forte' : '') + (!forte && (x === '0' || x === '—') ? ' gv2-prova-zero' : '') + '">' + GV2.e(x) + '</span>'; })) };
   };
 
   const linhas = b.pessoas.map(function (p) {
