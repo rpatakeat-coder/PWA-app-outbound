@@ -255,7 +255,7 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
      servidor cobra da etapa de volta o que ela exige: se o negócio não tem, não oferece. */
   function oferecerDesfazer(texto: string, para: string, enviado: Record<string, unknown> = {}) {
     /* a etapa real é a lida ao vivo (o rótulo do pino pode estar velho); Desfazer só existe
-       nos avanços do funil — Perdido fecha tarefas, Onboarding não tem volta, Reciclagem é lateral */
+       nos avanços do funil — Onboarding não tem volta, Reciclagem é lateral; Perdido não conclui tarefa (02/12/26) */
     const lida = String(jaTem.dealstage ?? '').trim();
     const antes = /^[0-9]+$/.test(lida) ? lida : etapaAtual;
     const avanco = [ETAPA.visita, ETAPA.decisor, ETAPA.demo, ETAPA.negociacao].includes(para as never);
