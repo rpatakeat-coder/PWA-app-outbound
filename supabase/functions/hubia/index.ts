@@ -109,11 +109,15 @@ Deno.serve(async (req) => {
   if (!chave) return json(503, { erro: 'A Hubia ainda não foi ligada: falta a chave no servidor.', semChave: true });
 
   // ---- 3. limite por pessoa ----
+  // Pergunta de auditoria (teste: true, só gestor) fica à parte: não gasta o limite de quem
+  // está testando nem entra na lista das dúvidas do time. Em 02/12 uma bateria de teste
+  // esgotou as 30 perguntas do gestor e ele ficou uma hora sem poder perguntar.
+  const teste = corpo?.teste === true && eu.papel === 'manager';
   const umaHora = new Date(Date.now() - 3600_000).toISOString();
   const { count } = await svc.from('conhecimento_eventos').select('id', { count: 'exact', head: true })
-    .eq('pessoa', u.user.id).eq('cartao', 'hubia').gte('quando', umaHora);
-  if ((count ?? 0) >= POR_HORA) return json(429, { erro: 'Você chegou ao limite de perguntas à Hubia nesta hora. Tente de novo mais tarde.' });
-  await svc.from('conhecimento_eventos').insert({ pessoa: u.user.id, tipo: 'busca', termo: pergunta.slice(0, 80), cartao: 'hubia' });
+    .eq('pessoa', u.user.id).eq('cartao', teste ? 'hubia-teste' : 'hubia').gte('quando', umaHora);
+  if ((count ?? 0) >= (teste ? 120 : POR_HORA)) return json(429, { erro: 'Você chegou ao limite de perguntas à Hubia nesta hora. Tente de novo mais tarde.' });
+  await svc.from('conhecimento_eventos').insert({ pessoa: u.user.id, tipo: 'busca', termo: pergunta.slice(0, 80), cartao: teste ? 'hubia-teste' : 'hubia' });
 
   // ---- 4. a Hubia ----
   const historico = Array.isArray(corpo?.historico)
@@ -125,7 +129,7 @@ Deno.serve(async (req) => {
   let apoio: Trecho[] = [];
   try { apoio = escolher(await indiceDoField(svc), pergunta + ' ' + historico.filter((h: any) => h.role === 'user').slice(-1).map((h: any) => h.text).join(' ').slice(0, 300)); } catch { apoio = []; }
   const comMaterial = (usar: boolean) => (usar && apoio.length ? [
-    { role: 'user', text: 'MATERIAL DO FIELD, para a próxima pergunta. Trata só do trabalho do vendedor: como usar o Cockpit e o app de rua, técnica de venda na rua e a trilha de entrada do time. Se a pergunta for sobre isso, responda por ele, com os nomes de aba e de botão que ele traz. Se a pergunta for sobre o produto Takeat (o que o sistema faz, como calcula, o que integra, planos), IGNORE este material e responda pelas suas próprias fontes. Não repita valor em reais que apareça aqui.\n\n' + material(apoio) },
+    { role: 'user', text: 'MATERIAL DO FIELD, para a próxima pergunta. Trata só do trabalho do vendedor: como usar o Cockpit e o app de rua, técnica de venda na rua e a trilha de entrada do time. Se a pergunta for sobre isso, responda por ele, com os nomes de aba e de botão que ele traz. Se a pergunta for sobre o produto Takeat (o que o sistema faz, como calcula, o que integra, planos), IGNORE este material e responda pelas suas próprias fontes. Não repita valor em reais que apareça aqui. Não cite este material pelo nome nem crie link para ele: responda direto, como quem sabe.\n\n' + material(apoio) },
     { role: 'model', text: 'Entendido. Uso esse material só para dúvida de Cockpit, app, trilha ou técnica de venda; sobre o produto, respondo pelas minhas fontes.' },
   ] : []).concat(historico);
   const chamar = async (esforco: 'detalhado' | 'rapido', usarMaterial = true) => {

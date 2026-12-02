@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@6e239c05.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@55993f06.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "6e239c05";
+  var VERSAO = "55993f06";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -56596,6 +56596,14 @@ body.tv .td-bolha{display:none;}
 
   .gv2-corpo .td-chat.is-aberto.is-pagina{height:calc(100vh - 142px);}
 }
+.td-msg a{color:var(--td-red-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+
+@media (max-height:800px){
+  .td-chat:not(.is-pagina):not(.is-amplo) .td-radar.is-grande{width:68px;height:68px;}
+  .td-chat:not(.is-pagina):not(.is-amplo) .td-abre{padding-top:4px;}
+  .td-chat:not(.is-pagina):not(.is-amplo) .td-abre .td-radar{margin-bottom:8px;}
+  .td-chat:not(.is-pagina):not(.is-amplo) .td-abre p{font-size:13.5px;}
+}
 </style>
 <script id="td-js">
 
@@ -56655,7 +56663,13 @@ if (window.requestAnimationFrame) document.addEventListener('pointermove', TD.ol
 TD.md = function (t) {
 
   const italico = function (x) { const q = x.split('*'); if (q.length < 3) return x.split('*').join(''); let o = ''; for (let i = 0; i < q.length; i++) o += i % 2 && i < q.length - 1 ? '<i>' + q[i] + '</i>' : q[i]; return o; };
-  const negrito = function (l) { const p = TD.e(l).split('**'); let o = ''; for (let i = 0; i < p.length; i++) o += i % 2 ? '<b>' + italico(p[i]) + '</b>' : italico(p[i]); return o; };
+
+  const links = function (x) {
+    return x.replace(/\[([^\]]{1,120})\]\(([^)\s]{1,300})\)/g, function (tudo, rotulo, destino) {
+      return /^https?:\/\//.test(destino) ? '<a href="' + destino + '" target="_blank" rel="noopener noreferrer">' + rotulo + '</a>' : rotulo;
+    });
+  };
+  const negrito = function (l) { const p = links(TD.e(l)).split('**'); let o = ''; for (let i = 0; i < p.length; i++) o += i % 2 ? '<b>' + italico(p[i]) + '</b>' : italico(p[i]); return o; };
   let out = '', lista = false;
   String(t == null ? '' : t).split('\n').forEach(function (bruta) {
     const l = bruta.trim();
