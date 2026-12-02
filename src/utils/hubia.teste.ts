@@ -21,6 +21,8 @@ igual('asterisco solto some', partesDaLinha('negrito **aberto sem fechar'), [{ t
 igual('itálico perde a marca', partesDaLinha('o *Kitchen Display* é a tela'), [{ texto: 'o Kitchen Display é a tela' }]);
 
 igual('emoji sai da resposta', blocosDaResposta('Bom dia! Tudo certo. 😊 Manda aí')[0].partes, [{ texto: 'Bom dia! Tudo certo. Manda aí' }]);
+igual('fala entre aspas vira citação', blocosDaResposta('"O senhor para de digitar pedido duas vezes."')[0].tipo, 'citacao');
+igual('frase curta entre aspas não vira', blocosDaResposta('"prova"')[0].tipo, 'texto');
 igual('texto limpo', textoLimpo('**Sim.**\n- um\n> "dois"'), 'Sim.\n• um\n"dois"');
 igual('fonte conhecida', nomeDaFonte('mcp'), 'Dados da loja');
 igual('fonte nova passa como veio', nomeDaFonte('outra'), 'outra');

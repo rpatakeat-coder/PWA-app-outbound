@@ -62,6 +62,8 @@ export function blocosDaResposta(texto: string): Bloco[] {
     if (/^#{1,4}\s+/.test(l)) { tipo = 'titulo'; corpo = l.replace(/^#{1,4}\s+/, ''); }
     else if (/^>\s?/.test(l)) { tipo = 'citacao'; corpo = l.replace(/^>\s?/, ''); }
     else if (/^([-*•]|\d+[.)])\s+/.test(l)) { tipo = 'item'; corpo = l.replace(/^([-*•]|\d+[.)])\s+/, ''); }
+    // a fala pronta para o dono vem entre aspas, nem sempre marcada como citação
+    else if (l.length > 30 && /^["“]/.test(l) && /["”]$/.test(l)) tipo = 'citacao';
     const partes = partesDaLinha(corpo);
     if (partes.length) blocos.push({ tipo, partes });
   }
