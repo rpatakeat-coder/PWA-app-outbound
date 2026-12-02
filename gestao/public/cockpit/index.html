@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@08e2a4e2.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@44a7af22.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "08e2a4e2";
+  var VERSAO = "44a7af22";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -55161,7 +55161,7 @@ const TE = window.TE = {};
 TE.liberadaEm = '2027-01-01';
 
 TE.videos = { tour: '/gestao/videos/trilha-tour.mp4', filme: '/gestao/videos/trilha-filme.mp4?v=2', takeat: '/gestao/videos/trilha-takeat.mp4',
-  abertura: '/gestao/videos/trilha-abertura.mp4', solucoes: '/gestao/videos/trilha-solucoes.mp4', porque: '/gestao/videos/trilha-porque.mp4?v=2', field: '/gestao/videos/trilha-field.mp4', app: '/gestao/videos/trilha-app.mp4', rotina: '/gestao/videos/trilha-rotina.mp4', porta: '/gestao/videos/trilha-porta.mp4', demo: '/gestao/videos/trilha-demo.mp4', futuro: '/gestao/videos/trilha-futuro.mp4', rua: '/gestao/videos/trilha-rua.mp4?v=2', dor: '/gestao/videos/trilha-dor.mp4', objecoes: '/gestao/videos/trilha-objecoes.mp4?v=2', followup: '/gestao/videos/trilha-followup.mp4', cliente: '/gestao/videos/trilha-cliente.mp4?v=3' };
+  abertura: '/gestao/videos/trilha-abertura.mp4', solucoes: '/gestao/videos/trilha-solucoes.mp4', porque: '/gestao/videos/trilha-porque.mp4?v=2', field: '/gestao/videos/trilha-field.mp4', app: '/gestao/videos/trilha-app.mp4', rotina: '/gestao/videos/trilha-rotina.mp4?v=2', porta: '/gestao/videos/trilha-porta.mp4', demo: '/gestao/videos/trilha-demo.mp4', futuro: '/gestao/videos/trilha-futuro.mp4', rua: '/gestao/videos/trilha-rua.mp4?v=2', dor: '/gestao/videos/trilha-dor.mp4', objecoes: '/gestao/videos/trilha-objecoes.mp4?v=2', followup: '/gestao/videos/trilha-followup.mp4', cliente: '/gestao/videos/trilha-cliente.mp4?v=3' };
 TE.estado = { tela: 'mapa', etapa: null, passo: 0, modo: 'novato', erro: {}, feito: {}, errou: {}, visto: {}, ord: [], ordErro: -1, ordErros: 0, meta: 0, cel: 0, celErro: -1, celErros: 0, lendo: false };
 TE.rampa = null;
 
@@ -55342,8 +55342,8 @@ TE.etapas = {
     {"t":"pergunta","q":"São 9h e a daily começou. O que você leva para ela?","ops":["O quadrante que vou dominar hoje e as demos que tenho marcadas","A lista de dúvidas, para o líder dizer por onde eu começo o dia","O resumo de ontem, contado visita por visita, com todos os detalhes","Nada: a daily serve para ouvir os recados e as metas do líder"],"certa":0,"porque":"A daily não é para perguntar o que fazer. É para dizer o que você vai fazer: o plano chega pronto e sai ajustado.","erros":{"1":"A daily não é para perguntar o que fazer. O plano chega pronto.","2":"Ontem já está no Cockpit. A daily olha para hoje.","3":"Você não vai para ouvir: vai para dizer o que vai fazer."}},
     { t: 'cartao', rot: 'O placar da semana', h: 'Cada ponto vem de uma prova', p: 'Toda semana tem um placar e um vencedor. Quem faz mais pontos leva o bônus de R$ 250.', lista: [
       ['100', 'Venda', 'vale de segunda a domingo'],
-      ['25', 'Demo', 'o negócio entrou em Demo/Proposta; conta até sexta, uma vez por negócio'],
-      ['3', 'Visita com prova', 'cada restaurante pontua uma vez na semana, e até 6 visitas pontuam por dia']
+      ['25', 'Demo', 'o negócio entrou em Demo/Proposta; vale de segunda a domingo, uma vez por negócio'],
+      ['3', 'Visita com prova', 'cada restaurante pontua uma vez na semana; vale de segunda a domingo, sem teto por dia']
     ], frase: 'Visita a quem já é cliente conta como visita, mas não entra na disputa do bônus.' },
     {"t":"pergunta","q":"Sua semana: 1 venda, 3 demos e 22 visitas com prova em restaurantes diferentes. Quantos pontos?","ops":["241","125","166","322"],"certa":0,"porque":"100 da venda, 75 das três demos e 66 das 22 visitas: 241 pontos.","erros":{"1":"Faltaram as visitas: 22 vezes 3 são 66 pontos.","2":"Faltaram as demos: 3 vezes 25 são 75 pontos.","3":"Passou da conta. Venda 100, demos 75, visitas 66."}},
     {"t":"pergunta","q":"Você visitou o mesmo restaurante na segunda e na quinta, com check-in nas duas. Quantas vezes ele pontua na semana?","ops":["Uma","Duas","Nenhuma","Depende da nota que você escreveu"],"certa":0,"porque":"As duas visitas contam como visita, mas o restaurante pontua uma vez por semana. O placar premia porta nova e avanço, não repetição.","erros":{"1":"As duas contam como visita, mas o restaurante pontua uma vez na semana.","2":"Pontua, sim, mas uma vez só: a primeira visita com prova da semana.","3":"A nota não muda a pontuação. Quem pontua é a prova."}},

@@ -14,6 +14,9 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { escolher, indexar, material, trechosDoPlaybook, type Indice, type Trecho } from './saber.ts';
+import { PISTAS } from './pistas.ts';
+import { MANUAL } from './manual.ts';
 
 const HUB = 'https://takeathub-api.vercel.app/hubia/chat';
 const POR_HORA = 30; // perguntas por pessoa, por hora: a Hubia custa IA e o detalhado tem cota
@@ -38,8 +41,26 @@ const FUNCAO = [
   'Sem internet, só o PDV segue funcionando, com a operação local configurada, e sincroniza quando a conexão volta: não prometa a operação inteira sem internet.',
   'A conciliação bancária é por importação de arquivo OFX, não por conexão automática com o banco. O alerta de lucro ou prejuízo por prato em tempo real é do Plano Inovação.',
   'Não informe preço de plano nem de adicional: diga que o valor sai da aba Propostas do Cockpit.',
+  'No começo da conversa pode vir o MATERIAL DO FIELD: trechos do Playbook do Field Sales e do manual do Cockpit e do app. Para dúvida de como vender na rua ou de como usar o Cockpit e o app, responda por ele, com os nomes de aba e de botão que ele traz.',
   'Se não tiver certeza, diga que não sabe e indique confirmar com o líder. Não invente.',
 ].join(' ');
+
+// O Playbook do Field mora em cockpit_config (a mesma cópia que a tela lê). Fica guardado
+// enquanto a função está quente: são ~740 KB, e ler isso a cada pergunta pesaria o banco.
+const GUARDA_MS = 15 * 60_000;
+let guardado: { em: number; ix: Indice } | null = null;
+async function indiceDoField(svc: any): Promise<Indice> {
+  if (guardado && Date.now() - guardado.em < GUARDA_MS) return guardado.ix;
+  let doPlaybook: Trecho[] = [];
+  try {
+    const { data } = await svc.from('cockpit_config').select('conteudo').eq('chave', 'playbook').maybeSingle();
+    doPlaybook = trechosDoPlaybook(data?.conteudo, PISTAS);
+  } catch { doPlaybook = []; }
+  const ix = indexar([...MANUAL, ...doPlaybook]);
+  // sem o Playbook a Hubia ainda responde pelo manual; tenta de novo na próxima pergunta
+  if (doPlaybook.length) guardado = { em: Date.now(), ix };
+  return ix;
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -76,14 +97,21 @@ Deno.serve(async (req) => {
     : [];
   const memoria = Array.isArray(corpo?.memoria) ? corpo.memoria.slice(0, 8) : undefined;
   const contexto = ('Papel de quem pergunta: ' + (eu.papel === 'manager' ? 'gestor' : 'executivo de rua') + '. ' + String(corpo?.contexto ?? '')).slice(0, 1800);
-  const chamar = async (esforco: 'detalhado' | 'rapido') => {
+  // o material do Field entra como a primeira troca da conversa: o campo `contexto` da Hubia só leva 2.000 caracteres
+  let apoio: Trecho[] = [];
+  try { apoio = escolher(await indiceDoField(svc), pergunta + ' ' + historico.filter((h: any) => h.role === 'user').slice(-1).map((h: any) => h.text).join(' ').slice(0, 300)); } catch { apoio = []; }
+  const comMaterial = (usar: boolean) => (usar && apoio.length ? [
+    { role: 'user', text: 'MATERIAL DO FIELD (trechos do Playbook do Field Sales e do manual do Cockpit e do app, escolhidos para a próxima pergunta). Use como fonte principal se responder à pergunta; ignore se não tiver relação. Não repita valor em reais de plano ou adicional que apareça aqui: preço sai da aba Propostas.\n\n' + material(apoio) },
+    { role: 'model', text: 'Entendido. Uso esse material quando ele responder à pergunta.' },
+  ] : []).concat(historico);
+  const chamar = async (esforco: 'detalhado' | 'rapido', usarMaterial = true) => {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), esforco === 'detalhado' ? 110_000 : 45_000);
     try {
       const r = await fetch(HUB, {
         method: 'POST', signal: ctrl.signal,
         headers: { Authorization: 'Bearer ' + chave, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pergunta, funcao: FUNCAO, contexto, historico, memoria, esforco }),
+        body: JSON.stringify({ pergunta, funcao: FUNCAO, contexto, historico: comMaterial(usarMaterial), memoria, esforco }),
       });
       let d: any = null;
       try { d = await r.json(); } catch { d = null; }
@@ -94,7 +122,11 @@ Deno.serve(async (req) => {
     // sempre o detalhado (pedido de quem criou a Hubia); se a chave não tiver o escopo ou a cota acabar, cai no rápido
     let r = await chamar('detalhado');
     let caiu = '';
-    if (r.status === 403 || r.status === 429) { caiu = r.status === 403 ? 'sem-escopo' : 'cota'; r = await chamar('rapido'); }
+    let semMaterial = false;
+    // se a Hubia recusar ou falhar com o material junto (tamanho, formato, erro dela), tenta sem ele:
+    // o pior caso tem de ser a resposta de antes, nunca a Hubia muda
+    if (apoio.length && ((r.status >= 400 && r.status !== 401 && r.status !== 403 && r.status !== 429) || !r.d || r.d.ok === false)) { semMaterial = true; r = await chamar('detalhado', false); }
+    if (r.status === 403 || r.status === 429) { caiu = r.status === 403 ? 'sem-escopo' : 'cota'; r = await chamar('rapido', !semMaterial); }
     if (r.status === 401 || r.status === 403) return json(502, { erro: 'A chave da Hubia foi recusada. Avise o gestor.' });
     if (r.status === 429) return json(429, { erro: 'A Hubia está no limite de uso agora. Tente de novo em instantes.', retry: r.retry });
     if (r.status >= 400 || !r.d || r.d.ok === false) return json(502, { erro: 'A Hubia não respondeu agora. Tente de novo.' });
@@ -105,6 +137,8 @@ Deno.serve(async (req) => {
       memoria: Array.isArray(r.d.memoria) ? r.d.memoria.slice(0, 8) : [],
       esforco: r.d.esforco ?? (caiu ? 'rapido' : 'detalhado'),
       aviso: r.d.aviso ?? (caiu === 'cota' ? 'Respondido no modo rápido: a cota do detalhado acabou por agora.' : undefined),
+      apoio: semMaterial ? [] : apoio.map((t) => (t.fonte === 'manual' ? 'Manual do Cockpit · ' : 'Playbook · ') + t.titulo).slice(0, 5),
+      semMaterial: semMaterial || undefined,
     });
   } catch (e) {
     const abortou = String((e as Error)?.name ?? '') === 'AbortError';
