@@ -20,6 +20,7 @@ igual('link javascript não passa', partesDaLinha('[x](javascript:alert(1))').so
 igual('asterisco solto some', partesDaLinha('negrito **aberto sem fechar'), [{ texto: 'negrito aberto sem fechar' }]);
 igual('itálico perde a marca', partesDaLinha('o *Kitchen Display* é a tela'), [{ texto: 'o Kitchen Display é a tela' }]);
 
+igual('emoji sai da resposta', blocosDaResposta('Bom dia! Tudo certo. 😊 Manda aí')[0].partes, [{ texto: 'Bom dia! Tudo certo. Manda aí' }]);
 igual('texto limpo', textoLimpo('**Sim.**\n- um\n> "dois"'), 'Sim.\n• um\n"dois"');
 igual('fonte conhecida', nomeDaFonte('mcp'), 'Dados da loja');
 igual('fonte nova passa como veio', nomeDaFonte('outra'), 'outra');

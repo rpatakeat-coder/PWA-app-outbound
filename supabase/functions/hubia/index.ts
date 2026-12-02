@@ -43,6 +43,7 @@ const FUNCAO = [
   'Não informe preço de plano nem de adicional: diga que o valor sai da aba Propostas do Cockpit.',
   'Sobre o produto Takeat (o que o sistema faz, como calcula, o que integra, em que plano entra), responda pelas suas próprias fontes, que vêm do sistema: elas valem mais que qualquer material de vendas.',
   'No começo da conversa pode vir o MATERIAL DO FIELD, que trata só do trabalho do vendedor: como usar o Cockpit e o app de rua (nomes de aba e de botão), técnica de venda na rua e a trilha de entrada do time. Use-o apenas para isso.',
+  'Não use emoji.',
   'Se não tiver certeza, diga que não sabe e indique confirmar com o líder. Não invente.',
 ].join(' ');
 
@@ -97,6 +98,13 @@ async function indiceDoField(svc: any): Promise<Indices> {
 function naoSoube(resposta: string): boolean {
   const t = semAcento(resposta).slice(0, 700);
   return /nao (sei|encontrei|localizei|achei|consegui (encontrar|localizar|confirmar)|tenho (essa|esta|a|acesso a essa|nenhuma) informac|ha (registro|informac|mencao)|consta|esta document)|sem (essa |nenhuma )?informac|nao (aparece|existe) n(as|os) (minhas|meus) (fontes|registros)/.test(t);
+}
+// Às vezes a Hubia devolve, no lugar da resposta, a anotação das buscas que ia fazer
+// ("[buscar_wiki: ..., buscar_playbooks: ...]"; visto em 02/12 com "quem é o meu padrinho?").
+// Isso não é resposta: a função pergunta de novo, uma vez.
+function ehRascunho(resposta: string): boolean {
+  const t = resposta.trim();
+  return t.length < 400 && t.startsWith('[') && t.endsWith(']') && /^.[a-z_]+: /i.test(t);
 }
 
 Deno.serve(async (req) => {
@@ -181,6 +189,11 @@ Deno.serve(async (req) => {
     if (r.status === 401 || r.status === 403) return json(502, { erro: 'A chave da Hubia foi recusada. Avise o gestor.' });
     if (r.status === 429) return json(429, { erro: 'A Hubia está no limite de uso agora. Tente de novo em instantes.', retry: r.retry });
     if (r.status >= 400 || !r.d || r.d.ok === false) return json(502, { erro: 'A Hubia não respondeu agora. Tente de novo.' });
+    if (ehRascunho(String(r.d.resposta ?? ''))) {
+      const r1 = await chamar(caiu ? 'rapido' : 'detalhado', semMaterial ? [] : doField);
+      if (falhou(r1) || r1.status >= 400 || ehRascunho(String(r1.d.resposta ?? ''))) return json(502, { erro: 'A Hubia não respondeu agora. Tente de novo.' });
+      r = r1;
+    }
 
     // ---- 5. ela não soube: o Playbook de produto entra como segunda fonte ----
     // "Se ela não souber, pode usar o playbook, mas ela é a fonte sempre principal" (Julyan, 02/12).
@@ -195,7 +208,7 @@ Deno.serve(async (req) => {
           { role: 'user', text: 'APOIO DO PLAYBOOK COMERCIAL DO FIELD, para a próxima pergunta. As suas fontes do sistema vêm sempre primeiro e, havendo diferença, vale a sua fonte. Use este apoio só no que as suas fontes não responderem, e diga que a informação é do material comercial e deve ser confirmada antes de prometer ao cliente. Não repita valor em reais que apareça aqui.\n\n' + material(extra) },
           { role: 'model', text: 'Entendido. As minhas fontes vêm primeiro; uso esse apoio só no que elas não cobrirem, avisando que é do material comercial.' },
         ]);
-        if (!falhou(r2) && r2.status < 400 && !naoSoube(String(r2.d.resposta ?? ''))) { r = r2; usados = extra; peloPlaybook = true; }
+        if (!falhou(r2) && r2.status < 400 && !naoSoube(String(r2.d.resposta ?? '')) && !ehRascunho(String(r2.d.resposta ?? ''))) { r = r2; usados = extra; peloPlaybook = true; }
       }
     }
     return json(200, {

@@ -54,7 +54,8 @@ export function partesDaLinha(linha: string): Parte[] {
 export function blocosDaResposta(texto: string): Bloco[] {
   const blocos: Bloco[] = [];
   for (const bruta of String(texto ?? '').split('\n')) {
-    const l = bruta.trim();
+    // a Hubia às vezes põe emoji na saudação; a regra do app é zero emoji na tela
+    const l = bruta.replace(/\p{Extended_Pictographic}\uFE0F?/gu, "").replace(/ {2,}/g, " ").trim();
     if (!l || /^-{3,}$/.test(l)) continue;
     let tipo: Bloco['tipo'] = 'texto';
     let corpo = l;

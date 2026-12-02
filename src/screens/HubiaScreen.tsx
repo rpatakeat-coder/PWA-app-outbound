@@ -10,7 +10,7 @@
 //
 // Foto: no celular o botão oferece a câmera ou a galeria. A imagem é reduzida no aparelho
 // antes de sair (foto de celular tem vários megas e a rua nem sempre tem sinal).
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { supabase } from '../integrations/supabase/client';
@@ -30,6 +30,53 @@ function lerConversa(id: string): { turnos: Turno[]; memoria: unknown[] } {
     const turnos = Array.isArray(j?.turnos) ? j.turnos.filter((t) => t && (t.role === 'user' || t.role === 'model') && typeof t.text === 'string') : [];
     return { turnos, memoria: Array.isArray(j?.memoria) ? j.memoria : [] };
   } catch { return { turnos: [], memoria: [] }; }
+}
+
+/* A CONVERSA MORA FORA DA TELA. Trocar de aba desmonta a tela, e a resposta da Hubia leva de 20
+   segundos a 1 minuto: quem perguntava e ia olhar o mapa voltava para uma pergunta sem resposta.
+   Aqui o pedido termina mesmo com a aba fechada, e a tela só lê o que está guardado. */
+type Conversa = { turnos: Turno[]; memoria: unknown[]; lendo: boolean; comFoto: boolean; desde: number; erro: string; devolvido: { texto: string; fotos: Foto[] } | null };
+const conversas = new Map<string, Conversa>();
+const ouvintes = new Set<() => void>();
+function conversaDe(id: string): Conversa {
+  let c = conversas.get(id);
+  if (!c) { c = { ...lerConversa(id), lendo: false, comFoto: false, desde: 0, erro: '', devolvido: null }; conversas.set(id, c); }
+  return c;
+}
+function mudar(id: string, parte: Partial<Conversa>) {
+  const c = { ...conversaDe(id), ...parte };
+  conversas.set(id, c);
+  if (parte.turnos || parte.memoria) {
+    try { sessionStorage.setItem(chaveDaConversa(id), JSON.stringify({ turnos: c.turnos.slice(-24), memoria: c.memoria })); } catch { /* sem espaço: vale até fechar */ }
+  }
+  ouvintes.forEach((f) => f());
+}
+const assinar = (f: () => void) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; };
+
+function perguntarAHubia(id: string, bruto: string, imagens: Foto[]) {
+  const c = conversaDe(id);
+  const q = bruto.trim() || (imagens.length ? 'O que você vê nesta imagem? Diga o que importa para a venda.' : '');
+  if (c.lendo || q.length < 3) return;
+  const historico = c.turnos.slice(-8).map((t) => ({ role: t.role, text: t.text }));
+  mudar(id, { turnos: [...c.turnos, { role: 'user', text: q, fotos: imagens.map((f) => f.mini) }], lendo: true, comFoto: imagens.length > 0, desde: Date.now(), erro: '', devolvido: null });
+  const falhou = (msg?: string) => {
+    mudar(id, { turnos: conversaDe(id).turnos.slice(0, -1), lendo: false, erro: msg || 'A Hubia não respondeu agora. Tente de novo.', devolvido: { texto: bruto.trim(), fotos: imagens } });
+  };
+  supabase.functions.invoke('hubia', {
+    body: { pergunta: q, historico, memoria: c.memoria, contexto: 'Está no aplicativo de rua, no celular.', midias: imagens.length ? imagens.map((f) => ({ mimeType: f.mimeType, data: f.data })) : undefined },
+  }).then(async ({ data, error }) => {
+    if (error) {
+      let msg = '';
+      try { const j = await (error as { context?: { json?: () => Promise<{ erro?: string }> } }).context?.json?.(); msg = j?.erro ?? ''; } catch { msg = ''; }
+      falhou(msg); return;
+    }
+    const d = data as { ok?: boolean; resposta?: string; erro?: string; fontes?: string[]; apoio?: string[]; aviso?: string; memoria?: unknown[] } | null;
+    if (!d?.ok || !d.resposta) { falhou(d?.erro); return; }
+    mudar(id, {
+      turnos: [...conversaDe(id).turnos, { role: 'model', text: d.resposta, fontes: d.fontes ?? [], apoio: d.apoio ?? [], aviso: d.aviso ?? '', de: q }],
+      memoria: Array.isArray(d.memoria) ? d.memoria : [], lendo: false,
+    });
+  }, () => falhou('Não consegui falar com a Hubia agora. Veja o sinal e tente de novo.'));
 }
 
 /** Reduz a foto no aparelho: lado maior de 1600 px, JPEG. Devolve null se não der para abrir. */
@@ -82,68 +129,47 @@ const temVoz = () => {
 export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId: string; nome?: string | null; alturaRodape: number }) {
   const cores = useIconColors();
   const teclado = useKeyboardHeight();
-  const inicio = useRef(lerConversa(pessoaId)).current;
-  const [turnos, setTurnos] = useState<Turno[]>(inicio.turnos);
-  const memoria = useRef<unknown[]>(inicio.memoria);
+  const conversa = useSyncExternalStore(assinar, () => conversaDe(pessoaId));
+  const { turnos, lendo, comFoto } = conversa;
   const [texto, setTexto] = useState('');
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [menuFoto, setMenuFoto] = useState(false);
   const [preparando, setPreparando] = useState(false);
-  const [lendo, setLendo] = useState(false);
-  const [comFoto, setComFoto] = useState(false);
   const [segundos, setSegundos] = useState(0);
-  const [erro, setErro] = useState('');
+  const [erroDaTela, setErro] = useState('');
+  const erro = erroDaTela || conversa.erro;
   const [ouvindo, setOuvindo] = useState(false);
   const [copiado, setCopiado] = useState<number | null>(null);
   const [apoioAberto, setApoioAberto] = useState<number | null>(null);
   const rolagem = useRef<ScrollView>(null);
   const rec = useRef<Reconhecedor | null>(null);
   const vivo = useRef(true);
-  useEffect(() => () => { vivo.current = false; try { rec.current?.stop(); } catch { /* já parado */ } }, []);
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; try { rec.current?.stop(); } catch { /* já parado */ } }; }, []);
 
+  /* a pergunta que falhou volta para o campo, com as fotos, para a pessoa tentar de novo */
   useEffect(() => {
-    try { sessionStorage.setItem(chaveDaConversa(pessoaId), JSON.stringify({ turnos: turnos.slice(-24), memoria: memoria.current })); } catch { /* sem espaço: vale até fechar */ }
-  }, [turnos, pessoaId]);
+    if (!conversa.devolvido) return;
+    setTexto(conversa.devolvido.texto); setFotos(conversa.devolvido.fotos);
+    mudar(pessoaId, { devolvido: null });
+  }, [conversa.devolvido, pessoaId]);
 
   useEffect(() => {
     if (!lendo) return;
-    const desde = Date.now();
-    setSegundos(0);
-    const t = setInterval(() => setSegundos(Math.round((Date.now() - desde) / 1000)), 1000);
+    const conta = () => setSegundos(Math.max(0, Math.round((Date.now() - conversa.desde) / 1000)));
+    conta();
+    const t = setInterval(conta, 1000);
     return () => clearInterval(t);
-  }, [lendo]);
+  }, [lendo, conversa.desde]);
 
   const descer = useCallback(() => { setTimeout(() => rolagem.current?.scrollToEnd({ animated: true }), 60); }, []);
   useEffect(() => { descer(); }, [turnos.length, lendo, erro, descer]);
 
   const perguntar = useCallback((bruto: string, imagens: Foto[]) => {
-    const q = bruto.trim() || (imagens.length ? 'O que você vê nesta imagem? Diga o que importa para a venda.' : '');
-    if (lendo || q.length < 3) return;
-    const historico = turnos.slice(-8).map((t) => ({ role: t.role, text: t.text }));
-    setTurnos((ts) => [...ts, { role: 'user', text: q, fotos: imagens.map((f) => f.mini) }]);
-    setTexto(''); setFotos([]); setMenuFoto(false); setErro(''); setComFoto(imagens.length > 0); setLendo(true);
-    const falhou = (msg?: string) => {
-      if (!vivo.current) return;
-      setTurnos((ts) => ts.slice(0, -1));
-      setErro(msg || 'A Hubia não respondeu agora. Tente de novo.');
-      setTexto(bruto.trim()); setFotos(imagens); setLendo(false);
-    };
-    supabase.functions.invoke('hubia', {
-      body: { pergunta: q, historico, memoria: memoria.current, contexto: 'Está no aplicativo de rua, no celular.', midias: imagens.length ? imagens.map((f) => ({ mimeType: f.mimeType, data: f.data })) : undefined },
-    }).then(async ({ data, error }) => {
-      if (error) {
-        let msg = '';
-        try { const j = await (error as { context?: { json?: () => Promise<{ erro?: string }> } }).context?.json?.(); msg = j?.erro ?? ''; } catch { msg = ''; }
-        falhou(msg); return;
-      }
-      const d = data as { ok?: boolean; resposta?: string; erro?: string; fontes?: string[]; apoio?: string[]; aviso?: string; memoria?: unknown[] } | null;
-      if (!d?.ok || !d.resposta) { falhou(d?.erro); return; }
-      if (!vivo.current) return;
-      memoria.current = Array.isArray(d.memoria) ? d.memoria : [];
-      setTurnos((ts) => [...ts, { role: 'model', text: d.resposta ?? '', fontes: d.fontes ?? [], apoio: d.apoio ?? [], aviso: d.aviso ?? '', de: q }]);
-      setLendo(false);
-    }, () => falhou('Não consegui falar com a Hubia agora. Veja o sinal e tente de novo.'));
-  }, [lendo, turnos]);
+    const q = bruto.trim();
+    if (lendo || (q.length < 3 && !imagens.length)) return;
+    setTexto(''); setFotos([]); setMenuFoto(false); setErro('');
+    perguntarAHubia(pessoaId, bruto, imagens);
+  }, [lendo, pessoaId]);
 
   const entrarFotos = useCallback((lista: File[]) => {
     const imagens = lista.filter((a) => String(a.type).startsWith('image/'));
@@ -195,7 +221,7 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
   const votar = (i: number, qual: 'sim' | 'nao') => {
     const t = turnos[i];
     if (!t || t.voto) return;
-    setTurnos((ts) => ts.map((x, k) => (k === i ? { ...x, voto: qual } : x)));
+    mudar(pessoaId, { turnos: turnos.map((x, k) => (k === i ? { ...x, voto: qual } : x)) });
     void supabase.from('conhecimento_eventos')
       .insert({ tipo: 'cartao', cartao: qual === 'sim' ? 'hubia-ajudou' : 'hubia-nao-ajudou', termo: String(t.de ?? '').slice(0, 80), achou: qual === 'sim' } as never)
       .then(() => { /* gravado, ou fica só na tela */ }, () => { /* sem sinal */ });
@@ -297,7 +323,7 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
         )}
         {!!erro && <View style={s.erro}><Text style={s.erroTexto}>{erro}</Text></View>}
         {turnos.length > 0 && !lendo && (
-          <TouchableOpacity accessibilityRole="button" style={s.nova} onPress={() => { memoria.current = []; setTurnos([]); setErro(''); setFotos([]); setApoioAberto(null); }}>
+          <TouchableOpacity accessibilityRole="button" style={s.nova} onPress={() => { mudar(pessoaId, { turnos: [], memoria: [], erro: '' }); setErro(''); setFotos([]); setApoioAberto(null); }}>
             <Text style={s.novaTexto}>Nova conversa</Text>
           </TouchableOpacity>
         )}
