@@ -14,7 +14,10 @@ const VAZIAS = new Set(('a o e as os um uma uns umas de do da dos das no na nos 
   + 'porque por que qu mas ou nem ja nao sim mais menos muito pouco tem ter tenho temos tinha foi ser sao esta estou estao estar '
   + 'fazer faco faz fazem feito posso pode podem poder devo deve quero quer preciso precisa vou vai ir la aqui ali so tambem '
   + 'ao aos pela pelo pelas pelos sobre entre ate depois antes agora hoje takeat coisa nunca sempre nele nela jeito forma dele dela me te '
-  + 'bom dia boa tarde noite oi ola obrigado obrigada favor ai entao tipo ne').split(' '));
+  + 'bom dia boa tarde noite oi ola obrigado obrigada favor ai entao tipo ne '
+  // palavras que aparecem em qualquer pergunta, de produto ou de rua: sozinhas não dizem o assunto
+  + 'cliente clientes dono dona loja lojas restaurante restaurantes sistema sistemas funciona funcionar funcionam passa passar alguma algum '
+  + 'existe existem serve usa usar uso gente voces voce nosso nossa').split(' '));
 
 export function semAcento(s: string): string {
   return String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -87,19 +90,33 @@ export function indexar(trechos: Trecho[]): Indice {
 // Palavras que só existem no trabalho do Field: uma delas sozinha já diz que a pergunta é nossa
 // ("quem é o meu padrinho?"). Não entra aqui palavra que também é do produto (plano, sistema,
 // delivery, pagamento, cardápio): essas continuam precisando de duas para trazer material.
-const NOSSAS = new Set(radicais('padrinho daily rampa rampagem reciclagem trilha selo selos formatura marcos cockpit planejamento placar bônus comissão variável funil cheguei check-in role-play prospecção follow-up decisor objeção hubspot onboarding carteira território microrrota'));
+const NOSSAS = new Set(radicais('padrinho daily rampa rampagem reciclagem trilha selo selos formatura marcos cockpit planejamento placar bônus comissão variável funil cheguei check-in role-play prospecção follow-up decisor objeção hubspot onboarding carteira território microrrota indicação proposta churn'));
+
+// Jeitos de falar que só fazem sentido inteiros: as palavras soltas ("dono", "sistema", "está")
+// são genéricas demais para escolher material, mas a frase é um assunto nosso.
+const FRASES: [RegExp, string][] = [
+  [/\b(dono|dona|ele|ela|gerente|decisor|socio)\s+(nunca|nao|quase nunca)\s+(esta|estava|fica|aparece|atende)\b/, ' decisor barreira '],
+  [/\bja\s+(tem|tenho|usa|uso|possui|trabalha com)\s+(um\s+|outro\s+)?sistema\b/, ' objecao concorrente trocar '],
+  [/\b(achou|acha|ta|esta|muito)\s+caro\b/, ' objecao caro '],
+  [/\bvou\s+pensar\b/, ' objecao pensar '],
+  [/\bcliente\s+(quer|vai|pediu para|pediu pra|ameacou)\s+(cancelar|sair|trocar)\b/, ' churn retencao '],
+];
+export function comFrases(pergunta: string): string {
+  const p = semAcento(pergunta);
+  return pergunta + FRASES.map(([re, extra]) => (re.test(p) ? extra : '')).join('');
+}
 
 // Devolve os trechos que respondem à pergunta, até `tetoTotal` caracteres, ou NADA.
 //
 // A régua é alta de propósito (02/12/2026): a Hubia responde melhor sozinha sobre o produto, e
 // material que só "parece" com a pergunta atrapalha. Só conta palavra da pergunta que esteja no
 // TÍTULO, nas CHAVES do manual ou na PISTA da página; palavra que aparece só no corpo do texto
-// é coincidência e não escolhe nada. E precisa casar pelo menos duas palavras fortes (uma, se a
-// pergunta só tem uma ou duas, ou se a palavra é das NOSSAS).
+// é coincidência e não escolhe nada. E precisa casar pelo menos duas palavras fortes (uma só
+// basta quando ela é das NOSSAS).
 export function escolher(ix: Indice, pergunta: string, tetoTotal = 4200, maximo = 4): Trecho[] {
-  const q = radicais(pergunta);
+  const q = radicais(comFrases(pergunta));
   if (!q.length) return [];
-  const precisa = Math.min(2, q.length);
+  const precisa = 2;
   const pontos = ix.trechos.map((t, i) => {
     const r = ix.rad[i];
     let s = 0, fortes = 0, nossa = false;

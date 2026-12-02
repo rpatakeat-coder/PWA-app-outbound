@@ -1,0 +1,221 @@
+{
+ "leiaMe": "Manual de como fazer do Cockpit do executivo e do app de rua. Cada entrada foi levantada do codigo que esta no ar, com o rotulo que aparece na tela: e o que a Hubia usa para responder onde eu clico. MUDOU A TELA, MUDA AQUI: rotulo errado manda o vendedor para um botao que nao existe. Sem preco de plano e sem valor de premio. A funcao hubia le este arquivo pela URL publica e guarda por 15 minutos: editar, publicar o PWA, e pronto, sem redeploy.",
+ "revisadoEm": "2026-12-02",
+ "trechos": [
+  {
+   "titulo": "Como mudar um negócio de etapa no Cockpit",
+   "chaves": "mover etapa, mudar etapa, movimentar, arrastar, kanban, avançar, seta, passar de fase, Meu funil, coluna, andar o negócio, trocar etapa",
+   "texto": "No Cockpit, aba \"Meu funil\", há três jeitos: arrastar o cartão para a coluna da etapa; tocar na seta \"→\" do cartão, que avança um degrau; ou abrir o cartão e tocar em \"Mover de etapa\". Se faltar campo, abre a janela \"Mudar etapa\" pedindo só o que falta e o próximo passo; o botão final é \"Mover para [etapa]\". Se não faltar nada, move direto. Regras do quadro: não se pula fase; voltar etapa pede o motivo; Ag. Pagamento fica travado até o Asaas confirmar (sai só para Reciclagem ou Perdido); e o Ganho entra sozinho quando o pagamento cai."
+  },
+  {
+   "titulo": "Campos que cada etapa pede no Cockpit",
+   "chaves": "campos obrigatórios, o que precisa, exige, plano, valor, MRR, data da reunião, celular, dor, sistema, origem do lead, falta campo",
+   "texto": "Prospecção pede \"Origem do Lead\". Visita pede \"Sistema que ele usa hoje\" e \"Dor que ele te contou\". Conversa com Decisor pede \"Celular do decisor\", \"Gargalo Operacional\" e \"Nome do Sistema\". Demo/Proposta pede \"Plano Apresentado\", \"Valor de MRR (R$/mês)\" e \"Data da reunião\". Negociação pede \"Plano Apresentado\" e \"Valor de MRR (R$/mês)\". Campo já preenchido não é pedido de novo."
+  },
+  {
+   "titulo": "Tentei mover e não deixou: faltou campo ou pulou fase",
+   "chaves": "faltou campo, não deixa mover, campo vermelho, travou, não passa, erro ao mover, pular fase, voltar etapa, motivo",
+   "texto": "Na janela \"Mudar etapa\" os campos em vermelho travam a passagem: preencha e toque em \"Mover para [etapa]\". Se a mensagem for \"Não se pula fase\", avance uma etapa de cada vez. Para voltar etapa é preciso escolher o motivo."
+  },
+  {
+   "titulo": "Ag. Pagamento: como mover do jeito certo",
+   "chaves": "Ag. Pagamento, aguardando pagamento, cobrança, Asaas, link de pagamento, boleto, pix, emitir cobrança, fechou, de acordo",
+   "texto": "Só com o \"de acordo\" real do dono: entrar em Ag. Pagamento gera cobrança de verdade no Asaas. No Cockpit, em \"Meu funil\", mover de Negociação para a coluna de pagamento abre o registro com os dados da cobrança (nome do negócio, e-mail, CNPJ, celular, CEP, número, plano contratado, adicional, tipo de pagamento, assinatura, valor, MRR e maior desafio). No app, é o botão \"Emitir cobrança\" do cartão, ou \"Emitir a cobrança agora\" depois de marcar \"Fechou\" na ficha, em três passos: \"Cliente\", \"Contrato\" e \"Emitir\". Depois disso o negócio fica travado: sai só para Reciclagem ou Perdido, e o Ganho entra sozinho quando o pagamento cai."
+  },
+  {
+   "titulo": "O negócio está em Ag. Pagamento e não consigo mexer",
+   "chaves": "travado, cadeado, dados travados, cobrança aberta, não move, voltar para negociação, Asaas, mover para ganho",
+   "texto": "É de propósito. O cartão mostra \"Cobrança Asaas aberta\": fica travado até o Asaas confirmar o pagamento e sai só para Reciclagem ou Perdido. No app aparece \"Cobrança emitida · dados travados até o Pago · sem pagar em 2 dias, o gestor é avisado\". Ninguém move para Ganho à mão: o Ganho só entra pelo pagamento."
+  },
+  {
+   "titulo": "Enviar para o onboarding",
+   "chaves": "Enviado Onboarding, enviar para onboarding, mandar para onboarding, passar para a implantação, cardápio, grupo de WhatsApp, pago, ganho, depois de pagar",
+   "texto": "Só depois do pagamento (negócio em Ganho) e com o cardápio em mãos: o envio passa o cliente para a implantação, cria o grupo de WhatsApp na hora e não se desfaz. No Cockpit, em \"Meu funil\", o cartão em Ganho tem o botão \"Enviar para onboarding\"; a janela pede estrutura do cliente, quando vai começar a usar, tamanho do cliente, Instagram, se cria o grupo de WhatsApp, se é multilojas, se o cliente vai montar ou clonar o cardápio e se indicou bônus, além do anexo e do link do cardápio. No app, o botão \"Enviar para onboarding\" fica no cartão em Ganho. A regra do Playbook é nunca enviar sem o cardápio, mesmo que a tela aceite."
+  },
+  {
+   "titulo": "Registrar uma visita na rua (Cheguei)",
+   "chaves": "Cheguei, check-in, visita, registrar visita, cheguei na porta, marcar visita, prova, estou no restaurante",
+   "texto": "No app, abra o restaurante (aba \"Mapa\", ou a parada do plano em \"Hoje\") e toque em \"Cheguei\". O GPS confere se você está na porta e abre a ficha \"Registrar visita\" em três toques: \"1 · COMO FOI?\", \"2 · E AGORA?\" e \"Salvar visita\". A visita conta na hora do Cheguei; a ficha diz o que vem depois. Registre na calçada, ao sair."
+  },
+  {
+   "titulo": "Opções da ficha da visita",
+   "chaves": "como foi, e agora, falei com quem decide, dono não estava, estava fechado, não quis conversar, voltar outro dia, ligar amanhã, reunião",
+   "texto": "Em \"COMO FOI?\": \"Falei com quem decide\", \"Quem decide não estava\", \"Não quis conversar\" ou \"Estava fechado\". Em \"E AGORA?\", depois de falar com quem decide: \"Apresentei agora\", \"Reunião hoje, mais tarde\", \"Reunião amanhã\", \"Reunião em 3 dias\", \"Reunião em 1 semana\", \"Voltar outro dia\", \"Ligar amanhã\", \"Sem interesse agora\" (vai para Reciclagem) ou \"Não vai comprar\" (vai para Perdido). Se quem decide não estava: \"Voltar no horário do dono\", \"Voltar outro dia\" ou \"Ligar amanhã\". Se estava fechado: \"Voltar amanhã\", \"Voltar outro dia\" ou \"Ligar amanhã\". Se faltar algo, o próprio botão diz o quê."
+  },
+  {
+   "titulo": "Raio do GPS e o que prova a visita",
+   "chaves": "raio, 200 metros, GPS, prova, visita com prova, distância, foto da fachada, longe do pino",
+   "texto": "O Cheguei vale com você a até 200 m do pino do restaurante (500 m quando o pino é aproximado). Se o GPS não confirmar, a prova é a foto da fachada tirada na hora pelo app (\"Registrar com foto\" ou \"Registrar com foto da fachada\"). Visita só declarada, sem GPS nem foto, não gera ponto."
+  },
+  {
+   "titulo": "O GPS não pega",
+   "chaves": "GPS não funciona, GPS não pega, pegando, pegar, travou, localização, sem sinal de GPS, GPS impreciso, longe do pino, localização desativada, não acha",
+   "texto": "O app avisa e dá a saída em cada caso. \"Localização desativada\": toque em \"Abrir configurações\" ou \"Registrar com foto\". \"GPS não respondeu\": \"Registrar com foto\". \"Localização imprecisa\" ou \"GPS impreciso\": \"Tentar de novo\" ou \"Registrar com foto\". \"Você está longe do pino\": \"Mover pino\", se o pino estiver errado, ou \"Registrar com foto da fachada\". Sem a foto, nesse caso, a visita não entra."
+  },
+  {
+   "titulo": "Minha visita não contou no placar",
+   "chaves": "visita não contou, não pontuou, sem prova, placar, visitada sem prova, sumiu a visita, não entrou",
+   "texto": "Só conta visita com prova: GPS dentro do raio ou foto da fachada. No \"Hoje\" do app a parada aparece como \"prova ✓\" ou \"visitada · sem prova\". Outras causas: o restaurante já pontuou nesta semana (cada um pontua uma vez por semana); a visita foi em quem já é cliente (conta como visita, mas não entra na disputa do bônus); ou você moveu o pino na hora do check-in, o que tira a prova do GPS daquela visita."
+  },
+  {
+   "titulo": "Registrar uma demo: \"Apresentei agora\"",
+   "chaves": "demo, apresentei agora, demonstração, apresentei o sistema, registrar demo, Demo/Proposta, plano apresentado, MRR",
+   "texto": "No app, depois do \"Cheguei\": \"Falei com quem decide\" e \"Apresentei agora\". A ficha pede \"Plano apresentado\", \"MRR mensal (R$)\" e a reunião, além do que faltar da conversa com o decisor (celular, maior dor e sistema). Com tudo preenchido, o negócio sobe para Demo/Proposta, a nota vai para o HubSpot e o app cria a tarefa de retorno da proposta. Depois de salvar aparece \"PREVISÃO HONESTA\" (\"Qual a chance de fechar este mês?\"), que pode ser pulada."
+  },
+  {
+   "titulo": "Marquei \"Apresentei agora\" e a etapa não subiu",
+   "chaves": "demo não contou, etapa não mudou, não foi para demo, apresentei e não subiu, falta plano, falta valor",
+   "texto": "Faltou campo. Sem plano, MRR e data, a visita grava, mas o negócio não vai para Demo/Proposta e a demo não entra no placar. O app avisa antes (\"Salvar · a etapa não muda\") e depois (\"A etapa não mudou: falta...\"). Para corrigir, abra o negócio e mova para Demo/Proposta preenchendo o que falta, no app ou no \"Meu funil\" do Cockpit."
+  },
+  {
+   "titulo": "Marcar ou mudar o próximo passo no Cockpit",
+   "chaves": "próximo passo, follow-up, remarcar, marcar volta, tarefa, data, hora, sem próximo passo, passo vencido",
+   "texto": "Abra o cartão do negócio, em \"Meu funil\" ou no \"Planejamento\". No topo da ficha há a faixa \"Próximo passo\", \"Passo vencido\" ou \"Sem próximo passo\", com o botão \"Mudar\", \"Remarcar\" ou \"Marcar agora\". Escolha o tipo (\"Follow-up\", \"Visita\", \"Reunião\" ou \"Demo\"), escreva o que vai fazer, escolha o dia (a hora é opcional; sem ela, fica às 9h) e toque em \"Salvar próximo passo\". A regra é um negócio, um próximo passo."
+  },
+  {
+   "titulo": "Marcar o próximo passo pelo app",
+   "chaves": "próximo passo no app, pôr no plano, dar o passo, remarcar, ligar, follow-up, marcar volta, agendar",
+   "texto": "No cartão do restaurante toque em \"Pôr no plano\" (ou \"Mudar no plano\"); no \"Hoje\", use \"Dar o passo\", \"Pôr no plano\" ou \"Remarcar\" na linha do negócio. A folha \"Marcar o próximo passo\" pergunta o que você vai fazer (\"Visita de prospecção\", \"Follow-up\", \"Reunião\", \"Demo\", \"Ligar\", \"Cobrar pagamento\" ou \"Visita de relacionamento\"), quando e a hora (opcional). O botão final é \"Marcar para [dia]\"."
+  },
+  {
+   "titulo": "Planejar a semana no Cockpit",
+   "chaves": "planejar, Planejamento, semana, pôr no dia, montar o dia, agenda, grade, fila, dar data, organizar a semana",
+   "texto": "No Cockpit, aba \"Planejamento\". À esquerda fica a fila \"Sem próximo passo\"; à direita, os cinco dias da semana, cada um com o número de paradas contra a meta do dia. Para pôr um negócio num dia: arraste da fila para o dia, toque no atalho da linha (\"+ [dia]\" ou \"Pôr em [dia]\") ou use o ícone \"Pôr num dia\". \"Dar data a todos\" monta uma proposta para a fila inteira de uma vez; nada grava até você tocar em \"Confirmar\". No topo, \"esta semana\" e \"próxima\" trocam a semana."
+  },
+  {
+   "titulo": "Bairro do dia e rota",
+   "chaves": "bairro, rota, rota do dia, trocar bairro, mapa do dia, ordem das visitas, região",
+   "texto": "No \"Planejamento\", cada dia tem um botão com o bairro (\"automático ▾\" ou \"escolhido por você ▾\"): toque para trocar. As sugestões do dia seguem esse bairro e o app usa o mesmo. O botão \"rota do dia\" abre a rota com as paradas. Para mudar a hora ou o dia de uma parada, use o \"▾\" do cartão; o \"×\" tira do dia e o negócio volta para a fila."
+  },
+  {
+   "titulo": "O que é \"fora do plano\" e \"ficou para trás\"",
+   "chaves": "fora do plano, check-in sem plano, visita não planejada, ficou para trás, plano x feitas",
+   "texto": "\"Fora do plano\" é a visita com check-in num restaurante que não estava no plano daquele dia: aparece no \"Planejamento\" com o selo \"FORA DO PLANO\" e vale normalmente. \"Ficou para trás\" é o contrário: a parada que estava no plano e não foi feita. Ela volta para a fila, com as opções \"repor\" e \"decidir\"."
+  },
+  {
+   "titulo": "Pôr e tirar um negócio do plano pelo app",
+   "chaves": "pôr no plano, tirar do plano, rota de hoje, planejar pelo mapa, motivo, sem tempo, estava fechado",
+   "texto": "Para pôr: no cartão do restaurante, \"Pôr no plano\"; ou no mapa, a pílula \"Planejar\", toque nos pinos e \"Confirmar\". Para tirar: \"Tirar do plano\", e o app pergunta o motivo (\"Estava fechado\", \"Sem tempo hoje\", \"Vou em outro dia\" ou \"Não vale a visita\"). O gestor vê o motivo."
+  },
+  {
+   "titulo": "Planejar um bloco de prospecção de rua",
+   "chaves": "prospecção de rua, bater porta, porta a porta, contas novas, bloco de rua",
+   "texto": "No \"Planejamento\" do Cockpit, no pé da fila, \"+ prospecção de rua\". Informe onde (opcional), o horário (opcional), quanto tempo e o dia. Cada lugar que você cadastrar no app nesse dia vira conta da sua carteira, e o cartão do bloco mostra quantas contas novas entraram."
+  },
+  {
+   "titulo": "Cadastrar um lead novo na rua, pelo app",
+   "chaves": "novo lead, cadastrar, criar lead, restaurante novo, adicionar, botão mais, cadastro",
+   "texto": "No app, aba \"Mapa\", toque no \"+\" do canto do mapa (no computador, \"Novo lead\"). Primeiro: \"Você está na porta do restaurante?\" (\"Estou na porta\" ou \"Não estou lá\") e o endereço. Depois: \"Nome do restaurante\" e \"Nome do contato\" (obrigatórios), \"Telefone\" e \"E-mail\"; toque em \"Salvar lead\". Se você marcou \"Estou na porta\", o Cheguei roda em seguida. O negócio nasce no HubSpot em Prospecção, no seu nome, com origem \"Rua\"."
+  },
+  {
+   "titulo": "O app disse que o lead já existe",
+   "chaves": "duplicado, já existe, já cadastrado, lead repetido, mesmo restaurante, mesmo telefone",
+   "texto": "Aparece a faixa \"Parece que este lead já existe\". Toque em \"Abrir\" para ir ao cadastro que já existe, ou em \"Não, é outro\" se for mesmo outro restaurante."
+  },
+  {
+   "titulo": "Criar um negócio novo pelo Cockpit",
+   "chaves": "novo negócio, criar negócio, nova conta, lead novo, cadastrar no Cockpit, Prospecção",
+   "texto": "Em \"Meu funil\", botão \"＋ Novo negócio\": abre \"Nova conta em Prospecção\", com \"Nome do estabelecimento\" (obrigatório), telefone e endereço (opcionais) e a origem do lead; confirme em \"Criar em Prospecção\". O negócio é criado no HubSpot já em Prospecção e aparece no seu quadro. No \"Planejamento\" há também \"+ lead novo\"."
+  },
+  {
+   "titulo": "Conta Alvo: o que é e como assumir",
+   "chaves": "conta alvo, conta-alvo, importada, Casa dos Dados, Google, assumir, é meu, sem dono, sugestão",
+   "texto": "É um restaurante importado em lote (Google, Casa dos Dados) que ainda não é negócio de ninguém e não conta como atividade. No app, o cartão mostra \"Conta-alvo\" e o botão \"É meu · entrar em Prospecção\": ao tocar, vira negócio seu em Prospecção. Se não servir, \"Não vale\" ou \"Descartar\". No Cockpit, elas ficam no \"Planejamento\", na lente \"Contas-alvo\"."
+  },
+  {
+   "titulo": "Achar um restaurante ou um negócio",
+   "chaves": "buscar, procurar, achar, busca, lupa, não acho o restaurante, mapa, lista, filtro, lente",
+   "texto": "No app, campo \"Buscar\" no topo do mapa (lead, rua ou bairro; pelo menos 2 letras). O alternador \"Mapa\" | \"Lista\" e as lentes (\"Meu dia\", \"Clientes\", \"Recém-abertos\", \"Ex-clientes\", \"Carteira\", \"Mais avaliados\", \"Em queda\", \"Sem dono\") mudam o que o mapa mostra. No Cockpit, a busca do topo procura negócio, lead, pessoa ou rua, e o \"Planejamento\" tem a busca \"Buscar em tudo: carteira, alvo, reciclagem\"."
+  },
+  {
+   "titulo": "Meu negócio não aparece",
+   "chaves": "não aparece, sumiu, negócio sumiu, não está no mapa, sem endereço, sem pino, não acho no funil",
+   "texto": "Veja nesta ordem. Um: está sem endereço (no app, bloco \"SEM ENDEREÇO NO MAPA\"; no Planejamento, selo \"sem lugar no mapa\", com \"pôr o endereço\"). Dois: foi para Reciclagem (primeira coluna do \"Meu funil\") ou para Perdido (\"Perdidos\"). Três: acabou de ser criado; na busca do Planejamento, use \"buscar dado novo do HubSpot\". Quatro: um filtro do topo do \"Meu funil\" está escondendo os outros; volte para \"Todos\". Cinco: cada coluna mostra 10 cartões e o resto fica atrás de um botão."
+  },
+  {
+   "titulo": "Marcar um negócio como perdido",
+   "chaves": "perdido, perdeu, não vai comprar, descartar, motivo da perda, desistiu, fechou a casa",
+   "texto": "No Cockpit, em \"Meu funil\", arraste o cartão para \"Perdido\" e escolha o motivo; alguns motivos pedem que você escreva o que pesou. No \"Planejamento\", o ícone \"Decidir\" da linha faz o mesmo. No app, na ficha da visita, \"Não vai comprar\" pede o motivo da perda."
+  },
+  {
+   "titulo": "Reciclagem: o que é e como mandar um negócio para lá",
+   "chaves": "reciclagem, reciclar, sem interesse agora, timing, volta depois, não é a hora, guardar",
+   "texto": "Reciclagem é onde fica o negócio que tem perfil, mas não tem momento agora. No Cockpit, arraste o cartão para a coluna \"RECICLAGEM\" (a primeira do \"Meu funil\") e escolha quando voltar; a data vira o próximo passo de retomar o contato. No \"Planejamento\", use \"Decidir\" e \"reciclar\". No app, \"Sem interesse agora\" na ficha da visita, com o prazo de volta e o motivo."
+  },
+  {
+   "titulo": "O negócio foi para Reciclagem sozinho",
+   "chaves": "reciclagem automática, foi sozinho, 15 dias, parado, travado, recicla em, sumiu do funil",
+   "texto": "Negócio parado há mais de 15 dias úteis na etapa, sem próximo passo e fora do Planejamento, vai para Reciclagem sozinho (só nas etapas antes do pagamento). O cartão avisa nos dias anteriores com \"Recicla em N d\". Para ele ficar, marque o próximo passo ou ponha no plano."
+  },
+  {
+   "titulo": "Reativar um negócio perdido ou em Reciclagem",
+   "chaves": "reativar, reabrir, voltar, resgatar, ex-cliente, reconquista, visita de reativação",
+   "texto": "No Cockpit, em \"Meu funil\": da coluna \"RECICLAGEM\", a seta \"→\" leva o negócio para Visita; em \"Perdidos\", o botão \"reabrir\" volta para Prospecção. No app, marcar um próximo passo num negócio em Reciclagem ou Perdido o devolve ao funil, e a ação aparece como \"Visita de reativação\"."
+  },
+  {
+   "titulo": "Fazer e enviar uma proposta",
+   "chaves": "proposta, preço, valor do plano, calculadora, enviar proposta, WhatsApp, orçamento, quanto custa, desconto",
+   "texto": "No Cockpit, aba \"Propostas\" (a calculadora de planos). Em \"Plano Base\" escolha o tipo, o plano e a periodicidade; em \"Módulos Adicionais\" marque os extras. A proposta aparece ao lado. Informe o restaurante (busque no funil ou digite) e o telefone, escolha o próximo passo e toque em \"Enviar no WhatsApp\": a imagem é copiada e a conversa abre; no computador, cole com Ctrl+V antes de enviar. Há também \"Baixar PNG\", \"Copiar texto\", \"Registrar no HubSpot\" e \"Virar para o cliente\". Dá para começar pela ficha do negócio, no botão \"Gerar proposta\". Valor e desconto saem sempre daqui, nunca de memória."
+  },
+  {
+   "titulo": "Ver em que etapa estou perdendo venda",
+   "chaves": "conversão, onde perco, taxa, funil, de cada 100, gargalo, Minha conversão, por que não fecho",
+   "texto": "No Cockpit, aba \"Minha conversão\". O bloco \"Onde você perde\" mostra Portas, Decisor, Demo, Negociação e Cliente, com a taxa entre cada passo; toque num número para ver a lista de negócios. O painel \"Para a sua meta\" diz quantos clientes faltam e quantas portas e demos isso pede."
+  },
+  {
+   "titulo": "Ver quanto ganhei e os meses anteriores",
+   "chaves": "comissão, quanto ganhei, variável, meses anteriores, histórico, dinheiro, bônus recebido, salário",
+   "texto": "No Cockpit, aba \"Hoje\", cartão \"Meu dinheiro\": o variável do mês, o que a próxima venda vale e o botão \"Comissão\". Embaixo, \"Meses anteriores\" abre mês a mês. Em \"Minha conversão\", a seção \"Meses anteriores\" traz a tabela com portas, decisor, demos, negociação, clientes, MRR, pontos, variável, bônus e total. Os valores usam a tabela de comissão de hoje, e o fechamento oficial pode mover uma venda de mês."
+  },
+  {
+   "titulo": "Pontos da semana e o bônus",
+   "chaves": "pontos, placar, ranking, bônus da semana, quanto vale, pontuação, disputa, prêmio, como pontuar",
+   "texto": "Venda vale 100 pontos; demo vale 25 (o negócio que entrou em Demo/Proposta, uma vez por negócio na semana); visita com prova vale 3. Cada restaurante pontua uma vez na semana e não há teto de visitas por dia. Venda, demo e visita contam de segunda a domingo. Visita em quem já é cliente conta como visita, mas não entra na disputa do bônus. Quem faz mais pontos no time leva o bônus da semana. No Cockpit, veja em \"Hoje\", cartão \"A semana\"; no app, na aba \"Eu\"."
+  },
+  {
+   "titulo": "O que o Hoje do Cockpit mostra",
+   "chaves": "Hoje, o que fazer hoje, meu dia, plano do dia, primeira porta, painel, tela inicial",
+   "texto": "\"O dia de hoje\" mostra as visitas com prova e as demos contra a meta do dia, e as paradas do plano com o estado de cada uma (\"a próxima\", \"horário fixo\", \"a fazer\", \"feita no app\", \"ficou para trás\"); sem plano, aparece o botão \"Montar o dia\". No meio ficam \"Meu dinheiro\" e \"A meta em ação\". À direita, \"O que cobrar\" e \"A semana\". A chave do topo troca entre \"Antes de sair\", \"Na rua\" e \"Fecho\"."
+  },
+  {
+   "titulo": "\"O que cobrar\" e os avisos do Hoje",
+   "chaves": "o que cobrar, cobrança, parado, etapa entupida, sem como foi, ficou para trás, aviso, pendência",
+   "texto": "\"O que cobrar\" lista os seus negócios parados, por etapa, com o dinheiro mais perto primeiro; o botão \"Pôr em [dia]\" joga o primeiro no plano e \"Ver\" abre a coluna no \"Meu funil\". Numa parada, 'sem \"como foi\"' quer dizer que você fez o check-in e não registrou o desfecho: registre no app. \"Ficou para trás\" é a parada do plano que não foi feita."
+  },
+  {
+   "titulo": "O que o Hoje do app mostra",
+   "chaves": "Hoje no app, fila, atrasados, ligar hoje, sem passo, tarefas, o que fazer no celular",
+   "texto": "A aba \"Hoje\" do app abre com três contagens (atrasados, ligar hoje e sem passo), o placar do dia e o plano, com o botão \"Ir\" em cada porta. Depois vêm \"Meu dinheiro\", \"A meta em ação\", \"O que cobrar\" e \"A semana\", e os grupos \"Atrasados\", \"Ligar hoje\" e \"Sem próximo passo\". Cada linha tem \"Ligar\", \"WhatsApp\", \"Pôr no plano\", \"Remarcar\" e \"Sem interesse\". Sem plano, aparece \"Montar o dia\"."
+  },
+  {
+   "titulo": "Avisos no celular e no sino",
+   "chaves": "aviso, notificação, push, sino, recado do gestor, cobrança do gestor, lembrete, alerta, ativar avisos",
+   "texto": "O sino \"Avisos\" do app mostra envios que não subiram (com \"Tentar de novo\"), negócios que precisam de você e os recados do gestor. Recado ou cobrança do gestor abre sozinho ao entrar no app, com o botão \"Entendi\". Os avisos no celular são ligados em \"Ativar avisos\": até 4 por dia, nada depois das 19h. No iPhone é preciso antes \"Adicionar à Tela de Início\"."
+  },
+  {
+   "titulo": "Sem internet na rua: perco o registro?",
+   "chaves": "sem internet, sem sinal, offline, não tem rede, fila, não enviou, caiu a conexão",
+   "texto": "Não. No app, o Cheguei funciona sem sinal: grava no celular com a hora e o GPS, fica na fila e sobe sozinho quando o sinal voltar. Se algo falhar, aparece no sino com \"Tentar de novo\". No Cockpit, mandar para Perdido, para Reciclagem ou voltar etapa também entram na fila sem sinal; avanço que pede registro e o envio ao onboarding precisam de conexão. Isto é sobre o app e o Cockpit do vendedor, não sobre o sistema do restaurante."
+  },
+  {
+   "titulo": "Apareceu \"Etapa inválida\"",
+   "chaves": "etapa inválida, erro, não gravou, não salvou o campo, servidor recusou, erro ao salvar",
+   "texto": "Quase sempre é um negócio já pago (em Ganho): ele não aceita movimento nem mudança de campo à mão. O que faltar você preenche em \"Enviar para onboarding\", no cartão dele no \"Meu funil\"."
+  },
+  {
+   "titulo": "O pino está no lugar errado",
+   "chaves": "pino errado, mover pino, endereço errado, localização errada, editar localização, restaurante mudou",
+   "texto": "No app, abra o cartão e toque em \"Mover o pino\" (só o dono do negócio ou o gestor). Em \"Editar localização\", use \"Estou no local\" ou \"Buscar\" e depois \"Salvar nova localização\". Atenção: mover o pino na hora do check-in tira a prova do GPS daquela visita. Em Ag. Pagamento o pino fica travado."
+  },
+  {
+   "titulo": "Onde está o Playbook",
+   "chaves": "playbook, manual, o que falar, objeção, script, fala pronta, material",
+   "texto": "No Cockpit, aba \"Playbook\" do menu, com busca. No app: a pílula \"Playbook\" no cabeçalho do \"Hoje\", a linha \"Playbook\" na aba \"Eu\" e \"Fala pronta\" na folha do mapa; no app ele funciona sem sinal."
+  },
+  {
+   "titulo": "Abas do Cockpit do executivo",
+   "chaves": "aba, abas, menu, Rotas, Agenda, não aparece a aba, onde fica cada aba",
+   "texto": "O menu do executivo tem: \"Hoje\", \"Hubia\", \"Meu funil\", \"Planejamento\", \"Minha conversão\", \"Propostas\" e \"Playbook\", mais os atalhos para a TakeatOS e o HubSpot. \"Trilha\" só aparece para quem entra a partir de janeiro de 2027. \"Rotas\" é do gestor. As contas-alvo e a prospecção de rua ficam dentro do \"Planejamento\". A Hubia fica só no Cockpit, não no app de rua."
+  }
+ ]
+}

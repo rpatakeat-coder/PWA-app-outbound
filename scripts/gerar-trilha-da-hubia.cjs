@@ -34,7 +34,8 @@ const saida = [];
 TE.ordem().forEach(function (id) {
   if (FORA.indexOf(id) >= 0) return;
   const et = TE.etapas[id], fase = TE.faseDe(id);
-  const onde = 'Trilha · ' + fase.nome + ' · ' + et.titulo;
+  // sem a palavra "trilha" no título: senão toda pergunta sobre a trilha puxaria qualquer cartão
+  const onde = fase.nome + ' · ' + et.titulo;
   (et.passos || []).forEach(function (p) {
     if (p.t === 'cartao') {
       const linhas = (p.lista || []).map(function (l) { return '- ' + [l[0], l[1], l[2]].filter(Boolean).map(limpa).join(': ').replace(/^: /, ''); });

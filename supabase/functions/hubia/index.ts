@@ -16,7 +16,6 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { escolher, indexar, material, ROTULO, trechosDoPlaybook, type Indice, type Trecho } from './saber.ts';
 import { PISTAS } from './pistas.ts';
-import { MANUAL } from './manual.ts';
 
 const HUB = 'https://takeathub-api.vercel.app/hubia/chat';
 const POR_HORA = 30; // perguntas por pessoa, por hora: a Hubia custa IA e o detalhado tem cota
@@ -46,37 +45,44 @@ const FUNCAO = [
   'Se não tiver certeza, diga que não sabe e indique confirmar com o líder. Não invente.',
 ].join(' ');
 
-// O Playbook do Field mora em cockpit_config (a mesma cópia que a tela lê). Fica guardado
-// enquanto a função está quente: são ~740 KB, e ler isso a cada pergunta pesaria o banco.
+// O que a Hubia recebe do Field vem de três lugares, todos fora deste código, para que mudar
+// o conteúdo nunca peça redeploy da função:
+//   - o Playbook do Field, de cockpit_config (a mesma cópia que a tela lê);
+//   - o manual do Cockpit e do app, de gestao/public/hubia/manual.json (PWA);
+//   - a trilha de entrada, de gestao/public/hubia/trilha.json (PWA, gerado por
+//     scripts/gerar-trilha-da-hubia.cjs).
+// Fica tudo guardado enquanto a função está quente: o Playbook são ~740 KB, e ler isso a
+// cada pergunta pesaria o banco.
 const GUARDA_MS = 15 * 60_000;
-// A trilha de entrada vem pronta, em trechos, de um arquivo publicado junto com o Cockpit
-// (scripts/gerar-trilha-da-hubia.cjs no PWA). Mudou a trilha, gera e publica: a função não muda.
-const TRILHA_URL = 'https://fieldtakeat.vercel.app/gestao/hubia/trilha.json';
-async function trilhaDoField(): Promise<Trecho[]> {
+const ARQUIVOS = 'https://fieldtakeat.vercel.app/gestao/hubia/';
+async function doArquivo(nome: string, fonte: 'manual' | 'trilha'): Promise<Trecho[]> {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 4000);
-    const r = await fetch(TRILHA_URL, { signal: ctrl.signal }).finally(() => clearTimeout(t));
+    const r = await fetch(ARQUIVOS + nome, { signal: ctrl.signal }).finally(() => clearTimeout(t));
     if (!r.ok) return [];
     const j = await r.json();
     return (Array.isArray(j?.trechos) ? j.trechos : []).slice(0, 300)
       .filter((x: any) => x && typeof x.titulo === 'string' && typeof x.texto === 'string' && x.texto.length > 30)
-      .map((x: any) => ({ fonte: 'trilha' as const, titulo: x.titulo.slice(0, 200), texto: x.texto.slice(0, 1700), chaves: String(x.chaves ?? '').slice(0, 400), pagina: String(x.pagina ?? '').slice(0, 400) }));
+      .map((x: any) => ({ fonte, titulo: x.titulo.slice(0, 200), texto: x.texto.slice(0, 1700), chaves: String(x.chaves ?? '').slice(0, 400), pagina: String(x.pagina ?? '').slice(0, 400) }));
   } catch { return []; }
 }
 let guardado: { em: number; ix: Indice } | null = null;
 async function indiceDoField(svc: any): Promise<Indice> {
   if (guardado && Date.now() - guardado.em < GUARDA_MS) return guardado.ix;
-  let doPlaybook: Trecho[] = [];
-  try {
-    const { data } = await svc.from('cockpit_config').select('conteudo').eq('chave', 'playbook').maybeSingle();
-    // só as páginas do ofício do vendedor (as que têm pista); as de produto ficam com a Hubia
-    const paginas = (data?.conteudo?.paginas ?? []).filter((p: any) => PISTAS[String(p?.id ?? '')]);
-    doPlaybook = trechosDoPlaybook({ paginas }, PISTAS);
-  } catch { doPlaybook = []; }
-  const ix = indexar([...MANUAL, ...doPlaybook, ...(await trilhaDoField())]);
-  // sem o Playbook a Hubia ainda responde pelo manual; tenta de novo na próxima pergunta
-  if (doPlaybook.length) guardado = { em: Date.now(), ix };
+  const playbook = async (): Promise<Trecho[]> => {
+    try {
+      const { data } = await svc.from('cockpit_config').select('conteudo').eq('chave', 'playbook').maybeSingle();
+      // só as páginas do ofício do vendedor (as que têm pista); as de produto ficam com a Hubia
+      const paginas = (data?.conteudo?.paginas ?? []).filter((p: any) => PISTAS[String(p?.id ?? '')]);
+      return trechosDoPlaybook({ paginas }, PISTAS);
+    } catch { return []; }
+  };
+  const [doPlaybook, manual, trilha] = await Promise.all([playbook(), doArquivo('manual.json', 'manual'), doArquivo('trilha.json', 'trilha')]);
+  const ix = indexar([...manual, ...doPlaybook, ...trilha]);
+  // faltou alguma fonte: a Hubia responde com o que veio, e a função tenta de novo em 2 minutos
+  const completo = doPlaybook.length > 0 && manual.length > 0 && trilha.length > 0;
+  guardado = { em: completo ? Date.now() : Date.now() - GUARDA_MS + 120_000, ix };
   return ix;
 }
 
