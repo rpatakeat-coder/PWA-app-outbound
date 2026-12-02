@@ -14,7 +14,7 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { escolher, indexar, material, trechosDoPlaybook, type Indice, type Trecho } from './saber.ts';
+import { escolher, indexar, material, ROTULO, trechosDoPlaybook, type Indice, type Trecho } from './saber.ts';
 import { PISTAS } from './pistas.ts';
 import { MANUAL } from './manual.ts';
 
@@ -42,13 +42,28 @@ const FUNCAO = [
   'A conciliação bancária é por importação de arquivo OFX, não por conexão automática com o banco. O alerta de lucro ou prejuízo por prato em tempo real é do Plano Inovação.',
   'Não informe preço de plano nem de adicional: diga que o valor sai da aba Propostas do Cockpit.',
   'Sobre o produto Takeat (o que o sistema faz, como calcula, o que integra, em que plano entra), responda pelas suas próprias fontes, que vêm do sistema: elas valem mais que qualquer material de vendas.',
-  'No começo da conversa pode vir o MATERIAL DO FIELD, que trata só do trabalho do vendedor: como usar o Cockpit e o app de rua (nomes de aba e de botão) e técnica de venda na rua. Use-o apenas para isso.',
+  'No começo da conversa pode vir o MATERIAL DO FIELD, que trata só do trabalho do vendedor: como usar o Cockpit e o app de rua (nomes de aba e de botão), técnica de venda na rua e a trilha de entrada do time. Use-o apenas para isso.',
   'Se não tiver certeza, diga que não sabe e indique confirmar com o líder. Não invente.',
 ].join(' ');
 
 // O Playbook do Field mora em cockpit_config (a mesma cópia que a tela lê). Fica guardado
 // enquanto a função está quente: são ~740 KB, e ler isso a cada pergunta pesaria o banco.
 const GUARDA_MS = 15 * 60_000;
+// A trilha de entrada vem pronta, em trechos, de um arquivo publicado junto com o Cockpit
+// (scripts/gerar-trilha-da-hubia.cjs no PWA). Mudou a trilha, gera e publica: a função não muda.
+const TRILHA_URL = 'https://fieldtakeat.vercel.app/gestao/hubia/trilha.json';
+async function trilhaDoField(): Promise<Trecho[]> {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4000);
+    const r = await fetch(TRILHA_URL, { signal: ctrl.signal }).finally(() => clearTimeout(t));
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (Array.isArray(j?.trechos) ? j.trechos : []).slice(0, 300)
+      .filter((x: any) => x && typeof x.titulo === 'string' && typeof x.texto === 'string' && x.texto.length > 30)
+      .map((x: any) => ({ fonte: 'trilha' as const, titulo: x.titulo.slice(0, 200), texto: x.texto.slice(0, 1700), chaves: String(x.chaves ?? '').slice(0, 400), pagina: String(x.pagina ?? '').slice(0, 400) }));
+  } catch { return []; }
+}
 let guardado: { em: number; ix: Indice } | null = null;
 async function indiceDoField(svc: any): Promise<Indice> {
   if (guardado && Date.now() - guardado.em < GUARDA_MS) return guardado.ix;
@@ -59,7 +74,7 @@ async function indiceDoField(svc: any): Promise<Indice> {
     const paginas = (data?.conteudo?.paginas ?? []).filter((p: any) => PISTAS[String(p?.id ?? '')]);
     doPlaybook = trechosDoPlaybook({ paginas }, PISTAS);
   } catch { doPlaybook = []; }
-  const ix = indexar([...MANUAL, ...doPlaybook]);
+  const ix = indexar([...MANUAL, ...doPlaybook, ...(await trilhaDoField())]);
   // sem o Playbook a Hubia ainda responde pelo manual; tenta de novo na próxima pergunta
   if (doPlaybook.length) guardado = { em: Date.now(), ix };
   return ix;
@@ -140,7 +155,7 @@ Deno.serve(async (req) => {
       memoria: Array.isArray(r.d.memoria) ? r.d.memoria.slice(0, 8) : [],
       esforco: r.d.esforco ?? (caiu ? 'rapido' : 'detalhado'),
       aviso: r.d.aviso ?? (caiu === 'cota' ? 'Respondido no modo rápido: a cota do detalhado acabou por agora.' : undefined),
-      apoio: semMaterial ? [] : apoio.map((t) => (t.fonte === 'manual' ? 'Manual do Cockpit · ' : 'Playbook · ') + t.titulo).slice(0, 5),
+      apoio: semMaterial ? [] : apoio.map((t) => ROTULO[t.fonte] + ' · ' + t.titulo).slice(0, 5),
       semMaterial: semMaterial || undefined,
     });
   } catch (e) {

@@ -7,7 +7,7 @@
 //
 // Funções puras, sem Deno: dá para testar com node.
 
-export type Trecho = { fonte: 'manual' | 'playbook'; titulo: string; texto: string; chaves?: string; pagina?: string };
+export type Trecho = { fonte: 'manual' | 'playbook' | 'trilha'; titulo: string; texto: string; chaves?: string; pagina?: string };
 
 const VAZIAS = new Set(('a o e as os um uma uns umas de do da dos das no na nos nas em por para pra pro com sem que se eu ele ela '
   + 'meu minha meus minhas seu sua seus suas este esta esse essa isso isto aquele aquela como onde quando qual quais quem '
@@ -106,7 +106,9 @@ export function escolher(ix: Indice, pergunta: string, tetoTotal = 4200, maximo 
       else if (r.x.has(k)) s += 0.3 * p; // só desempata entre quem já passou
     }
     if (fortes < precisa) return { i, s: 0 };
-    if (t.fonte === 'manual') s *= 1.4;
+    // o manual diz onde clicar e vem na frente; a trilha complementa e vem atrás
+    if (t.fonte === 'manual') s *= 2;
+    if (t.fonte === 'trilha') s *= 0.8;
     return { i, s };
   }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
   if (!pontos.length) return [];
@@ -122,6 +124,7 @@ export function escolher(ix: Indice, pergunta: string, tetoTotal = 4200, maximo 
   return saida;
 }
 
+export const ROTULO: Record<string, string> = { manual: 'Manual do Cockpit e do app', playbook: 'Playbook do Field', trilha: 'Trilha de entrada do Field' };
 export function material(trechos: Trecho[]): string {
-  return trechos.map((t, n) => '[' + (n + 1) + '] ' + (t.fonte === 'manual' ? 'Manual do Cockpit e do app' : 'Playbook do Field') + ' · ' + t.titulo + '\n' + t.texto).join('\n\n');
+  return trechos.map((t, n) => '[' + (n + 1) + '] ' + ROTULO[t.fonte] + ' · ' + t.titulo + '\n' + t.texto).join('\n\n');
 }
