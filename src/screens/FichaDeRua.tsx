@@ -1033,6 +1033,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                       <Text style={s.secao}>POR QUE AGORA NÃO?</Text>
                       <View style={s.chips}>
                         {terceira && chip('rec-terceira', MOTIVO_RECICLAGEM_TERCEIRA, !outroMotivoRec && f.motivoReciclagem === MOTIVO_RECICLAGEM_TERCEIRA, () => { setOutroMotivoRec(false); set({ motivoReciclagem: MOTIVO_RECICLAGEM_TERCEIRA }); })}
+                        {f.comoFoi === 'sem_interesse' && !terceira && chip('rec-barrado', MOTIVO_RECICLAGEM_BARRADO, !outroMotivoRec && f.motivoReciclagem === MOTIVO_RECICLAGEM_BARRADO, () => { setOutroMotivoRec(false); set({ motivoReciclagem: MOTIVO_RECICLAGEM_BARRADO }); })}
                         {MOTIVOS_RECICLAGEM.map((m) => chip('recm-' + m, m, !outroMotivoRec && f.motivoReciclagem === m, () => { setOutroMotivoRec(false); set({ motivoReciclagem: m }); }))}
                         {chip('recm-outro', 'Outro', outroMotivoRec, () => { setOutroMotivoRec(true); set({ motivoReciclagem: '' }); })}
                       </View>

@@ -112,7 +112,7 @@ export const MOTIVO_RECICLAGEM_BARRADO = 'Barrado na porta';
    HubSpot ("Estabelecimento fechou"); o Julyan decidiu não mexer na configuração: grava "Outros", com o texto. */
 export const ID_FECHOU_DE_VEZ = 'fechou_de_vez';
 export const TEXTO_FECHOU_DE_VEZ = 'Estabelecimento fechou';
-const FECHOU_DE_VEZ: OpcaoAgora = { id: ID_FECHOU_DE_VEZ, rotulo: 'Fechou de vez', proximo: 'sem_interesse', sub: 'vai para Perdido · sai do mapa' };
+const FECHOU_DE_VEZ: OpcaoAgora = { id: ID_FECHOU_DE_VEZ, rotulo: 'Fechou de vez', proximo: 'sem_interesse', sub: 'vai para Perdido' };
 export const ehFechouDeVez = (f: Pick<Ficha, 'comoFoi' | 'proximo'>): boolean => f.comoFoi === 'estabelecimento_fechado' && f.proximo === 'sem_interesse';
 const FECHOU: OpcaoAgora = { id: 'fechou', rotulo: 'Fechou', proximo: 'fechou', sub: 'emitir a cobrança' };
 const NEGOCIANDO: OpcaoAgora = { id: 'negociando', rotulo: 'Negociando o preço', proximo: 'negociando', sub: 'vai a Negociação' };

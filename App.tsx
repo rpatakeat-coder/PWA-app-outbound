@@ -7549,7 +7549,7 @@ function MainApp() {
                   const r = await comPrazo(Promise.resolve(q), 4000);
                   c = ((r as { data?: Client | null } | undefined)?.data) ?? null;
                 } catch { c = null; }
-                if (c && c.status === 'lead') {
+                if (c && pedeFichaDeRua(c.status)) {
                   const chave = textoNormalizado(c.etapa);
                   const pelaTabela = chave && contextoPino ? contextoPino.etapaDePara.get(chave) ?? null : null;
                   const peloSnapshot = contextoPino ? contextoPino.tempoPorNegocio.get(String(alvo.dealId))?.etapaCodigo ?? null : null;

@@ -6,10 +6,13 @@ const ok = (c: boolean, m: string) => { console.log((c ? 'OK    ' : 'FALHA ') + 
 const L = (x: Partial<LinhaDoFunil>): LinhaDoFunil => ({ dealId: '1', clientId: 'c1', negocio: 'Lugar', etapaId: '1395880469', mrr: null, proximoPasso: null, ...x });
 const HOJE = '2026-12-02';
 const nada = new Set<string>();
+const sem1 = new Set<string>(['1']); // a fila diz: o negócio 1 está sem passo
 
-ok(passoDoCartao(L({}), HOJE, nada).estado === 'sem' && passoDoCartao(L({}), HOJE, nada).passo === 'Sem próximo passo', 'sem tarefa: sem próximo passo');
-ok(passoDoCartao(L({ proximoPasso: '2026-12-01T15:00:00Z' }), HOJE, nada).passo === 'passo vencido há 1 dia', 'tarefa de ontem: vencido há 1 dia');
-ok(passoDoCartao(L({ proximoPasso: '2026-11-25T15:00:00Z' }), HOJE, nada).passo === 'passo vencido há 7 dias', 'tarefa de 25/11: vencido há 7 dias');
+ok(passoDoCartao(L({}), HOJE, sem1).estado === 'sem' && passoDoCartao(L({}), HOJE, sem1).passo === 'Sem próximo passo', 'a fila diz sem passo e não há tarefa: sem próximo passo');
+ok(passoDoCartao(L({}), HOJE, nada).estado === 'ok' && passoDoCartao(L({}), HOJE, nada).passo === 'próximo passo marcado', 'sem tarefa, mas a fila vê passo (plano do dia, próxima atividade): não cobra');
+ok(passoDoCartao(L({ proximoPasso: '2026-11-10T15:00:00Z' }), HOJE, nada).estado === 'ok', 'tarefa velha esquecida com follow-up que a fila vê: não pinta de vermelho');
+ok(passoDoCartao(L({ proximoPasso: '2026-12-01T15:00:00Z' }), HOJE, sem1).passo === 'passo vencido há 1 dia', 'tarefa de ontem: vencido há 1 dia');
+ok(passoDoCartao(L({ proximoPasso: '2026-11-25T15:00:00Z' }), HOJE, sem1).passo === 'passo vencido há 7 dias', 'tarefa de 25/11: vencido há 7 dias');
 ok(passoDoCartao(L({ proximoPasso: '2026-12-02T15:00:00Z' }), HOJE, nada).passo === 'próximo passo hoje', 'tarefa de hoje');
 ok(passoDoCartao(L({ proximoPasso: '2026-12-03T12:00:00Z' }), HOJE, nada).passo === 'próximo passo amanhã', 'tarefa de amanhã');
 ok(passoDoCartao(L({ proximoPasso: '2026-12-04T12:00:00Z' }), HOJE, nada).passo === 'próximo passo sex 04/12', 'tarefa de sexta: o dia da semana e a data');
@@ -24,7 +27,7 @@ const carteira = [
   L({ dealId: 'd', negocio: 'Gama', etapaId: '1398311191', proximoPasso: '2026-12-31T12:00:00Z' }),
   L({ dealId: 'e', negocio: 'Ganho', etapaId: '1396006162' }),
 ];
-const F = montarMeuFunil(carteira, HOJE, nada);
+const F = montarMeuFunil(carteira, HOJE, new Set(['b', 'c']));
 ok(F.grupos.map((g) => g.rotulo).join() === 'Prospecção,Negociação', 'os grupos seguem a ordem do funil e só aparece etapa com negócio');
 ok(F.grupos[1].cartoes.map((c) => c.negocio).join() === 'Alfa,Zebra' && F.grupos[1].semPasso === 1, 'em cada etapa, quem está sem passo vem primeiro, e o cabeçalho conta');
 ok(F.grupos[0].semPasso === 1 && F.grupos[0].cartoes[0].estado === 'vencido', 'passo vencido conta como "sem próximo passo" no cabeçalho');

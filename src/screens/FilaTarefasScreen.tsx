@@ -205,7 +205,7 @@ function RegistroInline({ item, hoje, feriados, grande = false, discouEm, aoSalv
         </View>
       )}
       <Text style={s.rotuloSecao}>COMO FOI?</Text>
-      <View style={s.grade2}>{COMO_FOI_FILA.map((c) => chip(c.id, c.rotulo, comoFoi === c.id, () => escolherComoFoi(c.id), true))}</View>
+      <View style={s.grade2}>{COMO_FOI_FILA.filter((c) => !(item.etapaId === '1395880473' && c.id === 'sem_interesse')).map((c) => chip(c.id, c.rotulo, comoFoi === c.id, () => escolherComoFoi(c.id), true))}</View>
 
       {comoFoi === 'sem_interesse' && (
         <>
@@ -997,11 +997,13 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
       const plano: AcaoDaLinha = { rotulo: 'Pôr no plano', onPress: () => porNoPlano(i) };
       const remarcar: AcaoDaLinha | null = i.tarefaId ? { rotulo: 'Remarcar', onPress: () => setRemarcando((r) => (r === i.dealId ? null : i.dealId)) } : null;
       const semInteresse: AcaoDaLinha = { rotulo: 'Sem interesse', onPress: () => { if (aberto && aberto !== i.dealId && !podeSair()) return; pedidoDeSaidaAtual = null; setRegistroInicial((r) => ({ ...r, [i.dealId]: 'sem_interesse' })); setAberto(i.dealId); } };
+      /* Ag. Pagamento é do pagamento (automação e Asaas): a fila não oferece tirar o negócio dali (auditoria 02/12/26) */
+      const sem = i.etapaId === '1395880473' ? [] : [semInteresse];
       if (i.motivo === 'visita_sem_registro') return { verbo: { rotulo: 'Registrar', onPress: () => { if (i.clientId) aoRegistrarVisita(i.clientId); } }, outras: [ligar, whats] };
-      if (tipo === 'sp') return { verbo: { rotulo: 'Dar o passo', onPress: () => porNoPlano(i) }, outras: [ligar, whats, semInteresse] };
-      if (tipo === 'ant') return { verbo: remarcar ?? plano, outras: [ligar, semInteresse] };
+      if (tipo === 'sp') return { verbo: { rotulo: 'Dar o passo', onPress: () => porNoPlano(i) }, outras: [ligar, whats, ...sem] };
+      if (tipo === 'ant') return { verbo: remarcar ?? plano, outras: [ligar, ...sem] };
       const verbo = i.presencial ? plano : i.verbo === 'WhatsApp' ? whats : ligar;
-      const outras = [ligar, whats, plano, remarcar, semInteresse].filter((a): a is AcaoDaLinha => !!a && a.rotulo !== verbo.rotulo);
+      const outras = [ligar, whats, plano, remarcar, ...sem].filter((a): a is AcaoDaLinha => !!a && a.rotulo !== verbo.rotulo);
       return { verbo, outras };
     };
     const subDe = (i: CardDaFila, tipo: Tipo) => {

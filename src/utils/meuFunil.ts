@@ -31,13 +31,18 @@ const diasEntre = (de: string, ate: string) => Math.round((Date.parse(ate + 'T12
 export function passoDoCartao(l: LinhaDoFunil, hoje: string, semPassoIds: Set<string>): { estado: EstadoDoPasso; passo: string } {
   /* em Ag. Pagamento o passo é o pagamento, que não é do executivo: nunca cobra */
   if (l.etapaId === ETAPA_PAGAMENTO && !l.proximoPasso) return { estado: 'ok', passo: 'esperando o pagamento' };
-  if (!l.proximoPasso) return { estado: 'sem', passo: 'Sem próximo passo' };
-  const dia = diaBRT(l.proximoPasso), d = diasEntre(hoje, dia);
-  if (d < 0) return { estado: 'vencido', passo: `passo vencido há ${-d === 1 ? '1 dia' : `${-d} dias`}` };
+  /* Quem decide se há passo é a fila (a mesma regra do Hoje e do Cockpit): ela vê a tarefa futura, o plano do dia e a
+     data de próxima atividade. A data daqui é só a da tarefa aberta mais antiga e serve para escrever o texto
+     (auditoria 02/12/26: uma tarefa velha esquecida não pode pintar de vermelho quem tem follow-up marcado). */
+  const semPasso = semPassoIds.has(l.dealId);
+  const dia = l.proximoPasso ? diaBRT(l.proximoPasso) : null, d = dia ? diasEntre(hoje, dia) : null;
+  if (semPasso) {
+    return d != null && d < 0 ? { estado: 'vencido', passo: `passo vencido há ${-d === 1 ? '1 dia' : `${-d} dias`}` } : { estado: 'sem', passo: 'Sem próximo passo' };
+  }
+  if (!dia || d == null || d < 0) return { estado: 'ok', passo: 'próximo passo marcado' };
   const dt = new Date(dia + 'T12:00:00Z');
   const quando = d === 0 ? 'hoje' : d === 1 ? 'amanhã' : `${SEM[dt.getUTCDay()]} ${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
-  /* a fila pode dizer que este negócio está sem passo válido mesmo com uma data (a regra é dela) */
-  return semPassoIds.has(l.dealId) ? { estado: 'sem', passo: 'Sem próximo passo' } : { estado: 'ok', passo: `próximo passo ${quando}` };
+  return { estado: 'ok', passo: `próximo passo ${quando}` };
 }
 
 /** Os grupos na ordem do funil, só os que têm negócio; em cada um, primeiro quem está sem passo ou vencido. */

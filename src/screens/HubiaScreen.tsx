@@ -209,12 +209,16 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
     const grande = imagens.slice(0, cabem).some((a) => ehPdf(a) && a.size > TETO_PDF);
     void Promise.all(imagens.slice(0, cabem).map((a) => (ehPdf(a) ? lerPdf(a) : reduzir(a)))).then((prontas) => {
       if (!vivo.current) return;
-      const boas = prontas.filter((f): f is Foto => !!f);
+      const lidas = prontas.filter((f): f is Foto => !!f);
+      /* o servidor lê até 8 MB somados por pergunta e descarta o resto calado: aqui o anexo que passaria fica de fora, com aviso (auditoria 02/12/26) */
+      const ja = fotos.reduce((n, f) => n + (f.data?.length ?? 0), 0);
+      let soma = ja; const boas = lidas.filter((f) => { const t = f.data?.length ?? 0; if (soma + t > 8_000_000) return false; soma += t; return true; });
+      const passou = boas.length < lidas.length;
       setFotos((fs) => [...fs, ...boas].slice(0, TETO_FOTOS));
       setPreparando(false);
-      setErro(grande ? 'PDF acima de 4 MB não vai. Mande um menor ou só as páginas que importam.' : boas.length < prontas.length ? 'Não consegui abrir um dos arquivos. Tente outro.' : imagens.length > cabem ? 'São até 3 anexos por pergunta: fiquei com os primeiros.' : '');
+      setErro(passou ? 'Os anexos juntos passaram do limite desta pergunta: fiquei com os que cabem. Mande o resto numa próxima.' : grande ?'PDF acima de 4 MB não vai. Mande um menor ou só as páginas que importam.' : boas.length < prontas.length ? 'Não consegui abrir um dos arquivos. Tente outro.' : imagens.length > cabem ? 'São até 3 anexos por pergunta: fiquei com os primeiros.' : '');
     });
-  }, [fotos.length]);
+  }, [fotos]);
 
   /* o campo de arquivo é criado na hora do toque: o clique precisa sair do gesto da pessoa */
   const abrirArquivo = (modo: 'camera' | 'galeria' | 'pdf') => {
