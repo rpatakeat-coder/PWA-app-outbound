@@ -18,6 +18,13 @@ import { escolher, indexar, material, ROTULO, semAcento, trechosDoPlaybook, type
 import { PISTAS, PISTAS_PRODUTO } from './pistas.ts';
 
 const HUB = 'https://takeathub-api.vercel.app/hubia/chat';
+const IMAGENS = ['image/jpeg', 'image/png', 'image/webp'];
+const DOCUMENTOS = [
+  'application/pdf', 'text/csv', 'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+];
 const POR_HORA = 30; // perguntas por pessoa, por hora: a Hubia custa IA e o detalhado tem cota
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -125,13 +132,20 @@ Deno.serve(async (req) => {
   // ---- 2. a pergunta ----
   let corpo: any = {};
   try { corpo = await req.json(); } catch { return json(400, { erro: 'Corpo inválido.' }); }
-  // Foto ou print junto da pergunta (02/12/2026): o mesmo formato que o chat do TakeatHub manda,
-  // { mimeType, data em base64 }. Só imagem, até 3, cada uma já reduzida pelo Cockpit.
+  // Anexo junto da pergunta (02/12/2026): o mesmo formato que o chat do TakeatHub manda,
+  // { mimeType, data em base64 }. Até 3: imagem (já reduzida pela tela) ou documento
+  // (PDF, planilha, Word, apresentação), com teto por arquivo e no total.
+  let somaDosAnexos = 0;
   const midias = (Array.isArray(corpo?.midias) ? corpo.midias : []).slice(0, 3)
     .map((m: any) => ({ mimeType: String(m?.mimeType ?? ''), data: String(m?.data ?? '') }))
-    .filter((m: any) => ['image/jpeg', 'image/png', 'image/webp'].includes(m.mimeType) && m.data.length > 100 && m.data.length <= 1_600_000 && /^[A-Za-z0-9+/=]+$/.test(m.data));
+    .filter((m: any) => {
+      const teto = IMAGENS.includes(m.mimeType) ? 1_600_000 : DOCUMENTOS.includes(m.mimeType) ? 6_000_000 : 0;
+      if (!teto || m.data.length < 20 || m.data.length > teto || somaDosAnexos + m.data.length > 8_000_000 || !/^[A-Za-z0-9+/=]+$/.test(m.data)) return false;
+      somaDosAnexos += m.data.length;
+      return true;
+    });
   let pergunta = String(corpo?.pergunta ?? '').trim().slice(0, 1500);
-  if (pergunta.length < 3 && midias.length) pergunta = 'Veja a imagem e me diga o que importa nela para a venda.';
+  if (pergunta.length < 3 && midias.length) pergunta = 'Veja o anexo e me diga o que importa nele para a venda.';
   if (pergunta.length < 3) return json(400, { erro: 'Escreva a pergunta.' });
   if (!chave) return json(503, { erro: 'A Hubia ainda não foi ligada: falta a chave no servidor.', semChave: true });
 

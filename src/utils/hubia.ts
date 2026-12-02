@@ -1,9 +1,10 @@
 // A parte da aba Hubia que não depende de tela: dá para testar com tsx (hubia.teste.ts).
 
-export type Foto = { mimeType: string; data: string; mini: string };
+/** Um anexo pronto para ir: imagem (com miniatura) ou PDF (sem miniatura, com o nome). */
+export type Foto = { mimeType: string; data: string; mini: string; nome?: string };
 export type Turno = {
   role: 'user' | 'model'; text: string;
-  fotos?: string[]; fontes?: string[]; apoio?: string[]; aviso?: string; de?: string; voto?: 'sim' | 'nao';
+  fotos?: string[]; docs?: string[]; fontes?: string[]; apoio?: string[]; aviso?: string; de?: string; voto?: 'sim' | 'nao';
 };
 
 export const SUGESTOES: Array<{ assunto: string; pergunta: string }> = [
@@ -12,6 +13,7 @@ export const SUGESTOES: Array<{ assunto: string; pergunta: string }> = [
   { assunto: 'PRODUTO', pergunta: 'Integra com iFood e 99Food?' },
   { assunto: 'O APP', pergunta: 'Minha visita não contou no placar. Por quê?' },
 ];
+export const PERGUNTAS_DO_PDF = ['Resuma este documento', 'O que importa aqui para a venda?'];
 export const PERGUNTAS_DA_FOTO = ['O que você vê aqui?', 'Leia este cardápio: o que a Takeat resolve?', 'Que sistema é este e como eu comparo?'];
 
 const FONTES: Record<string, string> = {

@@ -14,10 +14,10 @@ import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore }
 import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { supabase } from '../integrations/supabase/client';
-import { IconCamera, IconCheck, IconClose, IconCopiar, IconEnviar, IconHubia, IconImagem, IconMicrofone, useIconColors } from '../components/icons';
+import { IconCamera, IconCheck, IconClipe, IconClose, IconDocumento, IconCopiar, IconEnviar, IconHubia, IconImagem, IconMicrofone, useIconColors } from '../components/icons';
 import { useKeyboardHeight } from '../components/KeyboardAvoidingView';
 import {
-  blocosDaResposta, cumprimentoDaHora, miniValida, nomeDaFonte, PERGUNTAS_DA_FOTO, SUGESTOES, textoLimpo,
+  blocosDaResposta, cumprimentoDaHora, miniValida, nomeDaFonte, PERGUNTAS_DA_FOTO, PERGUNTAS_DO_PDF, SUGESTOES, textoLimpo,
   type Foto, type Turno,
 } from '../utils/hubia';
 
@@ -55,10 +55,10 @@ const assinar = (f: () => void) => { ouvintes.add(f); return () => { ouvintes.de
 
 function perguntarAHubia(id: string, bruto: string, imagens: Foto[]) {
   const c = conversaDe(id);
-  const q = bruto.trim() || (imagens.length ? 'O que você vê nesta imagem? Diga o que importa para a venda.' : '');
+  const q = bruto.trim() || (imagens.length ? 'Veja o anexo e diga o que importa nele para a venda.' : '');
   if (c.lendo || q.length < 3) return;
   const historico = c.turnos.slice(-8).map((t) => ({ role: t.role, text: t.text }));
-  mudar(id, { turnos: [...c.turnos, { role: 'user', text: q, fotos: imagens.map((f) => f.mini) }], lendo: true, comFoto: imagens.length > 0, desde: Date.now(), erro: '', devolvido: null });
+  mudar(id, { turnos: [...c.turnos, { role: 'user', text: q, fotos: imagens.filter((f) => f.mini).map((f) => f.mini), docs: imagens.filter((f) => !f.mini).map((f) => f.nome ?? 'documento.pdf') }], lendo: true, comFoto: imagens.length > 0, desde: Date.now(), erro: '', devolvido: null });
   const falhou = (msg?: string) => {
     mudar(id, { turnos: conversaDe(id).turnos.slice(0, -1), lendo: false, erro: msg || 'A Hubia não respondeu agora. Tente de novo.', devolvido: { texto: bruto.trim(), fotos: imagens } });
   };
@@ -109,6 +109,19 @@ function reduzir(arq: File): Promise<Foto | null> {
     };
     img.onerror = () => { URL.revokeObjectURL(url); ok(null); };
     img.src = url;
+  });
+}
+
+/* PDF vai como está, até 4 MB. Testado em 02/12: a Hubia lê PDF; planilha chegou e ela não leu. */
+const TETO_PDF = 4 * 1024 * 1024;
+const ehPdf = (a: File) => a.type === 'application/pdf' || /\.pdf$/i.test(a.name);
+function lerPdf(a: File): Promise<Foto | null> {
+  return new Promise((ok) => {
+    if (!ehPdf(a) || a.size < 1 || a.size > TETO_PDF) { ok(null); return; }
+    const r = new FileReader();
+    r.onerror = () => ok(null);
+    r.onload = () => { const u = String(r.result ?? ''); const v = u.indexOf(','); ok(v > 0 ? { mimeType: 'application/pdf', data: u.slice(v + 1), mini: '', nome: a.name.slice(0, 80) } : null); };
+    r.readAsDataURL(a);
   });
 }
 
@@ -172,27 +185,28 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
   }, [lendo, pessoaId]);
 
   const entrarFotos = useCallback((lista: File[]) => {
-    const imagens = lista.filter((a) => String(a.type).startsWith('image/'));
+    const imagens = lista.filter((a) => String(a.type).startsWith('image/') || ehPdf(a));
     setMenuFoto(false);
     if (!lista.length) return;
-    if (!imagens.length) { setErro('A Hubia lê foto e print. Outro tipo de arquivo ainda não.'); return; }
+    if (!imagens.length) { setErro('A Hubia lê foto, print e PDF. Outro tipo de arquivo ainda não.'); return; }
     const cabem = Math.max(0, TETO_FOTOS - fotos.length);
-    if (!cabem) { setErro('São até 3 imagens por pergunta.'); return; }
+    if (!cabem) { setErro('São até 3 anexos por pergunta.'); return; }
     setPreparando(true); setErro('');
-    void Promise.all(imagens.slice(0, cabem).map(reduzir)).then((prontas) => {
+    const grande = imagens.slice(0, cabem).some((a) => ehPdf(a) && a.size > TETO_PDF);
+    void Promise.all(imagens.slice(0, cabem).map((a) => (ehPdf(a) ? lerPdf(a) : reduzir(a)))).then((prontas) => {
       if (!vivo.current) return;
       const boas = prontas.filter((f): f is Foto => !!f);
       setFotos((fs) => [...fs, ...boas].slice(0, TETO_FOTOS));
       setPreparando(false);
-      setErro(boas.length < prontas.length ? 'Não consegui abrir uma das imagens. Tente outra foto.' : imagens.length > cabem ? 'São até 3 imagens por pergunta: fiquei com as primeiras.' : '');
+      setErro(grande ? 'PDF acima de 4 MB não vai. Mande um menor ou só as páginas que importam.' : boas.length < prontas.length ? 'Não consegui abrir um dos arquivos. Tente outro.' : imagens.length > cabem ? 'São até 3 anexos por pergunta: fiquei com os primeiros.' : '');
     });
   }, [fotos.length]);
 
   /* o campo de arquivo é criado na hora do toque: o clique precisa sair do gesto da pessoa */
-  const abrirArquivo = (camera: boolean) => {
+  const abrirArquivo = (modo: 'camera' | 'galeria' | 'pdf') => {
     const c = document.createElement('input');
-    c.type = 'file'; c.accept = 'image/*';
-    if (camera) c.setAttribute('capture', 'environment'); else c.multiple = true;
+    c.type = 'file'; c.accept = modo === 'pdf' ? 'application/pdf,.pdf' : 'image/*';
+    if (modo === 'camera') c.setAttribute('capture', 'environment'); else c.multiple = true;
     c.onchange = () => entrarFotos(Array.from(c.files ?? []));
     c.click();
     setMenuFoto(false);
@@ -247,7 +261,7 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
           <View style={s.abre}>
             <View style={s.selo}><IconHubia width={30} height={30} fill="#FFFFFF" /></View>
             <Text style={s.abreTitulo}>{cumprimentoDaHora(nome)}</Text>
-            <Text style={s.abreTexto}>Aqui é a Hubia. Pergunte do jeito que você fala, ou mande uma foto: o cardápio, a tela do sistema que o dono usa, a maquininha.</Text>
+            <Text style={s.abreTexto}>Aqui é a Hubia. Pergunte do jeito que você fala, ou anexe pelo clipe: foto do cardápio, print do sistema que o dono usa ou um PDF.</Text>
             <View style={s.sugestoes}>
               {SUGESTOES.map((g) => (
                 <TouchableOpacity key={g.pergunta} accessibilityRole="button" style={s.sugestao} onPress={() => perguntar(g.pergunta, [])}>
@@ -267,6 +281,9 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
                 ))}
               </View>
             )}
+            {(t.docs ?? []).map((d, k) => (
+              <View key={k} style={s.minhaDoc}><IconDocumento width={16} height={16} fill="#FFFFFF" /><Text style={s.minhaDocTexto} numberOfLines={1}>{d}</Text></View>
+            ))}
             <Text style={s.minhaTexto}>{t.text}</Text>
           </View>
         ) : (
@@ -332,15 +349,19 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
       {(fotos.length > 0 || preparando) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.faixaFotos} contentContainerStyle={s.faixaFotosDentro} keyboardShouldPersistTaps="handled">
           {fotos.map((f, k) => (
-            <View key={k} style={s.foto}>
-              <Image source={{ uri: f.mini }} style={s.fotoImg} accessibilityLabel={`Imagem ${k + 1} anexada`} />
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Tirar a imagem ${k + 1}`} hitSlop={10} style={s.fotoX} onPress={() => setFotos((fs) => fs.filter((_, n) => n !== k))}>
+            <View key={k} style={[s.foto, !f.mini && s.fotoDoc]}>
+              {f.mini ? (
+                <Image source={{ uri: f.mini }} style={s.fotoImg} accessibilityLabel={`Imagem ${k + 1} anexada`} />
+              ) : (
+                <><IconDocumento width={20} height={20} fill={cores.brand} /><Text style={s.fotoDocTexto} numberOfLines={1}>{f.nome}</Text></>
+              )}
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Tirar o anexo ${k + 1}`} hitSlop={10} style={s.fotoX} onPress={() => setFotos((fs) => fs.filter((_, n) => n !== k))}>
                 <IconClose width={14} height={14} fill="#FFFFFF" />
               </TouchableOpacity>
             </View>
           ))}
           {preparando && <View style={[s.foto, s.fotoPreparando]}><Text style={s.fotoPreparandoTexto}>Preparando</Text></View>}
-          {fotos.length > 0 && !lendo && PERGUNTAS_DA_FOTO.map((q) => (
+          {fotos.length > 0 && !lendo && (fotos.some((f) => !f.mini) ? PERGUNTAS_DO_PDF : PERGUNTAS_DA_FOTO).map((q) => (
             <TouchableOpacity key={q} accessibilityRole="button" style={s.chip} onPress={() => perguntar(q, fotos)}>
               <Text style={s.chipTexto}>{q}</Text>
             </TouchableOpacity>
@@ -349,21 +370,24 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
       )}
       {menuFoto && !lendo && (
         <View style={s.menuFoto}>
-          <TouchableOpacity accessibilityRole="button" style={s.opcaoFoto} onPress={() => abrirArquivo(true)}>
-            <IconCamera width={20} height={20} fill={cores.brand} /><Text style={s.opcaoFotoTexto}>Tirar foto</Text>
+          <TouchableOpacity accessibilityRole="button" style={s.opcaoFoto} onPress={() => abrirArquivo('camera')}>
+            <IconCamera width={20} height={20} fill={cores.brand} /><Text style={s.opcaoFotoTexto}>Câmera</Text>
           </TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" style={s.opcaoFoto} onPress={() => abrirArquivo(false)}>
-            <IconImagem width={20} height={20} fill={cores.brand} /><Text style={s.opcaoFotoTexto}>Da galeria</Text>
+          <TouchableOpacity accessibilityRole="button" style={s.opcaoFoto} onPress={() => abrirArquivo('galeria')}>
+            <IconImagem width={20} height={20} fill={cores.brand} /><Text style={s.opcaoFotoTexto}>Galeria</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" style={s.opcaoFoto} onPress={() => abrirArquivo('pdf')}>
+            <IconDocumento width={20} height={20} fill={cores.brand} /><Text style={s.opcaoFotoTexto}>PDF</Text>
           </TouchableOpacity>
         </View>
       )}
       <View style={s.barra}>
         <TouchableOpacity
-          accessibilityRole="button" accessibilityLabel="Mandar foto ou print" accessibilityState={{ expanded: menuFoto, disabled: lendo }}
+          accessibilityRole="button" accessibilityLabel="Anexar foto ou PDF" accessibilityState={{ expanded: menuFoto, disabled: lendo }}
           disabled={lendo} style={[s.redondo, fotos.length > 0 && s.redondoAtivo, lendo && s.apagado]}
-          onPress={() => { if (fotos.length >= TETO_FOTOS) setErro('São até 3 imagens por pergunta.'); else setMenuFoto((m) => !m); }}
+          onPress={() => { if (fotos.length >= TETO_FOTOS) setErro('São até 3 anexos por pergunta.'); else setMenuFoto((m) => !m); }}
         >
-          <IconCamera width={20} height={20} fill={fotos.length > 0 ? cores.brand : cores.muted} />
+          <IconClipe width={20} height={20} fill={fotos.length > 0 ? cores.brand : cores.muted} />
         </TouchableOpacity>
         {temVoz() && (
           <TouchableOpacity
@@ -376,7 +400,7 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
         <TextInput
           testID="hubia-campo"
           value={texto} onChangeText={setTexto} editable={!lendo} maxLength={600}
-          placeholder={ouvindo ? 'Pode falar…' : fotos.length ? 'Pergunte sobre a foto' : 'Pergunte à Hubia'}
+          placeholder={ouvindo ? 'Pode falar…' : fotos.length ? 'Pergunte sobre o anexo' : 'Pergunte à Hubia'}
           placeholderTextColor={cores.muted} style={s.campo} returnKeyType="send" enterKeyHint="send"
           onSubmitEditing={() => { if (podeEnviar) perguntar(texto, fotos); }} onFocus={descer}
         />
@@ -406,6 +430,8 @@ const s = StyleSheet.create({
   sugestaoTexto: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: 'var(--text)' },
   minha: { alignSelf: 'flex-end', maxWidth: '88%', gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, borderBottomRightRadius: 6, backgroundColor: 'var(--vermelho-acao)' },
   minhaTexto: { fontSize: 15, lineHeight: 22, color: '#FFFFFF' },
+  minhaDoc: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.18)' },
+  minhaDocTexto: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: '#FFFFFF' },
   minhaFotos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   minhaFoto: { width: 92, height: 92, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)' },
   dela: { alignSelf: 'flex-start', maxWidth: '94%', gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18, borderBottomLeftRadius: 6, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--surface)' },
@@ -441,6 +467,8 @@ const s = StyleSheet.create({
   faixaFotos: { flexGrow: 0, borderTopWidth: 1, borderTopColor: 'var(--border)', backgroundColor: 'var(--surface)' },
   faixaFotosDentro: { alignItems: 'center', gap: 8, paddingTop: 10, paddingHorizontal: 12 },
   foto: { width: 64, height: 64, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--bg)' },
+  fotoDoc: { width: 'auto', maxWidth: 190, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 10, paddingRight: 36 } as never,
+  fotoDocTexto: { flexShrink: 1, fontSize: 12.5, fontWeight: '600', color: 'var(--text)' },
   fotoImg: { width: '100%', height: '100%' },
   fotoX: { position: 'absolute', top: 3, right: 3, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(17,17,17,0.72)' },
   fotoPreparando: { alignItems: 'center', justifyContent: 'center' },
