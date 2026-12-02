@@ -103,6 +103,15 @@ const trimOrNull = (v: unknown): string | null => {
 };
 
 const str = (v: unknown): string => trimOrNull(v) ?? '';
+// E-MAIL DO CONTATO (auditoria 01/12/26). O HubSpot recusa o contato INTEIRO quando o e-mail é inválido
+// ("klr_kamila@hotmail", sem o ".com"): nome, cidade e telefone também não iam, e ninguém ficava sabendo
+// (3 vezes num dia). E-mail vazio segue como antes; e-mail mal escrito fica de fora e o resto grava.
+const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const emailDoContato = (v: unknown): Record<string, string> => {
+  const e = str(v);
+  if (e && !EMAIL_VALIDO.test(e)) { console.warn('[hubspot-sync] e-mail inválido fica fora do contato:', e); return {}; }
+  return { email: e };
+};
 
 // Escapa texto que vai virar rich text (hs_note_body) — HubSpot renderiza HTML
 // nas notas, entao qualquer campo controlado pelo usuario (body, nome do autor)
@@ -274,6 +283,24 @@ async function repQuePede(req: Request): Promise<string | null> {
   }
 }
 
+const ETAPA_GANHO = '1396006162';
+const ETAPA_ENVIADO_ONBOARDING = '1396006163';
+const ETAPAS_FECHADAS = new Set([ETAPA_GANHO, ETAPA_ENVIADO_ONBOARDING]);
+// O dono é alguém que está na rua hoje? (a mesma lista de quem "reabre e leva"). Erro de leitura = não:
+// a trava de colega só fecha quando há certeza.
+async function ehDoTime(ownerId: string): Promise<boolean> {
+  try {
+    const svc = serviceClient();
+    const { data: perfis } = await svc.from('profiles').select('id').eq('id_hubspot', ownerId).limit(5);
+    const ids = (perfis ?? []).map((x: { id: string }) => x.id);
+    if (!ids.length) return false;
+    const { data: time } = await svc.from('equipe_cockpit').select('papel, conta_no_time').in('profile_id', ids).eq('ativo', true);
+    return (time ?? []).some((t: { papel: string; conta_no_time: boolean | null }) => t.papel === 'rep' || t.conta_no_time === true);
+  } catch {
+    return false;
+  }
+}
+
 // Quem pede tem o papel 'view'? Sai do JWT, nunca do corpo. Falha aberta de propósito: sem
 // identidade ou com erro de leitura a resposta é "não", e a escrita segue como sempre seguiu
 // — travar o check-in do time por causa de uma consulta que falhou seria pior que o defeito.
@@ -306,16 +333,34 @@ async function handleChangeStage(token: string, body: Record<string, unknown>, r
       : {};
   const properties: Record<string, unknown> = { ...normalizeProperties(sub), dealstage: stageId };
 
-  let novoDono: string | null = null;
-  if (!ETAPAS_REABRIVEIS.has(stageId)) {
-    const eu = await repQuePede(req);
-    if (eu) {
-      const atual = await hsFetch(token, 'GET', `/crm/v3/objects/deals/${idHubspot}?properties=dealstage,pipeline,hubspot_owner_id`);
-      const p = atual.ok ? (atual.body?.properties ?? {}) : {};
-      if (trimOrNull(p.pipeline) === CREATE_PIN_PIPELINE_ID
-        && ETAPAS_REABRIVEIS.has(trimOrNull(p.dealstage) ?? '')
-        && trimOrNull(p.hubspot_owner_id) !== eu) novoDono = eu;
+  // AS TRÊS TRAVAS QUE A OUTRA ROTA JÁ TINHA (auditoria 01/12/26). O Cockpit e a folha nova do app mudam etapa
+  // pela cockpit-api, que confere dono, Ganho e negócio fechado. Esta rota (o check-in e o modal antigo do app)
+  // não conferia nada: medido nos logs, um executivo fez check-in no negócio ABERTO de um colega e a etapa andou
+  // (o próximo passo, pela outra rota, foi recusado: metade passou), e alguém tentou 3 vezes mover um cliente já
+  // ganho. Em 30 dias, 0 mudanças legítimas para Ganho ou saindo de fechado por aqui, e 8 em aberto de colega.
+  // Só vale para o funil do Field Sales e só quando o negócio foi lido: leitura que falha não trava o check-in.
+  const eu = await repQuePede(req);
+  const atual = await hsFetch(token, 'GET', `/crm/v3/objects/deals/${idHubspot}?properties=dealstage,pipeline,hubspot_owner_id`);
+  const p = atual.ok ? (atual.body?.properties ?? {}) : {};
+  const etapaDeAgora = trimOrNull(p.dealstage) ?? '';
+  const donoDeAgora = trimOrNull(p.hubspot_owner_id);
+  if (atual.ok && trimOrNull(p.pipeline) === CREATE_PIN_PIPELINE_ID && etapaDeAgora !== stageId) {
+    if (stageId === ETAPA_GANHO) {
+      return json(409, { error: 'Ganho só entra pelo pagamento no Asaas', detail: 'Quando o pagamento cai, o negócio vai para Ganho sozinho.' });
     }
+    if (ETAPAS_FECHADAS.has(etapaDeAgora) && !(etapaDeAgora === ETAPA_GANHO && stageId === ETAPA_ENVIADO_ONBOARDING)) {
+      return json(409, { error: 'Este negócio já está fechado e a etapa não muda mais por aqui', detail: 'Negócio pago só segue para o onboarding.' });
+    }
+    if (eu && donoDeAgora && donoDeAgora !== eu && !ETAPAS_REABRIVEIS.has(etapaDeAgora) && await ehDoTime(donoDeAgora)) {
+      return json(403, { error: 'Este negócio é de um colega do time e a etapa não muda por você', detail: 'A visita fica registrada. Para trocar o dono, fale com a gestão.' });
+    }
+  }
+
+  let novoDono: string | null = null;
+  if (!ETAPAS_REABRIVEIS.has(stageId) && eu) {
+    if (trimOrNull(p.pipeline) === CREATE_PIN_PIPELINE_ID
+      && ETAPAS_REABRIVEIS.has(etapaDeAgora)
+      && donoDeAgora !== eu) novoDono = eu;
   }
   if (novoDono) properties.hubspot_owner_id = novoDono;
 
@@ -449,7 +494,7 @@ async function handleUpdate(token: string, body: Record<string, unknown>) {
   if (contactId) {
     await hsFetch(token, 'PATCH', `/crm/objects/2026-03/contacts/${contactId}`, {
       properties: {
-        email: str(body.email),
+        ...emailDoContato(body.email),
         firstname: str(body.nome),
         state: str(body.estado_uf),
         city: str(body.cidade),
@@ -989,7 +1034,7 @@ async function handleCreatePin(token: string, body: Record<string, unknown>) {
   // isso o contato nascia sem telefone nenhum enquanto o deal tinha o numero.
   const contact = await hsFetch(token, 'POST', '/crm/objects/2026-03/contacts', {
     properties: {
-      email: str(body.email),
+      ...emailDoContato(body.email),
       firstname: str(body.nome),
       phone: str(body.celular),
       state: str(body.estado_uf),

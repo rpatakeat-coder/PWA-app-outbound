@@ -1010,7 +1010,9 @@ export function useClients(
             // depois) e avisa, em vez de mostrar uma etapa que o HubSpot não tem.
             void supabase.from('clients').update({ etapa: etapaAntes }).eq('id', idDoLead).eq('etapa', VISITA_STAGE_LABEL)
               .then(({ error }) => { if (error) console.warn('[VISITA] desfazer etapa:', error.message); });
-            Toast.mostrar('O check-in valeu, mas o HubSpot não aceitou mudar a etapa para Visita. Ela continua ' + (etapaAntes || 'como estava') + '.', 'aviso');
+            /* 01/12/26: a recusa agora pode ser regra (negócio de colega, negócio já fechado) e o aviso diz qual */
+            const motivo = String((err as Error)?.message ?? '').trim();
+            Toast.mostrar('O check-in valeu, mas a etapa continua ' + (etapaAntes || 'como estava') + '.' + (motivo && motivo.length < 200 ? ' ' + motivo : ' O HubSpot não aceitou mudar para Visita.'), 'aviso');
           }
         })();
         // O lead volta JÁ em Visita: a ficha de rua abre sabendo a etapa (e oferece
