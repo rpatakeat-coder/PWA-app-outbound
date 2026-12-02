@@ -8,7 +8,9 @@
 //     Negociação). Ag. Pagamento nunca entra: é da automação do Asaas;
 //   - é de um executivo ativo do time (a carteira do gestor, de quem saiu e a sem dono não entram aqui);
 //   - está TRAVADO pela mesma conta do Cockpit (passou da régua da etapa e não tem atividade marcada à frente);
-//   - passou do limite de dias úteis sem toque (15).
+//   - passou do limite de dias úteis sem toque (15);
+//   - NÃO está no Planejamento de hoje em diante. No Cockpit, estar no plano já é ter próximo passo
+//     (proximoPassoDoLead); o HubSpot não sabe do plano, então quem protege é esta regra.
 // Negócio de teste não entra. O dono não muda.
 
 export const ETAPAS_QUE_RECICLAM: Record<string, string> = {
@@ -42,7 +44,7 @@ export function lerConfig(bruto: unknown): Config {
 
 export type Negocio = {
   id: string; nome: string; etapaId: string; donoId: string | null;
-  dias: number; travado: boolean;
+  dias: number; travado: boolean; noPlano?: boolean;
 };
 export type Linha = { id: string; nome: string; dono: string; etapa: string; dias: number };
 export type Plano = {
@@ -59,7 +61,7 @@ export function planejar(negocios: Negocio[], donosDoTime: Record<string, string
   });
   const elegiveis = negocios.filter((n) =>
     !!ETAPAS_QUE_RECICLAM[n.etapaId] && !!n.donoId && !!donosDoTime[String(n.donoId)]
-    && !EH_TESTE.test(n.nome || '') && n.travado === true && Number.isFinite(n.dias));
+    && !EH_TESTE.test(n.nome || '') && n.travado === true && n.noPlano !== true && Number.isFinite(n.dias));
   const porIdade = (a: Negocio, b: Negocio) => b.dias - a.dias || (a.id < b.id ? -1 : 1);
   const passaram = elegiveis.filter((n) => n.dias > cfg.dias).sort(porIdade);
   const aCaminho = elegiveis.filter((n) => n.dias <= cfg.dias && n.dias > cfg.dias - cfg.aviso).sort(porIdade);

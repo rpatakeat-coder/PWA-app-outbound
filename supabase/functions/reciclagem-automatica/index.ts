@@ -15,7 +15,8 @@
 // O que ela NÃO faz, de propósito:
 //   - não toca em Ag. Pagamento, Ganho, Onboarding nem Perdido;
 //   - não muda o dono, não apaga tarefa, não mexe em valor;
-//   - não move ninguém se não conseguir ler o time ou as visitas do app (falha fechada);
+//   - não move negócio que está no Planejamento de hoje em diante (isso é próximo passo, e o HubSpot não vê);
+//   - não move ninguém se não conseguir ler o time, as visitas do app ou o plano (falha fechada);
 //   - não move mais que `teto` por rodada, e nenhum se passar do `freio` (sinal de conta errada).
 //
 // cockpit_config.reciclagem_automatica = { ligado, dias, teto, freio, aviso }. Desligada, só ensaia.
@@ -137,6 +138,36 @@ Deno.serve(async (req) => {
     for (const v of (vis ?? []) as Array<{ deal_id: string; ultima_visita: string | null }>) if (v.ultima_visita) ultimaVisita[String(v.deal_id)] = v.ultima_visita;
   }
 
+  // NO PLANO JÁ É PRÓXIMO PASSO (a mesma regra do Cockpit, proximoPassoDoLead): esta semana e a próxima,
+  // de hoje em diante. O item é c-<negócio> ou o pino (clients) do negócio. Sem ler o plano, para tudo.
+  const noPlano = new Set<string>();
+  {
+    const d0 = new Date(hoje + 'T12:00:00Z');
+    const dw = d0.getUTCDay();
+    d0.setUTCDate(d0.getUTCDate() + (dw === 0 ? -6 : 1 - dw));
+    const segunda = d0.toISOString().slice(0, 10);
+    d0.setUTCDate(d0.getUTCDate() + 7);
+    const proxima = d0.toISOString().slice(0, 10);
+    const itens: Array<{ dia: string; item_id: string | null; client_id: string | null }> = [];
+    for (const seg of [segunda, proxima]) {
+      const { data, error } = await svc.rpc('itens_do_plano', { p_segunda: seg, p_donos: Object.keys(donos) });
+      if (error) return json(502, { error: 'não li o plano', detalhe: error.message });
+      for (const x of (data ?? []) as Array<{ dia: string; item_id: string | null; client_id: string | null }>) if (String(x.dia) >= hoje) itens.push(x);
+    }
+    const pinos = [...new Set(itens.filter((x) => !String(x.item_id ?? '').startsWith('c-') && x.client_id).map((x) => String(x.client_id)))];
+    const dealDoPino: Record<string, string> = {};
+    for (let i = 0; i < pinos.length; i += 150) {
+      const { data, error } = await svc.from('clients').select('id, id_hubspot').in('id', pinos.slice(i, i + 150));
+      if (error) return json(502, { error: 'não li os pinos do plano', detalhe: error.message });
+      for (const c of (data ?? []) as Array<{ id: string; id_hubspot: string | null }>) if (c.id_hubspot) dealDoPino[String(c.id)] = String(c.id_hubspot);
+    }
+    for (const x of itens) {
+      const k = String(x.item_id ?? '');
+      const deal = k.startsWith('c-') ? k.slice(2) : (x.client_id ? dealDoPino[String(x.client_id)] : null);
+      if (deal) noPlano.add(deal);
+    }
+  }
+
   const negocios: Negocio[] = suspeitos.map((d) => {
     const props = { ...d.properties, _ultima_visita_app: ultimaVisita[d.id] ?? null };
     const etapaId = String(d.properties.dealstage ?? '');
@@ -144,6 +175,7 @@ Deno.serve(async (req) => {
     return {
       id: d.id, nome: String(d.properties.dealname ?? ''), etapaId, donoId: d.properties.hubspot_owner_id ?? null,
       dias, travado: estadoDaRegua(dias, etapaId, d.properties.notes_next_activity_date).slaBreach === true,
+      noPlano: noPlano.has(d.id),
     };
   });
   const plano = planejar(negocios, donos, cfg);
@@ -181,7 +213,7 @@ Deno.serve(async (req) => {
 
   const rodada = {
     em: new Date().toISOString(), dia: hoje, ensaio, limite: cfg.dias, freio: plano.freio,
-    lidos: deals.length, do_time: doTime.length,
+    lidos: deals.length, do_time: doTime.length, no_plano: negocios.filter((n) => n.noPlano && n.travado && n.dias > cfg.dias).length,
     movidos, iriam: ensaio || plano.freio ? plano.vao : [], ficaram: plano.ficaram + pulados.filter((x) => x.por !== 'mudou desde a leitura').length,
     pulados, falhas, a_caminho: plano.a_caminho,
   };

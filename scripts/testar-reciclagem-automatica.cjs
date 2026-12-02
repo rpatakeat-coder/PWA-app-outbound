@@ -33,6 +33,9 @@ confere('carteira de quem não é do time e negócio sem dono ficam de fora', p.
 p = R.planejar([n(1, PROSP, '10', 30, false)], donos, cfg);
 confere('com atividade marcada à frente (não travado) não vai, por mais antigo que seja', p.vao.length === 0, ids(p.vao));
 
+p = R.planejar([Object.assign(n(1, PROSP, '10', 30), { noPlano: true }), n(2, PROSP, '10', 30)], donos, cfg);
+confere('negócio que está no Planejamento de hoje em diante não vai', ids(p.vao) === '2', ids(p.vao));
+
 p = R.planejar([n(1, PROSP, '10', 30, true, 'ZZ TESTE bar'), n(2, PROSP, '10', 30, true, 'Julyan teste'), n(3, PROSP, '10', 30, true, 'Testemunha Bar')], donos, cfg);
 confere('negócio de teste não vai; nome que só contém "teste" no meio de palavra vai', ids(p.vao) === '3', ids(p.vao));
 
