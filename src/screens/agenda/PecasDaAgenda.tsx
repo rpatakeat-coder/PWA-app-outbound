@@ -95,7 +95,7 @@ export function ProximaParada({ d, aoIr, aoCheguei, aoLigar, aoCartao, aoPlayboo
   return (
     <View style={[st.heroi, perto && { borderWidth: 2, borderColor: T.acao }]}>
       <View style={st.linhaQuebra}>
-        <Text style={[st.kicker, { color: T.vtx, flexGrow: 1, minWidth: 150 }]}>{`PRÓXIMA PARADA · ${d.numero} DE ${d.total}`}</Text>
+        <Text style={[st.kicker, { color: T.vtx, flexGrow: 1, minWidth: 150 }]}>{/* a posição na ordem do plano: "1 DE 6" com quatro já visitadas lia como progresso (03/12/26) */`PRÓXIMA PARADA · ${d.numero}ª DO PLANO`}</Text>
         {!!d.hora && <Text style={[st.horaHeroi, d.marcada ? { fontWeight: '700', color: T.text } : { fontWeight: '500', color: T.subtle }]}>{d.marcada ? `${d.hora} · marcada` : `por volta de ${d.hora}`}</Text>}
       </View>
       <View style={{ gap: 6 }}>
@@ -312,7 +312,7 @@ export function MarcoDaJanela({ de, ate, nNaFila }: { de: string; ate: string; n
       <Text style={[st.horaLinha, { paddingTop: 0, fontWeight: '700', color: T.info }]}>{de}</Text>
       <View style={{ flex: 1, minWidth: 0, borderRadius: 10, backgroundColor: T.s3, paddingVertical: 8, paddingHorizontal: 12, gap: 1 }}>
         <Text style={[st.nome14, { fontSize: 13 }]}>Hora das ligações</Text>
-        <Text style={st.sub12}>{`até ${ate} · ${nNaFila} na fila`}</Text>
+        <Text style={st.sub12}>{/* o número é o das ligações com hora dentro desta janela, não o da fila: "0 na fila" com 4 em Ligar hoje desmentia a aba Hoje (03/12/26) */`até ${ate}${nNaFila ? ` · ${nNaFila} com hora marcada` : ''}`}</Text>
       </View>
     </View>
   );
