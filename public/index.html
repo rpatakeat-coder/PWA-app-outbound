@@ -450,6 +450,13 @@
         transition: width 0.16s cubic-bezier(0.2, 0.7, 0.3, 1);
         overflow: hidden;
       }
+      /* a lista de cima rola quando a janela é baixa, sem invadir o rodapé (03/12/26) */
+      [data-sidebar] [data-sbitens] {
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-width: none;
+      }
       [data-sidebar] [data-rotulo] {
         opacity: 0;
         transition: opacity 0.16s;

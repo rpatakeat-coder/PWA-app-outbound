@@ -8519,7 +8519,9 @@ function MainApp() {
           <Text style={styles.sbMarcaSub} numberOfLines={1}>Outbound</Text>
         </View>
       </View>
-      <View style={styles.sbItens}>
+      {/* 03/12/26 (auditoria visual): com a janela baixa os itens invadiam o rodapé (TakeatOS por cima de
+          Configurações). A lista rola sozinha; o rodapé fica onde está. CSS em public/index.html ([data-sbitens]). */}
+      <View style={styles.sbItens} {...ds({ sbitens: '1' })}>
         {itensNavWeb.filter(i => i.visivel).map(item => {
           const ativo = tab === item.aba;
           return (
