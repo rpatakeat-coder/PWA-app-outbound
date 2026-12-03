@@ -120,6 +120,9 @@ async function comLoja<T>(modo: IDBTransactionMode, fn: (loja: IDBObjectStore) =
       const req = fn(tx.objectStore(LOJA));
       tx.oncomplete = () => { resolve(req ? (req.result as T) : undefined); db.close(); };
       tx.onerror = () => { resolve(undefined); db.close(); };
+      /* armazenamento cheio (foto no payload) aborta no commit, sem 'error': sem isto a promessa nunca
+         voltava e o Cheguei ficava travado até recarregar (auditoria 03/12/26) */
+      tx.onabort = () => { resolve(undefined); db.close(); };
     } catch {
       resolve(undefined);
       db.close();
@@ -204,6 +207,8 @@ export function subirFila(incluirFalhas = false): Promise<number> {
       if (!ehDoDono(item)) continue; // de outra conta neste aparelho: fica guardado, não sobe com a sessão errada
       const exec = executores.get(item.tipo);
       if (!exec) continue;
+      /* descartado na tela enquanto os de cima subiam: não sobe (o laço anda sobre uma cópia) */
+      if (!memoria.some((x) => x.acaoId === item.acaoId)) continue;
       try {
         await exec(item);
         await remover(item.acaoId);

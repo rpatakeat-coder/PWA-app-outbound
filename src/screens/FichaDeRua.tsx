@@ -23,7 +23,7 @@ import { decidirProspeccao } from '../utils/entrarEmProspeccao';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Client } from '../types/client';
-import { enfileirar, ehErroDeRede, novoAcaoId } from '../utils/filaOffline';
+import { descartar, enfileirar, ehErroDeRede, liberar, novoAcaoId } from '../utils/filaOffline';
 import {
   AJUDA_MOTIVO, COMO_FOI, DIAS_VOLTA, ETAPA, FICHA_VAZIA, GARGALOS, GARGALO_OUTRA, HORARIOS, HORAS_REUNIAO_HOJE, MAX_O_QUE_PESOU, MOTIVOS_PERDIDO,
   MOTIVOS_QUE_EXIGEM_TEXTO, PICKLIST, ROTULO_ETAPA, ROTULO_PROP, SISTEMAS,
@@ -411,7 +411,8 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
         lista.push({ rotulo: e.rotulo, estado: 'ok' });
         return true;
       } catch (err) {
-        lista.push({ rotulo: e.rotulo, estado: 'falhou', detalhe: String((err as Error)?.message ?? err) });
+        console.warn('[ficha] hubspot-sync', err);
+        lista.push({ rotulo: e.rotulo, estado: 'falhou', detalhe: 'não subiu agora, tente de novo' });
         return false;
       }
     }
@@ -438,9 +439,18 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
     pendente.current = null;
     setFase('enviando');
     const lista: Resultado[] = [];
+    /* À PROVA DE FECHAR O APP NO MEIO DO ENVIO (auditoria 03/12/26): com 4G fraco o envio fica pendurado, o
+       executivo guarda o celular e o registro da visita sumia sem aviso (o pagehide só cobria os 5 s do
+       Desfazer). A linha da ficha entra na fila do aparelho antes de sair, em voo: terminou, sai da fila; o app
+       fechou, sobe ao reabrir. O upsert é por acao_id e ignora repetido, então subir duas vezes não duplica. */
+    const guardada = p.linha ? p.linha.acao_id : null;
+    if (p.linha) {
+      await enfileirar({ acaoId: p.linha.acao_id, tipo: 'ficha', rotulo: `Ficha · ${nome}`, payload: p.linha as unknown as Record<string, unknown>,
+        naoAntesDe: new Date(Date.now() + 2 * 60_000).toISOString() }).catch(() => undefined);
+    }
     if (Object.keys(p.campos).length) {
       try { await onSalvarCadastro(p.campos); lista.push({ rotulo: 'Cadastro do lead', estado: 'ok' }); }
-      catch (err) { lista.push({ rotulo: 'Cadastro do lead', estado: ehErroDeRede(err) ? 'fila' : 'falhou', detalhe: String((err as Error)?.message ?? err) }); }
+      catch (err) { console.warn('[ficha] cadastro', err); lista.push({ rotulo: 'Cadastro do lead', estado: 'falhou', detalhe: ehErroDeRede(err) ? 'sem sinal: não gravou, edite o lead quando o sinal voltar' : 'não gravou agora, tente de novo' }); }
     }
     if (!dealId && (p.notaSemNegocio || p.passoSemNegocio)) {
       const g = await entrarEmProspeccao(client, eu, donoColega, { reativar });
@@ -471,11 +481,11 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
       /* sem sinal, a fila sobe em ordem: o degrau de cima entra atrás do de baixo */
       if (e.etapa && degrauNaFila) {
         await enfileirar({ acaoId: novoAcaoId(), tipo: 'negocio', rotulo: `${e.rotulo} · ${nome}`, payload: { corpo: e.corpo } });
-        lista.push({ rotulo: e.rotulo, estado: 'fila', detalhe: 'na fila, sobe depois do degrau de baixo' });
+        lista.push({ rotulo: e.rotulo, estado: 'fila', detalhe: 'na fila, sobe depois da etapa anterior' });
         subiuAte = e.etapa;
         continue;
       }
-      if (e.etapa && degrauFalhou) { lista.push({ rotulo: e.rotulo, estado: 'pulado', detalhe: 'o degrau de baixo não subiu' }); continue; }
+      if (e.etapa && degrauFalhou) { lista.push({ rotulo: e.rotulo, estado: 'pulado', detalhe: 'a etapa anterior não subiu' }); continue; }
       const foi = await enviar(e, lista);
       if (foi && e.etapa) { onEtapaMudou(e.etapa); subiuAte = e.etapa; }
       if (!foi && e.etapa) { if (lista[lista.length - 1]?.estado === 'fila') { degrauNaFila = true; subiuAte = e.etapa; } else degrauFalhou = true; }
@@ -521,7 +531,12 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
     // A ficha no banco (0120): é o que o Cockpit lê para o funil de porta.
     if (p.linha) {
       const r = await gravarFichaNoBanco(p.linha, nome);
-      lista.push({ rotulo: 'Ficha no Cockpit', estado: r, ...(r === 'fila' ? { detalhe: 'salvo no celular, sobe quando voltar o sinal' } : {}) });
+      /* gravou (ou o servidor recusou): sai da fila; sem sinal: fica, já com a linha completa e livre para subir */
+      if (guardada) {
+        if (r === 'fila') await liberar(guardada, p.linha as unknown as Record<string, unknown>).catch(() => undefined);
+        else await descartar(guardada).catch(() => undefined);
+      }
+      lista.push({ rotulo: 'Registro da visita', estado: r, ...(r === 'fila' ? { detalhe: 'salvo no celular, sobe quando voltar o sinal' } : {}) });
     }
     setResultados(lista);
     setFase('salvo');
@@ -791,7 +806,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
               <View style={s.topo}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.titulo}>{apresentei ? 'Apresentei agora' : 'Registrar visita'}</Text>
-                  <Text style={s.subtitulo} numberOfLines={1}>
+                  <Text style={s.subtitulo} numberOfLines={2}>
                     {apresentei && etapaReal ? `${nome} · ${ROTULO_ETAPA[etapaReal] ?? ''} → Demo/Proposta` : `${nome} · toque ${toque} de 3`}
                   </Text>
                 </View>
@@ -1157,7 +1172,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
               <Text style={s.ajuda}>
                 {[ultimo ? `Etapa → ${ROTULO_ETAPA[ultimo]}` : null,
                   passoSalvo
-                    ? `${passoSalvo.texto} · ${passoSalvo.data === hoje ? 'hoje' : diaMes(passoSalvo.data)} · ${passoSalvo.virouTarefa ? (donoColega ? `na Agenda de ${donoColega}, dono do negócio` : 'na Agenda e nas Tarefas') : 'sem negócio no HubSpot, não virou tarefa'}`
+                    ? `${passoSalvo.texto} · ${passoSalvo.data === hoje ? 'hoje' : diaMes(passoSalvo.data)} · ${passoSalvo.virouTarefa ? (donoColega ? `na Agenda de ${donoColega}, dono do negócio` : 'na Agenda e na aba Hoje') : 'sem negócio no HubSpot, não virou tarefa'}`
                     : f.proximo === 'sem_interesse' ? 'Sem interesse: o negócio vai para Perdido.' : 'Sem próximo passo com data.'].filter(Boolean).join('\n')}
               </Text>
               {/* a visita gravou, a demo não: dito com todas as letras, com o que faltou */}

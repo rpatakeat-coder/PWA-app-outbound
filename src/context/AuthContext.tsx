@@ -93,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { if (p) window.localStorage.setItem(CHAVE_PERFIL, JSON.stringify(p)); else window.localStorage.removeItem(CHAVE_PERFIL); } catch { /* sem armazenamento */ }
   };
 
-  const loadProfile = async (userId: string) => {
+  const loadProfile = async (userId: string, tentativa = 0) => {
     // Coalesce concurrent calls for the same user into a single request.
     if (loadingProfileFor.current === userId) return;
     loadingProfileFor.current = userId;
@@ -122,6 +122,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
             if (created) setProfile(created);
           }
+        } else if (tentativa < 5) {
+          /* O PERFIL QUE FALHA POR REDE TENTA DE NOVO (auditoria 03/12/26): no primeiro login do aparelho com
+             sinal ruim, o erro era engolido, o perfil ficava nulo e o mapa abria vazio, sem aviso e sem nova
+             tentativa (as regras do setor e os leads esperam o perfil). Agora volta em 2, 4, 6, 8 e 10 s. */
+          setTimeout(() => {
+            // só se a mesma pessoa ainda está na sessão (não recarrega o perfil de quem saiu)
+            void supabase.auth.getSession().then(({ data }) => { if (data.session?.user?.id === userId) void loadProfile(userId, tentativa + 1); });
+          }, 2000 * (tentativa + 1));
         }
       } else {
         setProfile(data);

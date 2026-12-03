@@ -1071,7 +1071,7 @@ function MainApp() {
   const waitingForLocation = showOnlyMyArea && !userLocation && locationPermission === 'pending';
   const areaPermissionDenied = showOnlyMyArea && locationPermission === 'denied';
 
-  const { clients: clientsNaArea, statuses: dynamicStatuses, allowedStatuses, reenviarParaHubspot, isLoading, error, deleteClient, addClient, updateClient, markAsVisited, ensureHubspotDeal, dismissContaAlvo } = useClients({
+  const { clients: clientsNaArea, statuses: dynamicStatuses, allowedStatuses, reenviarParaHubspot, isLoading, error, jaCarregouAlgumaVez: mapaBuscouAlgumaVez, deleteClient, addClient, updateClient, markAsVisited, ensureHubspotDeal, dismissContaAlvo } = useClients({
     // Filtro ligado: só a área visível. Desligado: base inteira (é o modo do
     // gestor olhando o país todo — pesado por natureza, e agora é escolha
     // explícita em vez de padrão).
@@ -1080,6 +1080,11 @@ function MainApp() {
     // primeira query sairia sem recorte e traria tudo.
     enabled: (!waitingForLocation || !!posicaoGuardada) && !areaPermissionDenied && (!showOnlyMyArea || !!activeBounds),
   });
+  /* o mapa já respondeu alguma vez nesta abertura (mesmo com zero pinos): depois disso, uma releitura que falha
+     não troca o app inteiro pela tela de erro (auditoria 03/12/26: área sem pino + sinal oscilando desmontava a
+     ficha aberta e as outras abas) */
+  const mapaJaRespondeuRef = useRef(false);
+  if (!error && mapaBuscouAlgumaVez) mapaJaRespondeuRef.current = true;
 
   // Busca no servidor: cobre a base inteira, não só o pedaço carregado. Sem
   // isto, procurar por nome um cliente a 80 km não acharia nada depois que a
@@ -5603,17 +5608,23 @@ function MainApp() {
          gravava "com GPS, sem foto" para a visita declarada com foto da manhã. */
       let declaradaDaVisita = false;
       let fotoNoCheckin = false;
+      /* trava e prazo (auditoria 03/12/26): com sinal fraco o toque não mostrava nada e cada novo toque
+         disparava outra rodada de leituras */
+      visitingRef.current = true;
+      setIsVisiting(true);
       try {
-        const { data: ult } = await supabase.from('client_visits').select('declarada, visited_at')
-          .eq('client_id', client.id).order('visited_at', { ascending: false }).limit(1);
+        const lido = await comPrazo((async () => await supabase.from('client_visits').select('declarada, visited_at')
+          .eq('client_id', client.id).order('visited_at', { ascending: false }).limit(1))(), 4000);
+        const ult = lido?.data;
         const v = ult?.[0];
         if (v) {
           declaradaDaVisita = v.declarada === true;
           const desde = new Date(new Date(v.visited_at as string).getTime() - 60000).toISOString();
-          const { data: fotos } = await supabase.from('fotos_visita').select('id').eq('client_id', client.id).gte('criado_em', desde).limit(1);
-          fotoNoCheckin = !!fotos?.length;
+          const lidas = await comPrazo((async () => await supabase.from('fotos_visita').select('id').eq('client_id', client.id).gte('criado_em', desde).limit(1))(), 4000);
+          fotoNoCheckin = !!lidas?.data?.length;
         }
       } catch { /* sem a leitura, a ficha abre como antes */ }
+      finally { visitingRef.current = false; setIsVisiting(false); }
       setFichaPendente({
         client, checkinEm: client.visited_at ?? new Date().toISOString(), etapaAtual: pelaTabela ?? peloSnapshot,
         primeiraVisita: (client.visit_count ?? 0) <= 1,
@@ -6501,7 +6512,7 @@ function MainApp() {
   /* Uma releitura que falha (4G ruim ao arrastar o mapa, invalidação depois de uma ação) não
      derruba mais o mapa que já estava na tela: a tela cheia só quando nunca veio pino nenhum, e com
      saída (auditoria 15/10/26: antes só recarregando o app). */
-  if (error && !clientsNaArea?.length) {
+  if (error && !clientsNaArea?.length && !mapaJaRespondeuRef.current) {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorText}>Não deu para carregar o mapa</Text>

@@ -96,11 +96,18 @@ export function useTarefasDoCrm(enabled: boolean) {
       const dealIds = [...new Set(tarefas.map((t) => t.dealId).filter(Boolean))] as string[];
       const porDeal = new Map<string, { id: string; nome: string }>();
       if (dealIds.length > 0) {
-        const { data: linhas } = await supabase
-          .from('clients')
-          .select('id, nome, empresa, id_hubspot')
-          .in('id_hubspot', dealIds);
-        for (const l of linhas ?? []) {
+        /* em lotes de 200 (limite de URL do PostgREST) e com o erro lido: antes, a falha deixava as tarefas
+           sem lead no mapa com cara de dado normal (auditoria 03/12/26) */
+        const linhas: Array<{ id: unknown; nome: unknown; empresa: unknown; id_hubspot: unknown }> = [];
+        for (let k = 0; k < dealIds.length; k += 200) {
+          const { data: lote, error: erroLote } = await supabase
+            .from('clients')
+            .select('id, nome, empresa, id_hubspot')
+            .in('id_hubspot', dealIds.slice(k, k + 200));
+          if (erroLote) throw erroLote;
+          linhas.push(...(lote ?? []));
+        }
+        for (const l of linhas) {
           porDeal.set(String(l.id_hubspot), {
             id: l.id as string,
             nome: ((l.empresa as string | null)?.trim() || (l.nome as string)) ?? '',
