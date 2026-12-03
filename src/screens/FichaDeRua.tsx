@@ -36,6 +36,7 @@ import {
 import { STAGE_COLOR_BY_ID } from '../constants/stages';
 import { armasConhecidas, nomeDoSistema, sistemaParaGravar, type FichaArmas } from '../utils/armasDaDemo';
 import { ehRecusa, negocioAcao } from '../utils/negocioAcao';
+import { telefoneTexto } from '../utils/cardNovo';
 import { supabase } from '../integrations/supabase/client';
 import { enviarFoto } from '../utils/fotoVisita';
 import { gravarFichaNoBanco, linhaDaFicha, type LinhaFicha } from '../utils/fichaNoBanco';
@@ -881,7 +882,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                   <View style={s.respondido}>
                     <Text style={s.respondidoRotulo}>1 · COMO FOI</Text>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={s.respondidoValor} numberOfLines={1}>{rotuloComoFoi}</Text>
+                      <Text style={s.respondidoValor} numberOfLines={2}>{rotuloComoFoi}</Text>
                       {comoFoiAuto && <Text style={s.fatoOrigem}>marcado pela última visita · troque se não foi</Text>}
                     </View>
                     <Pressable accessibilityRole="button" onPress={() => escolherComoFoi(null)} style={s.corrigir}>
@@ -1096,7 +1097,8 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
                 {!apresentei && completar && (
                   <View style={s.completar}>
                     {campoDe('decisor', 'Quem decide', decisorEf, sabidoDe('decisor'), editorDecisor, papelSeg)}
-                    {campoDe('celular', 'Celular', celularEf, sabidoDe('celular'), editorCelular)}
+                    {/* "+55-27996183855" na tela (visto no ar, 03/12/26): mostra no formato de gente; o que grava não muda */}
+                    {campoDe('celular', 'Celular', celularEf ? telefoneTexto(celularEf) : celularEf, sabidoDe('celular'), editorCelular)}
                     {campoDe('dor', 'Maior dor', dorEf, sabidoDe('dor'), editorDor)}
                     {campoDe('sistema', 'Sistema que usa hoje', sistemaEf, sabidoDe('sistema'), editorSistema)}
                   </View>
