@@ -88,5 +88,22 @@ ok(m.estado && m.estado.dia === hoje && m.estado.porDono['2'].length === 3, 'dev
   ok(!/Hoje o time/.test(s2.texto) && /quentes sem próximo passo/.test(s2.texto), 'dia sem nada para contar: sai só a parte dos quentes');
 }
 
+// O team leader que vende entra no time da mensagem (03/12/26): o Bruno bateu 6 portas e ficou de fora, porque a
+// leitura da equipe era só papel 'rep'. A leitura é PostgREST; aqui se confere o filtro e que é ele que a leitura usa.
+{
+  const { FILTRO_DO_TIME } = require('../api/avisos-sem-passo.js');
+  const fonte = require('fs').readFileSync(require('path').join(__dirname, '..', 'api', 'avisos-sem-passo.js'), 'utf8');
+  ok(FILTRO_DO_TIME === 'or=(papel.eq.rep,conta_no_time.is.true)&ativo=eq.true', 'o time é executivo ativo ou gestor ativo que conta no time');
+  ok(fonte.includes("lerSupabase('equipe_cockpit?select=profile_id,nome&' + FILTRO_DO_TIME, chave)") && !fonte.includes('papel=eq.rep'), 'a leitura da equipe usa esse filtro, e não só rep');
+  /* o filtro, aplicado como o PostgREST aplica */
+  const passa = (e) => (e.papel === 'rep' || e.conta_no_time === true) && e.ativo === true;
+  const equipe = [{ n: 'rep', papel: 'rep', conta_no_time: false, ativo: true }, { n: 'lider', papel: 'manager', conta_no_time: true, ativo: true },
+    { n: 'gestor', papel: 'manager', conta_no_time: false, ativo: true }, { n: 'saiu', papel: 'rep', conta_no_time: false, ativo: false }, { n: 'lider que saiu', papel: 'manager', conta_no_time: true, ativo: false }];
+  ok(equipe.filter(passa).map((e) => e.n).join() === 'rep,lider', 'entra o executivo e o team leader; gestor e quem saiu ficam fora');
+  const [m] = montarMensagens({ funilLeads: [], time: { 1: { nome: 'Ana Reis', primeiro: 'Ana' }, 2: { nome: 'Bruno Martins', primeiro: 'Bruno' } }, planos: [], paradas: [], hoje: '2026-12-03',
+    dia: { portasPor: { 1: 7, 2: 6, 9: 4 }, demos: 0, vendasHoje: [], vendasMes: 0, planoAmanha: 0 } });
+  ok(m.texto.includes('bateu *13 portas*') && m.texto.includes('Mais portas: *Ana (7)*, Bruno (6)') && !m.texto.includes('(4)'),'com o team leader no time, as portas dele contam e ele é nomeado; quem não é do time segue fora');
+}
+
 if (falhas) { console.log(`\n${falhas} falha(s)`); process.exit(1); }
 console.log('\navisos das 18h: tudo certo');

@@ -216,11 +216,16 @@ async function lerSupabase(caminho, chave) {
   return r.json();
 }
 
+/* quem é do time na mensagem do grupo: executivo ativo, ou gestor ativo marcado para contar no time (team leader) */
+const FILTRO_DO_TIME = 'or=(papel.eq.rep,conta_no_time.is.true)&ativo=eq.true';
+
 async function lerTudo(chave, hoje) {
   const seg = segundaDe(hoje);
   const [snap, equipe, planos, paradas] = await Promise.all([
     lerSupabase('cockpit_snapshot?select=f:conteudo->funilLeads&chave=eq.hubspot', chave),
-    lerSupabase('equipe_cockpit?select=profile_id,nome&papel=eq.rep&ativo=eq.true', chave),
+    // O TEAM LEADER QUE VENDE É DO TIME (03/12/26): o Bruno bateu 6 portas e a mensagem não o contou nem o nomeou,
+    // porque a leitura era só papel 'rep'. A regra é a do resto do sistema: rep, ou gestor com conta_no_time.
+    lerSupabase('equipe_cockpit?select=profile_id,nome&' + FILTRO_DO_TIME, chave),
     lerSupabase(`planos_semanais?select=owner_id,data_segunda,grade&data_segunda=in.(${seg},${somaDias(seg, 7)})`, chave),
     lerSupabase(`field_route_stops?select=status,clients(id_hubspot),field_routes!inner(route_date)&status=eq.planned&field_routes.route_date=gte.${hoje}&limit=5000`, chave),
   ]);
@@ -320,3 +325,4 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.montarMensagens = montarMensagens;
+module.exports.FILTRO_DO_TIME = FILTRO_DO_TIME;
