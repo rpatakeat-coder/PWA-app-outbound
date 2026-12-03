@@ -35,6 +35,7 @@ import { useClientStageChanges } from '../hooks/useClientStageChanges';
 import { useClientNotes } from '../hooks/useClientNotes';
 import { supabase } from '../integrations/supabase/client';
 import { ehFalhaDeTransporte, sendHubspotEvent } from '../utils/hubspotSync';
+import { saidasDaLateral } from '../../supabase/functions/_compartilhado/saidaDeLateral';
 import { AJUDA_MOTIVO, MAX_O_QUE_PESOU, MOTIVOS_PERDIDO, MOTIVOS_QUE_EXIGEM_TEXTO } from '../utils/fichaDeRua';
 
 // Perdido no modal antigo (14/10/26): a MESMA lista de motivos das outras telas (o banco
@@ -585,8 +586,12 @@ export function ChangeStageModal({ client, onClose, initialStageId, onCreateHubs
   // Monta a lista de destinos: as etapas liberadas do funil + Negocio Perdido.
   // So inclui ids que o app aceita (APP_STAGE_IDS) e que existem no get_stages.
   // Usa o Stage vindo do HubSpot (label/cor/ordem atuais) com os campos do app.
+  // De Reciclagem e de Perdido só se volta para o começo (03/12/26): a mesma lista que o servidor confere,
+  // para a tela não oferecer um destino que ele recusa.
+  const saidasPermitidas = saidasDaLateral(currentStageId);
   const destinationIds = [...funnelDestIds, LOST_STAGE_ID].filter(
-    (id): id is string => !!id && APP_STAGE_IDS.includes(id) && id !== currentStageId,
+    (id): id is string => !!id && APP_STAGE_IDS.includes(id) && id !== currentStageId
+      && (!saidasPermitidas || saidasPermitidas.includes(id)),
   );
   // Modo travado (initialStageId): so a etapa alvo e' destino. Fallback pro
   // hardcoded STAGES se o get_stages ainda nao trouxe essa etapa (garante que

@@ -50,6 +50,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { espelharDepois, espelharNegocio } from '../_compartilhado/espelho.ts';
+import { recusaDeSaidaDaLateral } from '../_compartilhado/saidaDeLateral.ts';
 
 const HS = 'https://api.hubapi.com';
 const FETCH_TIMEOUT_MS = 12_000;
@@ -354,6 +355,11 @@ async function handleChangeStage(token: string, body: Record<string, unknown>, r
     if (eu && donoDeAgora && donoDeAgora !== eu && !ETAPAS_REABRIVEIS.has(etapaDeAgora) && await ehDoTime(donoDeAgora)) {
       return json(403, { error: 'Este negócio é de um colega do time e a etapa não muda por você', detail: 'A visita fica registrada. Para trocar o dono, fale com a gestão.' });
     }
+    // A QUARTA TRAVA (03/12/26, Julyan: "fecha a rota antiga do app também"): de Reciclagem e de Perdido o negócio só
+    // volta para o começo. O Cockpit e a cockpit-api já recusavam; por aqui ainda passava a etapa que o corpo pedisse.
+    // O check-in não é afetado: ele só pede Visita, que é saída permitida das duas.
+    const recusa = recusaDeSaidaDaLateral(etapaDeAgora, stageId);
+    if (recusa) return json(409, recusa);
   }
 
   let novoDono: string | null = null;
