@@ -36,7 +36,7 @@ import { reais } from '../../supabase/functions/_compartilhado/desenvolvimentoV2
 import { useDesenvolvimentoQuadro } from '../hooks/useDesenvolvimento';
 import { useDemosDeHoje } from '../hooks/useDemosDeHoje';
 import { etapaIdxDe } from '../utils/diaV3';
-import { ASemana, FraseDoHoje, MetaEmAcao, MeuDinheiro, MissaoESequencia, OQueCobrar } from './hoje/BlocosDoCockpit';
+import { ASemana, FraseDoHoje, MetaEmAcao, MeuDinheiro, MissaoESequencia } from './hoje/BlocosDoCockpit';
 import * as HC from '../utils/hojeComoCockpit';
 import { usePlacarDaSemana } from '../hooks/usePlacarDaSemana';
 import { missaoDaSemana, sequencias as sequenciasDoQuadro } from '../../supabase/functions/_compartilhado/desenvolvimentoV2';
@@ -94,8 +94,7 @@ const ETAPA: Record<string, { rotulo: string; cor: string }> = {
 };
 const PERDIDO = '1396006164';
 const RECICLAGEM = '1398311191';
-/* as etapas na ordem e com o nome do Cockpit (GV2.ETAPA_IDS e PLV3.etapa): 0 Prospecção … 5 Ag. Pagamento */
-const ETAPA_IDS = ['1395880469', '1396005401', '1395880470', '1395880471', '1395880472', '1395880473'];
+/* as etapas na ordem e com o nome do Cockpit (PLV3.etapa): 0 Prospecção … 5 Ag. Pagamento */
 const ETAPA_COCKPIT = ['Prospecção', 'Visita', 'Conversa com Decisor', 'Demo/Proposta', 'Negociação', 'Ag. Pagamento'];
 const soDigitos = (t: string) => t.replace(/\D+/g, '');
 const hojeBRT = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
@@ -991,6 +990,7 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
     };
     const juntar = (xs: Array<string | null | undefined | false>) => xs.filter(Boolean).join(' · ');
     type Tipo = 'atr' | 'lig' | 'sp' | 'ant';
+    const noPlanoHoje = new Set((dia?.portas ?? []).filter((p) => !p.feita).map((p) => String(p.id)));
     const acoesDe = (i: CardDaFila, tipo: Tipo): { verbo: AcaoDaLinha; outras: AcaoDaLinha[] } => {
       const ligar: AcaoDaLinha = { rotulo: 'Ligar', onPress: () => discar(i, 'ligacao') };
       const whats: AcaoDaLinha = { rotulo: 'WhatsApp', onPress: () => discar(i, 'whatsapp') };
@@ -1002,14 +1002,18 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
       if (i.motivo === 'visita_sem_registro') return { verbo: { rotulo: 'Registrar', onPress: () => { if (i.clientId) aoRegistrarVisita(i.clientId); } }, outras: [ligar, whats] };
       if (tipo === 'sp') return { verbo: { rotulo: 'Dar o passo', onPress: () => porNoPlano(i) }, outras: [ligar, whats, ...sem] };
       if (tipo === 'ant') return { verbo: remarcar ?? plano, outras: [ligar, ...sem] };
-      const verbo = i.presencial ? plano : i.verbo === 'WhatsApp' ? whats : ligar;
-      const outras = [ligar, whats, plano, remarcar, ...sem].filter((a): a is AcaoDaLinha => !!a && a.rotulo !== verbo.rotulo);
+      /* AUDITORIA DA ABA HOJE (03/12/26): a visita que JÁ está no plano de hoje não pede "Pôr no plano" (estava no
+         plano e, mais abaixo, em Ligar hoje com Pôr no plano). Ela pede "Ir", como a linha do plano. */
+      const jaNoPlano = i.presencial && !!i.clientId && !!aoIrPorta && noPlanoHoje.has(String(i.clientId));
+      const ir: AcaoDaLinha = { rotulo: 'Ir', onPress: () => { if (i.clientId) aoIrPorta?.(String(i.clientId)); } };
+      const verbo = jaNoPlano ? ir : i.presencial ? plano : i.verbo === 'WhatsApp' ? whats : ligar;
+      const outras = [ligar, whats, jaNoPlano ? null : plano, remarcar, ...sem].filter((a): a is AcaoDaLinha => !!a && a.rotulo !== verbo.rotulo);
       return { verbo, outras };
     };
     const subDe = (i: CardDaFila, tipo: Tipo) => {
       const et = etapaDe(i.etapaId).rotulo;
       if (i.motivo === 'visita_sem_registro') return juntar(['Cheguei sem o Como foi', et]);
-      if (tipo === 'lig') return juntar([i.horaPrazo ? horaHHMM(i.horaPrazo) : proximaJanela && ehVerboDeConversa(i.verbo) ? `janela ${proximaJanela}` : 'hoje', et, mrrDe(i)]);
+      if (tipo === 'lig') return juntar([i.presencial && i.clientId && noPlanoHoje.has(String(i.clientId)) ? 'no plano de hoje' : null, i.horaPrazo ? horaHHMM(i.horaPrazo) : proximaJanela && ehVerboDeConversa(i.verbo) ? `janela ${proximaJanela}` : 'hoje', et, mrrDe(i)]);
       if (tipo === 'sp') return juntar([et, mrrDe(i), i.prazo ? `venceu ${diaCurto(i.prazo)}` : 'nunca marcado']);
       return juntar([et, mrrDe(i), vencTexto(i)]);
     };
@@ -1149,27 +1153,17 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
          "parados": a etapa com acúmulo cala em vez de dizer "nenhuma entupida". O prazo de cada etapa continua. */
       const temParados = !!carteira && carteira.some((n) => n.diasNaEtapa != null || typeof n.travado === 'boolean');
       const E = carteira ? HC.etapas(carteira.map((n) => { const idx = etapaIdxDe(n.etapaId); return { etapaIdx: idx, dias: n.diasNaEtapa, regua: idx >= 0 ? reguaDoIdx(idx) : null, combinadoFuturo: !!n.proximoPasso && n.proximoPasso.slice(0, 10) >= hoje, travado: n.travado ?? null }; })) : null;
-      const idsSp = new Set(contaSemPasso.ids);
-      /* a ordem do Cockpit (HJ4.ordenar): aguardando o cliente no fim, quente antes, mais dias na etapa primeiro.
-         O "aguardando" sai da linha da carteira (travado do robô + régua), porque a fila não traz o do snapshot. */
-      const daCarteira = new Map((carteira ?? []).map((n) => [String(n.dealId), n]));
-      const leadsSp = HC.ordenarACobrar(fila.filter((i) => idsSp.has(String(i.dealId))).map((i) => {
-        const idx = etapaIdxDe(i.etapaId), n = daCarteira.get(String(i.dealId));
-        const aguardando = !!n && HC.aguardandoDoCliente({ dias: n.diasNaEtapa, regua: idx >= 0 ? reguaDoIdx(idx) : null, travado: n.travado ?? null,
-          combinadoFuturo: !!n.proximoPasso && n.proximoPasso.slice(0, 10) >= hoje });
-        return { etapaIdx: idx, item: i, dias: i.diasNaEtapa ?? null, aguardando };
-      }));
-      const cob = filaMedida ? HC.cobrar(leadsSp, E) : null;
       const verSemPasso = () => { setSpTodos(true); irAoGrupo('g-sp'); };
       fraseCockpit = <FraseDoHoje frase={frase} hora={hora} aoHora={(h) => setHoraManual({ dia: hoje, hora: h })} />;
       blocosCockpit = (
         <>
           <MeuDinheiro din={din} mesIso={hoje} bonus={HC.textoDoBonus(S)} lendoBonus={placarDaSemana.placar === undefined}
             aoComissao={() => aoAbrirEu?.()} aoBonus={() => aoAbrirEu?.()} />
-          <MetaEmAcao m={Q ? metaMes ?? HC.mes(0, 0, hoje, feriadosDoMes) : null} l1={tMeta.l1} l2={tMeta.l2} legenda={tMeta.legenda} aoTocar={() => aoAbrirEu?.()} />
+          {/* sem meta no mês (gestor, quem não está na planilha), o bloco só dizia "0 clientes · sem meta": sai */}
+          {!(Q && metaMes && !(metaMes.meta > 0)) && (
+            <MetaEmAcao m={Q ? metaMes ?? HC.mes(0, 0, hoje, feriadosDoMes) : null} l1={tMeta.l1} l2={tMeta.l2} legenda={tMeta.legenda} aoTocar={() => aoAbrirEu?.()} />
+          )}
           <MissaoESequencia linhas={linhasMissao} lendo={!Q && !quadro.isError} fora={!Q && quadro.isError} aoTocar={() => aoAbrirEu?.()} />
-          <OQueCobrar c={cob} fora={q.isError} rotulo={(idx) => ETAPA_COCKPIT[idx]} cor={(idx) => etapaDe(ETAPA_IDS[idx]).cor} nomeDe={(i) => i.negocio}
-            porRotulo={sellerId ? 'Pôr no plano' : null} aoPor={(i) => porNoPlano(i)} aoVer={verSemPasso} aoFunil={verSemPasso} />
           <ASemana S={S} lendo={placarDaSemana.placar === undefined} acumulo={E && temParados ? HC.textoDoAcumulo(E, (idx) => ETAPA_COCKPIT[idx]) : null}
             aoBonus={() => aoAbrirEu?.()} aoAcumulo={verSemPasso} aoTentar={placarDaSemana.recarregar} />
         </>
@@ -1183,7 +1177,7 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
         {fraseCockpit}
         <PlacarDoDia portas={dia ? dia.comProva : null} meta={dia?.meta ?? 6}
           demo={{ n: nDemo, sub: nDemo ? 'feita ✓' : demoMarcada ? `marcada · ${demoMarcada.hora ?? 'sem hora'}` : 'nenhuma marcada' }}
-          selos={selos} aoSelo={() => aoAbrirEu?.()} />
+          selos={dia ? [] : selos} aoSelo={() => aoAbrirEu?.()} />
         <PlanoDoDia titulo={tituloPlano} portas={listaPlano} verTodas={planoTodas} aoAlternar={() => setPlanoTodas((v) => !v)}
           temMais={!!portasPlano && (portasPlano.length > listaPlano.length || planoTodas)} rotuloMais={`ver as ${portasPlano?.length ?? 0} ›`}
           aoIr={(p) => aoIrPorta?.(p.id)}
@@ -1194,7 +1188,6 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
               ? { titulo: 'Sem plano para hoje', texto: dia?.sugestao ?? 'Monte o dia com as portas perto de você.', botao: aoMontarDia ? 'Montar o dia ›' : null, aoMontar: () => aoMontarDia?.() }
               : null}
           pe={rodapeDoDia} />
-        {blocosCockpit}
         {proxima}
         <View style={{ gap: 14, marginTop: 6 }}>
           <GrupoDoHoje id="g-atr" titulo="Atrasados" n={atrasadosRecentes.length} alerta regra={regraAtr} ajudaAberta={!!ajudas.atr} aoAjuda={alternarAjuda('atr')}
@@ -1207,7 +1200,7 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
             {ligLinhas.map((i, k) => linhaDe(i, 'lig', k + (naProx(hojeLista, 'g-lig') ? 1 : 0)))}
           </GrupoDoHoje>
           <GrupoDoHoje id="g-sp" titulo="Sem próximo passo" n={semPassoTotal} regra={regraSp} ajudaAberta={!!ajudas.sp} aoAjuda={alternarAjuda('sp')}
-            mais={semPassoLista.length > 3 ? { rotulo: spTodos ? 'menos' : `ver os ${semPassoLista.length} ›`, aoTocar: () => setSpTodos((v) => !v) } : null}
+            mais={semPassoLista.length > 3 ? { rotulo: spTodos ? 'menos' : 'ver todos ›', aoTocar: () => setSpTodos((v) => !v) } : null}
             naProxima={null}
             vazio={semPassoTotal ? null : `Fila zerada ✓${seqFila ? ` · sequência ${seqFila} ${seqFila === 1 ? 'dia' : 'dias'}` : ''}`}
             nota={passoVencidoN ? `+ ${passoVencidoN} com passo vencido ${ondeVencidos}.` : null}>
@@ -1230,6 +1223,9 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
               </View>
             )}
           </RecolhidosDoHoje>
+          {/* TAREFAS PRIMEIRO (Julyan, 03/12/26): o dinheiro, a meta, a missão e a semana do Hoje do Cockpit vêm
+              depois das listas; o O que cobrar saiu (repetia o Sem próximo passo, os mesmos negócios por etapa) */}
+          {blocosCockpit}
           {/* as regras de todas as seções (a antiga lâmpada do cabeçalho): o "?" de cada grupo mostra só a dele */}
           {!!aoComoFunciona && (
             <Pressable accessibilityRole="button" onPress={aoComoFunciona} style={{ minHeight: 40, justifyContent: 'center', alignItems: 'center' }}>

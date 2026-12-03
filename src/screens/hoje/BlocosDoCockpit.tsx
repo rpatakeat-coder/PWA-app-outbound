@@ -5,7 +5,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { reais } from '../../../supabase/functions/_compartilhado/desenvolvimentoV2';
-import { HORAS, MESES, legendaDoDinheiro, ord, periodoDaSemana, topoDaSemana, type Dinheiro, type Hora, type LinhaACobrar, type Mes, type Semana } from '../../utils/hojeComoCockpit';
+import { HORAS, MESES, legendaDoDinheiro, ord, periodoDaSemana, topoDaSemana, type Dinheiro, type Hora, type Mes, type Semana } from '../../utils/hojeComoCockpit';
 
 const C = {
   ink: 'var(--text)', ink2: 'var(--text-subtle)', ink3: 'var(--text-muted)', mute: 'var(--text-faint)',
@@ -67,13 +67,16 @@ export function MeuDinheiro({ din, mesIso, bonus, lendoBonus, aoComissao, aoBonu
         <Text style={st.rs}>{reais(din.total)}</Text>
         <Text style={st.sub}>{`em ${MESES[Number(mesIso.slice(5, 7)) - 1]}, até aqui`}</Text>
       </Pressable>
-      <View style={st.escada} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {din.escada.map((g) => (
-          <View key={g.n} style={[st.degrau, g.k === 'feita' && { backgroundColor: C.grn, borderColor: C.grn }, g.k === 'prox' && { borderColor: C.act }]}>
-            <Text style={[st.degrauT, g.k === 'feita' && { color: '#FFFFFF' }, g.k === 'prox' && { color: C.red }]}>{g.n}</Text>
-          </View>
-        ))}
-      </View>
+      {/* sem meta, a escada era um quadrado solto com "1": só aparece quando há degraus até a meta */}
+      {din.meta > 0 && (
+        <View style={st.escada} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {din.escada.map((g) => (
+            <View key={g.n} style={[st.degrau, g.k === 'feita' && { backgroundColor: C.grn, borderColor: C.grn }, g.k === 'prox' && { borderColor: C.act }]}>
+              <Text style={[st.degrauT, g.k === 'feita' && { color: '#FFFFFF' }, g.k === 'prox' && { color: C.red }]}>{g.n}</Text>
+            </View>
+          ))}
+        </View>
+      )}
       <Text style={st.leg}>{legendaDoDinheiro(din)}</Text>
       <View style={st.lns}>
         {linhas.map((l, i) => (
@@ -133,54 +136,6 @@ export function MissaoESequencia({ linhas, lendo, fora, aoTocar }: { linhas: Arr
   );
 }
 
-// ---- O que cobrar ---------------------------------------------------------------------------------------
-export function OQueCobrar<T>({ c, fora, rotulo, cor, nomeDe, porRotulo, aoPor, aoVer, aoFunil }: {
-  c: { total: number; linhas: Array<LinhaACobrar<T>> } | null; fora: boolean;
-  rotulo: (idx: number) => string; cor: (idx: number) => string; nomeDe: (i: T) => string;
-  porRotulo: string | null; aoPor: (i: T) => void; aoVer: (idx: number) => void; aoFunil: () => void;
-}) {
-  if (fora) return <View style={st.card}><Cab titulo="O que cobrar" /><Fora fonte="fila do HubSpot" /></View>;
-  if (!c) return <View style={st.card}><Cab titulo="O que cobrar" /><Lendo /></View>;
-  /* o Cockpit diz "Meu funil →"; no app o botão abre a lista Sem próximo passo inteira, e o nome diz isso */
-  const btF = { rotulo: 'Ver todos →', aoTocar: aoFunil };
-  if (!c.total) return (
-    <View style={st.card}>
-      <Cab titulo="O que cobrar" sub="em dia" botao={btF} />
-      <Text style={[st.lnT, { color: C.grnT }]}>Nada para cobrar: funil em dia.</Text>
-    </View>
-  );
-  return (
-    <View style={st.card}>
-      <Cab titulo="O que cobrar" sub={`${c.total} para cobrar`} botao={btF} />
-      {c.linhas.map((x, k) => {
-        const titulo = x.n + ' em ' + rotulo(x.idx) + (x.parados ? (x.parados === 1 ? ', 1 parado' : ', ' + x.parados + ' parados') : '');
-        const sub = k === 0
-          ? 'o primeiro: ' + nomeDe(x.primeiro) + (x.regua != null ? ' · prazo de ' + x.regua + (x.regua === 1 ? ' dia' : ' dias') : '')
-          : (x.pior ? 'a etapa mais entupida · ' : '') + (x.regua != null ? 'prazo de ' + x.regua + (x.regua === 1 ? ' dia' : ' dias') : 'sem prazo');
-        return (
-          <View key={x.idx} style={[st.cb, k > 0 && { borderTopWidth: 1, borderTopColor: C.line2 }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${titulo}. Ver a lista`} onPress={() => aoVer(x.idx)} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[st.dot, { backgroundColor: cor(x.idx) }]} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={st.lnT} numberOfLines={2}>{titulo}</Text>
-                <Text style={st.lnS} numberOfLines={2}>{sub}</Text>
-              </View>
-            </Pressable>
-            {k === 0 && porRotulo ? (
-              <Pressable accessibilityRole="button" onPress={() => aoPor(x.primeiro)} style={[st.bt, { backgroundColor: C.act, borderColor: C.act }]}>
-                <Text style={[st.btT, { color: '#FFFFFF' }]}>{porRotulo}</Text>
-              </Pressable>
-            ) : (
-              <Pressable accessibilityRole="button" onPress={() => aoVer(x.idx)} style={st.bt}><Text style={st.btT}>Ver</Text></Pressable>
-            )}
-          </View>
-        );
-      })}
-      <Text style={st.leg}>o dinheiro mais perto primeiro</Text>
-    </View>
-  );
-}
-
 // ---- A semana ---------------------------------------------------------------------------------------------
 export function ASemana({ S, lendo, acumulo, aoBonus, aoAcumulo, aoTentar }: {
   S: Semana | null; lendo: boolean; acumulo: string | null; aoBonus: () => void; aoAcumulo: () => void; aoTentar: () => void;
@@ -198,10 +153,13 @@ export function ASemana({ S, lendo, acumulo, aoBonus, aoAcumulo, aoTentar }: {
   return (
     <View style={st.card}>
       <Cab titulo="A semana" sub={periodoDaSemana(S)} botao={btB} />
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-        <Text style={st.pts}>{topo.pts}</Text>
-        <Text style={[st.sub, { flexShrink: 1 }]}>{topo.t}</Text>
-      </View>
+      {/* fora do placar (o gestor), o número grande era um "—" sozinho: fica só a frase */}
+      {S.eu ? (
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+          <Text style={st.pts}>{topo.pts}</Text>
+          <Text style={[st.sub, { flexShrink: 1 }]}>{topo.t}</Text>
+        </View>
+      ) : <Text style={st.leg}>{topo.t}</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="abrir o bônus da semana" onPress={aoBonus} style={{ gap: 2 }}>
         {S.linhas.map((x) => (
           <View key={x.pos + x.nome} style={[st.rl, x.euMesmo && { backgroundColor: C.redS }]}>

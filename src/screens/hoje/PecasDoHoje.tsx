@@ -110,7 +110,7 @@ export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotu
               style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Text style={[st.portaHora, p.feita && { color: C.mute }]}>{p.hora ?? '—'}</Text>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[st.portaNome, p.feita && { color: C.ink3 }]} numberOfLines={1}>{p.nome}</Text>
+                <Text style={[st.portaNome, p.feita && { color: C.ink3 }]} numberOfLines={2}>{p.nome}</Text>
                 <Text style={[st.portaSub, p.quente ? { color: C.amb } : p.recem ? { color: C.blue } : null]} numberOfLines={1}>
                   {p.feita ? 'prova ✓' : p.semProva ? 'visitada · sem prova' : `${p.tipo}${p.quente ? ' · quente' : ''}${p.recem ? ' · recém-aberto' : ''}`}
                 </Text>
@@ -147,12 +147,12 @@ export function ProximaAcao({ nome, sub, combinado, verbo, aoVerbo, aoNome }: {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable accessibilityRole="button" disabled={!aoNome} onPress={aoNome ?? undefined} style={{ flex: 1, minWidth: 0 }}
           accessibilityLabel={aoNome ? `${nome}: abrir a linha com as outras ações` : nome}>
-          <Text style={st.proxNome} numberOfLines={1}>{nome}</Text>
-          <Text style={st.sub2} numberOfLines={1}>{sub}</Text>
+          <Text style={st.proxNome} numberOfLines={2}>{nome}</Text>
+          <Text style={st.sub2} numberOfLines={2}>{sub}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={aoVerbo} style={st.verboGrande}><Text style={st.botaoCheioT} numberOfLines={1}>{verbo}</Text></Pressable>
       </View>
-      {!!combinado && <Text style={st.combinado} numberOfLines={1}>{`combinado: ${combinado}`}</Text>}
+      {!!combinado && <Text style={st.combinado} numberOfLines={2}>{`combinado: ${combinado}`}</Text>}
     </View>
   );
 }
@@ -208,8 +208,8 @@ export function LinhaDoHoje({ id, primeira, destaque = false, nome, sub, quente,
           onPress={aoAbrir} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {quente && <View style={st.pontoQuente} />}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[st.linhaNome, !!saindo && { color: C.ink3 }]} numberOfLines={1}>{nome}</Text>
-            <Text style={[st.linhaSub, quente && { color: C.amb }]} numberOfLines={1}>{sub}</Text>
+            <Text style={[st.linhaNome, !!saindo && { color: C.ink3 }]} numberOfLines={2}>{nome}</Text>
+            <Text style={[st.linhaSub, quente && { color: C.amb }]} numberOfLines={2}>{sub}</Text>
           </View>
         </Pressable>
         {saindo ? (
