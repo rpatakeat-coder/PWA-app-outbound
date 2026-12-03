@@ -21,6 +21,7 @@ import {
   type Foto, type Turno,
 } from '../utils/hubia';
 import { calar, destravarFala, falar, temFala } from '../utils/falaHubia';
+import { useLayout } from '../hooks/useLayout';
 
 const TETO_FOTOS = 3;
 const chaveDaConversa = (id: string) => `takeat-hubia:${id}`;
@@ -168,6 +169,8 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
     if (no && typeof no.scrollHeight === 'number') no.scrollTop = no.scrollHeight;
   }, [texto, ouvindo, vaiSozinha]);
   const [copiado, setCopiado] = useState<number | null>(null);
+  /* no celular, Ouvir e Copiar são só o ícone: com o rótulo, os votos caíam para uma segunda linha (medido em 390 px) */
+  const comRotulo = useLayout().ehDesktop;
   /* a voz dela: qual resposta está sendo lida, e se a pergunta em curso veio pelo microfone */
   const [falando, setFalando] = useState<number | null>(null);
   const porVoz = useRef(false);
@@ -371,14 +374,14 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
             <View style={s.acoes}>
               <View style={s.acoesLado}>
               {temFala() && (
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel={falando === i ? 'Parar a leitura' : 'Ouvir a resposta'} style={s.acao} onPress={() => { if (falando === i) calarTudo(); else ouvirResposta(i, t.text); }}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={falando === i ? 'Parar a leitura' : 'Ouvir a resposta'} style={[s.acao, !comRotulo && s.acaoSoIcone]} onPress={() => { if (falando === i) calarTudo(); else ouvirResposta(i, t.text); }}>
                   {falando === i ? <IconParar width={18} height={18} fill={cores.brand} /> : <IconSom width={18} height={18} fill={cores.muted} />}
-                  <Text style={s.acaoTexto}>{falando === i ? 'Parar' : 'Ouvir'}</Text>
+                  {comRotulo && <Text style={s.acaoTexto}>{falando === i ? 'Parar' : 'Ouvir'}</Text>}
                 </TouchableOpacity>
               )}
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={copiado === i ? 'Copiado' : 'Copiar a resposta'} style={s.acao} onPress={() => copiar(i)}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={copiado === i ? 'Copiado' : 'Copiar a resposta'} style={[s.acao, !comRotulo && s.acaoSoIcone]} onPress={() => copiar(i)}>
                 {copiado === i ? <IconCheck width={18} height={18} fill={cores.brand} /> : <IconCopiar width={18} height={18} fill={cores.muted} />}
-                <Text style={s.acaoTexto}>{copiado === i ? 'Copiado' : 'Copiar'}</Text>
+                {comRotulo && <Text style={s.acaoTexto}>{copiado === i ? 'Copiado' : 'Copiar'}</Text>}
               </TouchableOpacity>
               </View>
               <View style={s.votos}>
@@ -538,8 +541,9 @@ const s = StyleSheet.create({
   aviso: { fontSize: 12.5, lineHeight: 18, color: 'var(--ambar-texto)' },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 2 },
   acao: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8 },
+  acaoSoIcone: { minWidth: 44, justifyContent: 'center', paddingRight: 0 },
   acaoTexto: { fontSize: 13, fontWeight: '600', color: 'var(--text-muted)' },
-  acoesLado: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  acoesLado: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   votos: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   voto: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: 'var(--border)' },
   votoTexto: { fontSize: 12.5, fontWeight: '600', color: 'var(--text-muted)' },
