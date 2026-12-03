@@ -26,10 +26,10 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { espelharDepois } from '../_compartilhado/espelho.ts';
-// O pacote vem do proprio repositorio, FIXADO NO HASH do commit que o gerou: o que
-// roda e, por construcao, o arquivo versionado — sem copia manual no deploy.
-// Gerou de novo? Commit, e troque o hash aqui pelo do commit novo.
-import { carregador, ROTAS, ORIGEM } from 'https://raw.githubusercontent.com/rpatakeat-coder/PWA-app-outbound/83b0afb4336142ab86f4be0e5f089f085a04658c/supabase/functions/cockpit-api/cockpit.js';
+// 03/12/26: o import deixou de vir do GitHub raw (fixado no hash 83b0afb) e passou a ser a pasta ao lado. O
+// conteudo e o mesmo (cockpit.js nao mudou desde aquele commit); o que muda e que o servidor nao depende mais
+// de o repositorio ser PUBLICO. Gerou de novo? Commit e publique cockpit-api E cockpit-robo.
+import { carregador, ROTAS, ORIGEM } from './cockpit.js';
 
 const CORS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
