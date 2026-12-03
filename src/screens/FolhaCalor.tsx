@@ -116,7 +116,8 @@ const s = StyleSheet.create({
   escala: { width: 72, height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' },
   legendaTexto: { fontSize: 12, color: 'var(--text-muted)' },
   ninguem: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderStyle: 'dashed', borderColor: '#60A5FA', marginLeft: 6 },
-  lista: { maxHeight: 220 },
+  /* em tela baixa a lista encolhia para 2 linhas e meia (visto no ar, 03/12/26): piso de 3 linhas */
+  lista: { maxHeight: 220, minHeight: 144 },
   painel: { flex: 1, minHeight: 0, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, gap: 10, backgroundColor: 'var(--surface)' },
   listaEmbutida: { flex: 1, minHeight: 0 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 4, borderRadius: 8 },

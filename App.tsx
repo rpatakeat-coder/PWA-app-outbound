@@ -6222,7 +6222,21 @@ function MainApp() {
   };
   useEffect(() => {
     const tirar = registrarExecutor('checkin', (item) => subirCheckinRef.current(item.payload, item.acaoId));
-    const tirarNegocio = registrarExecutor('negocio', async (item) => { await negocioAcao((item.payload as { corpo: Record<string, unknown> }).corpo); });
+    const tirarNegocio = registrarExecutor('negocio', async (item) => {
+      const corpo = (item.payload as { corpo: Record<string, unknown> }).corpo;
+      try { await negocioAcao(corpo); }
+      catch (err) {
+        /* REENVIO DO QUE JA ENTROU (auditoria 03/12/26): o pedido chegou ao servidor, a resposta se perdeu no sinal
+           fraco e a fila mandou de novo. O servidor recusa ("ja mudou de etapa antes de voce") e a tela mostrava
+           falha de uma mudanca que deu certo. Se o negocio ja esta na etapa pedida, esta feito. */
+        const alvo = String(corpo.novaEtapa ?? '');
+        if (alvo && corpo.dealId && /mudou de etapa/i.test(String((err as Error)?.message ?? ''))) {
+          const lida = await negocioAcao({ op: 'ler-etapa', dealId: corpo.dealId }).catch(() => null) as { etapa?: string } | null;
+          if (lida && String(lida.etapa ?? '') === alvo) return;
+        }
+        throw err;
+      }
+    });
     const tirarTarefa = registrarExecutor('tarefa', (item) => enviarConclusao(item.payload as unknown as PedidoConclusao));
     const tirarFicha = registrarExecutor('ficha', (item) => subirFichaDaFila(item.payload as unknown as LinhaFichaDaFila));
     const tirarPlano = registrarExecutor('plano', (item) => subirPlanoDaFila(item.payload));

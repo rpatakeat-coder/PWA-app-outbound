@@ -101,9 +101,9 @@ export default function FolhaLentes({ visivel, aoFechar, lentes, atual, aoEscolh
                 <View style={s.lenteLinha}>
                   <View style={[s.bolinha, { backgroundColor: COR_LENTE[l.id] }]} />
                   <Text style={s.lenteNome} numberOfLines={1}>{l.rotulo}</Text>
-                  {l.id === 'novos' && !!contadorNovos && <Text style={s.lenteMeta}>{contadorNovos}</Text>}
                 </View>
-                <Text style={s.lenteDesc} numberOfLines={2}>{DESCRICAO[l.id]}</Text>
+                {/* o contador desce para a descrição: ao lado do nome ele cortava "Recém-abe…" a 390 (visto no ar, 03/12/26) */}
+                <Text style={s.lenteDesc} numberOfLines={3}>{l.id === 'novos' && !!contadorNovos ? `${contadorNovos} · ${DESCRICAO[l.id]}` : DESCRICAO[l.id]}</Text>
               </Pressable>
             );
           })}
