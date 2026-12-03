@@ -812,7 +812,7 @@ export function RotaScreen({
                       </View>
                     )}
                   </View>
-                  <Text style={styles.paradaDetalhe} numberOfLines={2}>{detalhe}</Text>
+                  <Text style={styles.paradaDetalhe} numberOfLines={3}>{detalhe}</Text>
                 </View>
                 {/* Subir/Descer ficam: reordenar e' acao de rua, e dois toques
                     a mais custam caro em movimento. */}
