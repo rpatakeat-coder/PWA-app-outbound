@@ -746,7 +746,7 @@ export function RotaScreen({
             : ehAtual
               ? { t: 'Agora', bg: 'var(--tint-red)', fg: 'var(--tint-red-text)' }
               : mreason === 'sla'
-                ? { t: 'SLA', bg: 'var(--tint-amber)', fg: 'var(--tint-amber-text)' }
+                ? { t: 'Parado', bg: 'var(--tint-amber)', fg: 'var(--tint-amber-text)' }
                 : mreason === 'conta_alvo'
                   ? { t: 'Alvo', bg: 'var(--tint-blue)', fg: 'var(--tint-blue-text)' }
                   : mreason === 'relacionamento'

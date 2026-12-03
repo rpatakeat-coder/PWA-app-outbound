@@ -498,7 +498,8 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
                     : <Text style={s.linhaNum}>{i < 8 ? String(i + 1) : ''}</Text>}
                   <View style={{ flex: 1 }}>
                     <Text style={[s.linhaRotulo, atual && s.linhaAtual]}>{ROTULO_ETAPA[id]}{atual ? ' · atual' : ''}</Text>
-                    <Text style={s.linhaMotivo}>{atual ? 'atual' : !mov.ok ? mov.motivo : pedeTexto(id)}</Text>
+                    {/* "atual" já está no título; e o motivo da trava fala a língua da rua (visto no ar, 03/12/26) */}
+                    {!atual && <Text style={s.linhaMotivo}>{!mov.ok ? String(mov.motivo).replace('O pipeline não permite pular fases.', 'uma etapa por vez: passe pela anterior primeiro') : pedeTexto(id)}</Text>}
                   </View>
                 </Pressable>
               </View>

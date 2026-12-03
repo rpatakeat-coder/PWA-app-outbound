@@ -12180,7 +12180,7 @@ function ClientBottomSheet({
               {linhaTelefone}
               {campo('Email', IconMail, client.email, client.email)}
               {campo('Etapa', IconTrendingUp, client.etapa, client.etapa)}
-              {campo('SLA', IconClock, slaEmDia, slaEmDia, { tabular: true })}
+              {campo('Prazo da etapa', IconClock, slaEmDia, slaEmDia, { tabular: true })}
               {campo(
                 'Endereço',
                 IconHome,
