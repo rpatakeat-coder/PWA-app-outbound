@@ -1094,7 +1094,7 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
        escondia a visitada sem prova ("faltam 3" em cima, "2 faltam" embaixo, visto em 03/12/26) */
     const semProvaPlano = (portasPlano?.length ?? 0) - pendentes.length - feitasPlano.length;
     const tituloPlano = !portasPlano || !portasPlano.length ? 'PLANO'
-      : `PLANO · ${pendentes.length ? `${pendentes.length} ${pendentes.length === 1 ? 'FALTA' : 'FALTAM'}` : 'TODAS FEITAS'}${feitasPlano.length && pendentes.length ? ` · ${feitasPlano.length} COM PROVA` : ''}${semProvaPlano > 0 ? ` · ${semProvaPlano} SEM PROVA` : ''}`;
+      : `PLANO · ${pendentes.length ? `${pendentes.length} ${pendentes.length === 1 ? 'FALTA' : 'FALTAM'}` : 'TODAS FEITAS'}${semProvaPlano > 0 ? ` · ${semProvaPlano} SEM PROVA` : feitasPlano.length && pendentes.length ? ` · ${feitasPlano.length} COM PROVA` : ''}`; // um dos dois: os três juntos cortavam a 390 px (o "3 de 6 com prova" já está logo acima)
 
     // ---- os grupos ----
     const regraAtr = `Passo vencido há até ${ATRASO_ANTIGO} dias, e negócio quente de qualquer data. Mais de ${ATRASO_ANTIGO} dias e não quente vai para "Antigos", lá embaixo.`;

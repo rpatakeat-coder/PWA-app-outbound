@@ -2900,6 +2900,25 @@ function MainApp() {
     const t = setTimeout(() => { void queryClient.prefetchQuery(opcoesDoPlaybook()); }, 30000);
     return () => clearTimeout(t);
   }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* AS TELAS JÁ ESTÃO NO APARELHO ANTES DO PRIMEIRO TOQUE (03/12/26). Cada tela é um pedaço de código baixado
+     sob demanda, e toda publicação troca o nome dos pedaços: a primeira ida ao Hoje e ao Eu esperava o download
+     (237 e 424 ms medidos no PC; no 4G, mais) e, pior, a ficha de rua depois do Cheguei dependia de sinal para
+     abrir. Quatro segundos depois de abrir, com o mapa já na tela, o app busca os pedaços do celular em
+     silêncio; o service worker guarda, e o toque seguinte é instantâneo, com ou sem sinal. */
+  useEffect(() => {
+    if (!profile?.id) return;
+    const t = setTimeout(() => {
+      const quieto = () => undefined;
+      void import('./src/screens/FilaTarefasScreen').catch(quieto);
+      void import('./src/screens/MeuDesempenhoV2').catch(quieto);
+      void import('./src/screens/FichaDeRua').catch(quieto);
+      void import('./src/screens/MudarEtapaNovo').catch(quieto);
+      void import('./src/screens/AgendaNovoScreen').catch(quieto);
+      void import('./src/screens/RotaScreen').catch(quieto);
+      void import('./src/screens/MeuFunilCelular').catch(quieto);
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [profile?.id]);
   // o relógio do "primeiro toque" (prancha §4c): o mapa abre e conta até o 1º Ir ou Cheguei
   useEffect(() => { if (tab === 'map') mapaAbriu(); }, [tab]);
 
@@ -5507,6 +5526,12 @@ function MainApp() {
       recem: familiaNoMapa.get(st.client_id) === 'rec',
       feita: estados.get(st.client_id) === 'com_prova',
       semProva: estados.get(st.client_id) === 'sem_prova',
+      /* POR QUE NÃO CONTOU (03/12/26): "sem prova" com o GPS a 19 m da porta parecia erro do app. O servidor
+         recusa o check-in em série (outro lead no mesmo ponto em menos de 3 min) e o que cai fora do raio; a
+         linha agora diz qual dos dois. */
+      porque: estados.get(st.client_id) !== 'sem_prova' ? null
+        : (diaV3.data?.visitas ?? []).some((v) => v.dia === hojeIsoV3 && String(v.client_id) === String(st.client_id) && !v.provada && v.serie) ? 'check-in menos de 3 min depois de outro, no mesmo ponto'
+        : 'o GPS não confirmou a porta e não há foto',
     }));
     const vis = diaV3.data?.visitas ?? null;
     const comProva = vis ? new Set(vis.filter((v) => v.dia === hojeIsoV3 && v.provada).map((v) => String(v.client_id))).size : null;

@@ -669,15 +669,15 @@ export function RotaScreen({
           )}
           {routeDisplayClients.length > 0 ? (
             <TouchableOpacity
+              /* um primário só por faixa (03/12/26): o Navegar é a ação; "Ver no mapa" em vermelho disputava com ele */
               style={[
                 styles.secondaryButton,
-                { backgroundColor: 'var(--vermelho-acao)' },
                 !layout.ehDesktop && styles.acaoMovel,
               ]}
               onPress={viewRouteOnMap}
             >
               <Text
-                style={[styles.secondaryButtonText, !layout.ehDesktop && styles.acaoMovelTexto, { color: '#fff' }]}
+                style={[styles.secondaryButtonText, !layout.ehDesktop && styles.acaoMovelTexto]}
                 numberOfLines={1}
               >Ver no mapa</Text>
             </TouchableOpacity>
@@ -736,7 +736,11 @@ export function RotaScreen({
           );
           const ehAtual = index === idxAtual && !isMonitoringRoute;
           const title = nomeDoLead(client);
-          const detalhe = [client.bairro, client.cidade, client.estado].filter(Boolean).join(' · ')
+          /* CARTÃO DA PARADA A 390 PX (visto no ar na conta de um executivo, 03/12/26): o selo "Visitado" caía em
+             cima da seta, o endereço cortava em "Vila Palestin…" e a parada já visitada ainda oferecia subir e descer.
+             Agora o selo desce de linha quando não cabe, o endereço é bairro e cidade em até duas linhas (o estado
+             não ajuda ninguém a achar a porta) e parada visitada não tem seta. */
+          const detalhe = [client.bairro, client.cidade].filter(Boolean).join(' · ')
             || 'Localização não informada';
           const mreason = stop?.mandatory_reason as MandatoryReason | undefined;
           // Tag: uma so', na ordem de quem manda mais na decisao.
@@ -808,12 +812,12 @@ export function RotaScreen({
                       </View>
                     )}
                   </View>
-                  <Text style={styles.paradaDetalhe} numberOfLines={1}>{detalhe}</Text>
+                  <Text style={styles.paradaDetalhe} numberOfLines={2}>{detalhe}</Text>
                 </View>
                 {/* Subir/Descer ficam: reordenar e' acao de rua, e dois toques
                     a mais custam caro em movimento. */}
                 {/* com uma parada só não há o que reordenar: as setas mortas cortavam o nome em "VASCO RES…" */}
-                {!isMonitoringRoute && routeDisplayClients.length > 1 && (
+                {!isMonitoringRoute && !isDone && routeDisplayClients.length > 1 && (
                   <View style={styles.paradaMover}>
                     <TouchableOpacity
                       accessibilityRole="button"
@@ -1751,7 +1755,7 @@ const styles = StyleSheet.create({
   paradaCheckAlvo: { padding: 12, marginLeft: -12, marginVertical: -12 },
   paradaIndice: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   paradaIndiceTexto: { fontSize: 14, lineHeight: 32, letterSpacing: 0.1, fontWeight: '700' },
-  paradaNomeLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+  paradaNomeLinha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2, minWidth: 0 },
   paradaNome: { flexShrink: 1, fontSize: 16, lineHeight: 24, letterSpacing: 0.15, fontWeight: '600', color: 'var(--text)' },
   paradaTag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
   paradaTagTexto: { fontSize: 11, lineHeight: 16, letterSpacing: 0.5, fontWeight: '600' },

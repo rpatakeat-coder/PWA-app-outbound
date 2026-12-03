@@ -37,7 +37,7 @@ export function useDiaV3(ativo: boolean, uid: string | null, hoje: string, ontem
       ]);
       const visitas = vis.error ? null : ((vis.data ?? []) as Array<Record<string, unknown>>).map((v) => ({
         client_id: v.client_id == null ? null : String(v.client_id), dia: String(v.dia), provada: !!v.provada,
-        distancia_m: v.distancia_m == null ? null : Number(v.distancia_m), visited_at: String(v.visited_at),
+        distancia_m: v.distancia_m == null ? null : Number(v.distancia_m), visited_at: String(v.visited_at), serie: !!v.serie,
       }));
       const dFecho = fechos.error ? null : new Set(((fechos.data ?? []) as Array<{ dia: string }>).map((f) => String(f.dia)));
       const cont: Record<string, number> = {};

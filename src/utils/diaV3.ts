@@ -74,7 +74,7 @@ export type ItemDaFilaV3 = {
   dealId: string; clientId: string | null; negocio: string; etapaId: string; motivo: string; venceu: boolean; grupo: string;
   prazo: string | null; horaPrazo?: string | null; verbo?: string; diasNaEtapa?: number | null; lat: number | null; lng: number | null;
 };
-export type VisitaV3 = { client_id: string | null; dia: string; provada: boolean; distancia_m: number | null; visited_at: string };
+export type VisitaV3 = { client_id: string | null; dia: string; provada: boolean; distancia_m: number | null; visited_at: string; /** check-in em série: outro lead no mesmo ponto em menos de 3 min */ serie?: boolean };
 export type ParadaDoApp = { clientId: string; dealId: string | null; nome: string; etapa: string | null; status: string; hora: string | null; bairro: string | null; lat: number | null; lng: number | null };
 
 const ETAPAS = ['1395880469', '1396005401', '1395880470', '1395880471', '1395880472', '1395880473'];

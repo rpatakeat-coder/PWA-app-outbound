@@ -74,7 +74,7 @@ export function PlacarDoDia({ portas, meta, demo, selos, aoSelo }: {
 }
 
 // ---- o plano do dia (3 portas + "ver as N") ------------------------------------------------------
-export type PortaDoPlano = { id: string; hora: string | null; nome: string; tipo: string; quente: boolean; recem: boolean; feita: boolean; /** visitada sem prova (fora do raio, sem foto): não é pendente nem conta */ semProva?: boolean };
+export type PortaDoPlano = { id: string; hora: string | null; nome: string; tipo: string; quente: boolean; recem: boolean; feita: boolean; /** visitada sem prova (fora do raio, sem foto): não é pendente nem conta */ semProva?: boolean; /** por que a visita não contou, em frase de gente */ porque?: string | null };
 export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotuloMais, aoIr, aoAbrir, vazio, pe }: {
   titulo: string; portas: PortaDoPlano[]; verTodas: boolean; aoAlternar: () => void; temMais: boolean; rotuloMais: string;
   aoIr: (p: PortaDoPlano) => void;
@@ -113,8 +113,8 @@ export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotu
               {algumaHora && <Text style={[st.portaHora, p.feita && { color: C.mute }]}>{p.hora ?? ''}</Text>}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[st.portaNome, p.feita && { color: C.ink3 }]} numberOfLines={2}>{p.nome}</Text>
-                <Text style={[st.portaSub, p.quente ? { color: C.amb } : p.recem ? { color: C.blue } : null]} numberOfLines={1}>
-                  {p.feita ? 'prova ✓' : p.semProva ? 'visitada · sem prova' : `${p.tipo}${p.quente ? ' · quente' : ''}${p.recem ? ' · recém-aberto' : ''}`}
+                <Text style={[st.portaSub, p.quente ? { color: C.amb } : p.recem ? { color: C.blue } : null]} numberOfLines={p.semProva ? 2 : 1}>
+                  {p.feita ? 'prova ✓' : p.semProva ? `visitada · sem prova${p.porque ? `: ${p.porque}` : ''}` : `${p.tipo}${p.quente ? ' · quente' : ''}${p.recem ? ' · recém-aberto' : ''}`}
                 </Text>
               </View>
             </Pressable>
