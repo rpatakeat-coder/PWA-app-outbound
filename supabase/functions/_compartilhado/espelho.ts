@@ -15,6 +15,7 @@ import {
   montarLeadDoFunil, montarCardPerdido, montarCardGanho, montarCardOnboarding,
 } from './lead-do-funil.js';
 import { CONFIG_PADRAO } from './temperatura.js';
+import { planejarVarredura, VARREDURA_LOTE } from './espelhoVarredura.ts';
 
 const HS = 'https://api.hubapi.com';
 // As da agenda do robô (scripts/fetch-hubspot.js, fetchAgenda).
@@ -153,6 +154,44 @@ export async function espelharNegocio(token: string, svc: Svc, dealId: string, o
    chamadas; o HubSpot aceita ~10/s). hs_lastmodifieddate pode ser tocado em massa pelo
    HubSpot — o teto de 25 é o que impede isso de virar uma avalanche. */
 const PIPELINE_FIELD_SALES = '916011864';
+const TETO_DA_RODADA = 25;
+const CHAVE_VARREDURA = 'espelho_varredura';
+
+/* VARREDURA (03/12/26): 100 linhas do espelho por rodada, na ordem do deal_id, a partir do cursor guardado em
+   cockpit_config.espelho_varredura. Uma leitura em lote no HubSpot (dono e etapa) e uma no banco; só as linhas
+   que divergem são relidas, até `vagas`. Sem vaga, não anda (o cursor fica), para não pular divergente. */
+async function varrerEspelho(token: string, svc: Svc, vagas: number): Promise<number> {
+  if (!(vagas > 0)) return 0;
+  const { data: cfg } = await svc.from('cockpit_config').select('conteudo').eq('chave', CHAVE_VARREDURA).maybeSingle();
+  const apos: string | null = cfg && cfg.conteudo && cfg.conteudo.apos ? String(cfg.conteudo.apos) : null;
+  let q = svc.from('espelho_negocios').select('deal_id, owner_id, dealstage').order('deal_id', { ascending: true }).limit(VARREDURA_LOTE);
+  if (apos) q = q.gt('deal_id', apos);
+  const { data: linhas, error } = await q;
+  if (error) throw new Error('leitura ' + error.message);
+  const lote = (linhas ?? []) as { deal_id: string; owner_id: string | null; dealstage: string | null }[];
+  let negocios: { id: string; properties?: Record<string, unknown> }[] = [];
+  if (lote.length) {
+    const r = await hs(token, 'POST', '/crm/v3/objects/deals/batch/read', {
+      properties: ['hubspot_owner_id', 'dealstage'], inputs: lote.map((l) => ({ id: String(l.deal_id) })),
+    });
+    // 207 = parte dos ids não existe mais (apagado, mesclado): os que vieram valem
+    if (!r.ok && r.status !== 207) throw new Error('lote ' + r.status);
+    negocios = (r.body?.results ?? []) as typeof negocios;
+  }
+  const plano = planejarVarredura(lote, negocios, vagas, apos);
+  for (const id of plano.espelhar) {
+    await espelharNegocio(token, svc, id, 'periodico');
+    await new Promise((ok) => setTimeout(ok, 400));
+  }
+  const { error: e2 } = await svc.from('cockpit_config').upsert({
+    chave: CHAVE_VARREDURA, origem: 'espelho', atualizado_em: new Date().toISOString(),
+    conteudo: { apos: plano.cursor, lidas: lote.length, divergentes: plano.divergentes, relidas: plano.espelhar.length, em: new Date().toISOString() },
+  });
+  if (e2) console.warn('[espelho] cursor da varredura', e2.message);
+  if (plano.divergentes) console.log('[espelho] varredura', JSON.stringify({ lidas: lote.length, divergentes: plano.divergentes, relidas: plano.espelhar.length }));
+  return plano.espelhar.length;
+}
+
 export async function espelharRecentes(token: string, svc: Svc, owners: string[], desdePadrao: string | null) {
   if (!token || !owners.length) return { pulou: 'sem token ou sem donos' };
   const { data: ult } = await svc.from('espelho_rodadas').select('rodou_em').order('rodou_em', { ascending: false }).limit(1);
@@ -172,13 +211,17 @@ export async function espelharRecentes(token: string, svc: Svc, owners: string[]
       limit: 100,
     });
     if (!r.ok) throw new Error('busca ' + r.status);
-    const ids = ((r.body?.results ?? []) as { id: string }[]).map((x) => String(x.id)).slice(0, 25);
+    const ids = ((r.body?.results ?? []) as { id: string }[]).map((x) => String(x.id)).slice(0, TETO_DA_RODADA);
     for (const id of ids) {
       await espelharNegocio(token, svc, id, 'periodico');
       await new Promise((ok) => setTimeout(ok, 400));
     }
-    if (rod) await svc.from('espelho_rodadas').update({ negocios: ids.length }).eq('id', rod.id);
-    return { negocios: ids.length };
+    // A varredura usa as vagas que sobraram do teto de 25 (ver espelhoVarredura.ts). Falhar aqui não falha a rodada.
+    let varridos = 0;
+    try { varridos = await varrerEspelho(token, svc, TETO_DA_RODADA - ids.length); }
+    catch (e) { console.warn('[espelho] varredura', (e as Error).message); }
+    if (rod) await svc.from('espelho_rodadas').update({ negocios: ids.length + varridos }).eq('id', rod.id);
+    return { negocios: ids.length, varridos };
   } catch (e) {
     if (rod) await svc.from('espelho_rodadas').update({ erro: String((e as Error).message) }).eq('id', rod.id);
     return { erro: String((e as Error).message) };
