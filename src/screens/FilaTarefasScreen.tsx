@@ -49,7 +49,7 @@ import { ehErroDeRede, ehSessaoVencida, enfileirar, novoAcaoId } from '../utils/
 import { ehRecusa } from '../utils/negocioAcao';
 import { apagarPendente, desfazerFeita, lerFeitas, registrarFeita, type FeitaServidor, type OrigemDoFeito, type SecaoDoFeito } from '../utils/filaFeitas';
 import { ETAPAS_QUENTES, ehDiaUtil, feriadosNacionais, proximoDiaUtil, quenteEsfriando, secaoDoItem, type SecaoDaFila } from '../../supabase/functions/_compartilhado/filaDoDinheiro';
-import { semProximoPassoDaFila } from '../../supabase/functions/_compartilhado/hojeV3';
+import { ETAPA_PAGAMENTO, semProximoPassoDaFila } from '../../supabase/functions/_compartilhado/hojeV3';
 import {
   BlocoVazio, CabecalhoDeBloco, CartaoTarefa, DiaLivre, FaixaJanela, FileiraDeDias, LinhaFeitoTarefa, Recolhido,
   type BotaoDoCartao, type DadosCartaoTarefa, type DiaDaFileira,
@@ -744,6 +744,10 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
   const contaSemPasso = semProximoPassoDaFila(fila);
   const passoVencidoN = contaSemPasso.vencido;
   const semPassoTotal = contaSemPasso.total;
+  /* O NÚMERO E AS LINHAS SE EXPLICAM (visto na conta de um executivo, 03/12/26): o título dizia 1 e o bloco
+     mostrava 2 linhas, porque Ag. Pagamento aparece na lista e fica fora da conta (lá quem age é o financeiro).
+     O número segue o do Cockpit; a nota diz de onde vem a linha a mais. */
+  const emPagamentoN = semPassoLista.filter((i) => i.etapaId === ETAPA_PAGAMENTO).length;
   /* ONDE ESTÃO OS VENCIDOS (auditoria 03/11/26): a legenda dizia "4 com passo vencido (em Atrasados)" com
      o bloco Atrasados mostrando 2 — os outros 2 estavam no recolhido "Atrasados antigos". O texto aponta
      para os dois lugares quando há antigos. */
@@ -1086,8 +1090,11 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
 
     // ---- o plano ----
     const listaPlano = planoTodas ? (portasPlano ?? []) : pendentes.slice(0, 3);
+    /* a frase de cima conta o que falta para a META com prova; o título contava só o que falta visitar e
+       escondia a visitada sem prova ("faltam 3" em cima, "2 faltam" embaixo, visto em 03/12/26) */
+    const semProvaPlano = (portasPlano?.length ?? 0) - pendentes.length - feitasPlano.length;
     const tituloPlano = !portasPlano || !portasPlano.length ? 'PLANO'
-      : `PLANO · ${pendentes.length ? `${pendentes.length} ${pendentes.length === 1 ? 'FALTA' : 'FALTAM'}` : 'TODAS FEITAS'}${feitasPlano.length && pendentes.length ? ` · ${feitasPlano.length} COM PROVA` : ''}`;
+      : `PLANO · ${pendentes.length ? `${pendentes.length} ${pendentes.length === 1 ? 'FALTA' : 'FALTAM'}` : 'TODAS FEITAS'}${feitasPlano.length && pendentes.length ? ` · ${feitasPlano.length} COM PROVA` : ''}${semProvaPlano > 0 ? ` · ${semProvaPlano} SEM PROVA` : ''}`;
 
     // ---- os grupos ----
     const regraAtr = `Passo vencido há até ${ATRASO_ANTIGO} dias, e negócio quente de qualquer data. Mais de ${ATRASO_ANTIGO} dias e não quente vai para "Antigos", lá embaixo.`;
@@ -1207,8 +1214,8 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
           <GrupoDoHoje id="g-sp" titulo="Sem próximo passo" n={semPassoTotal} regra={regraSp} ajudaAberta={!!ajudas.sp} aoAjuda={alternarAjuda('sp')}
             mais={semPassoLista.length > 3 ? { rotulo: spTodos ? 'menos' : 'ver todos ›', aoTocar: () => setSpTodos((v) => !v) } : null}
             naProxima={null}
-            vazio={semPassoTotal ? null : `Fila zerada ✓${seqFila ? ` · sequência ${seqFila} ${seqFila === 1 ? 'dia' : 'dias'}` : ''}`}
-            nota={passoVencidoN ? `+ ${passoVencidoN} com passo vencido ${ondeVencidos}.` : null}>
+            vazio={semPassoTotal || semPassoLista.length ? null : `Fila zerada ✓${seqFila ? ` · sequência ${seqFila} ${seqFila === 1 ? 'dia' : 'dias'}` : ''}`}
+            nota={[passoVencidoN ? `+ ${passoVencidoN} com passo vencido ${ondeVencidos}.` : null, emPagamentoN ? `${emPagamentoN} em Ag. Pagamento ${emPagamentoN === 1 ? 'aparece' : 'aparecem'} aqui e não ${emPagamentoN === 1 ? 'entra' : 'entram'} na conta.` : null].filter(Boolean).join(' ') || null}>
             {semPassoLista.slice(0, limiteSp).map((i, k) => linhaDe(i, 'sp', k))}
           </GrupoDoHoje>
           <RecolhidosDoHoje itens={recolhidos} aberto={recVisivel} aoEscolher={(k) => setRecAberto((r) => (r === k ? null : k))}>

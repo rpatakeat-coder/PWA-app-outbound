@@ -473,7 +473,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
       {atalhos.map((l) => (
         <Pressable key={l.chave} accessibilityRole="button" accessibilityLabel={l.rotulo} onPress={l.aoTocar} style={st.atalho}>
           <Text style={st.atalhoT} numberOfLines={2}>{l.chave === 'novos' ? 'Recém-abertos' : l.rotulo}</Text>
-          <Text style={st.mini2} numberOfLines={1}>{subAtalho(l.chave, l.sub)}</Text>
+          <Text style={st.mini2} numberOfLines={2}>{subAtalho(l.chave, l.sub)}</Text>
         </Pressable>
       ))}
     </View>
