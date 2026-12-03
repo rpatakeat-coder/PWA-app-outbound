@@ -20,8 +20,13 @@ const TETO_POR_ITEM = 400_000;
 const GUARDADAS = new Set([
   'fila_feitas', 'dia_v3', 'desenvolvimento_quadro', 'field_routes', 'field_route_stops',
   'plano_semana_fila', 'tarefas_crm', 'meu_dia', 'minha_daily', 'placar_da_semana', 'ranking_executivo',
-  'comunicados_nao_lidos', 'client_meetings',
+  'comunicados_nao_lidos', 'client_meetings', 'abertura-dos-leads', 'etapa-de-para',
 ]);
+/* O QUE QUASE NÃO MUDA VOLTA COM A HORA REAL (03/12/26): a data de abertura dos CNPJs (a Casa dos Dados roda uma
+   vez por semana) e a tabela de etapas. Restauradas como "velhas" elas eram relidas em toda abertura: só a
+   primeira são 4 páginas de mil linhas, as chamadas mais lentas da largada (0,9 a 1,2 s cada, medido). Com a
+   hora real, o prazo de validade de cada consulta decide, e reabrir o app no mesmo dia não as busca de novo. */
+const ESTAVEIS = new Set(['abertura-dos-leads', 'etapa-de-para']);
 
 type Item = { k: unknown[]; d: unknown; t: number };
 type Copia = { uid: string; dia: string; itens: Item[] };
@@ -68,7 +73,8 @@ export function restaurarConsultas(qc: QueryClient, g: Guarda | null = guardaDoN
     for (const i of c.itens) {
       if (!Array.isArray(i.k) || !GUARDADAS.has(String(i.k[0])) || i.d === undefined) continue;
       if (qc.getQueryData(i.k) !== undefined) continue;
-      qc.setQueryData(i.k, i.d, { updatedAt: Math.min(Number(i.t) || velho, velho) });
+      const real = Number(i.t) || velho;
+      qc.setQueryData(i.k, i.d, { updatedAt: ESTAVEIS.has(String(i.k[0])) ? Math.min(real, agora.getTime()) : Math.min(real, velho) });
       n++;
     }
     return n;

@@ -50,5 +50,18 @@ g.setItem(CHAVE_CACHE, '{quebrado');
 g.setItem('takeat-perfil', JSON.stringify({ id: 'ana' }));
 ok(restaurarConsultas(new QueryClient(), g, hoje) === 0, 'cópia corrompida não derruba');
 
+// o que quase não muda volta com a hora real: o prazo de validade da consulta decide, não relê a cada abertura
+const ge = guarda();
+ge.setItem('takeat-perfil', JSON.stringify({ id: 'ana' }));
+const e1 = new QueryClient();
+e1.setQueryData(['abertura-dos-leads'], [['1', '2026-11-20']], { updatedAt: hoje.getTime() - 10 * 60_000 });
+e1.setQueryData(['fila_feitas', 'ana'], { itens: [9] }, { updatedAt: hoje.getTime() - 10 * 60_000 });
+guardarConsultas(e1, ge, hoje);
+const e2 = new QueryClient();
+restaurarConsultas(e2, ge, hoje);
+ok(e2.getQueryState(['abertura-dos-leads'])!.dataUpdatedAt === hoje.getTime() - 10 * 60_000, 'estável volta com a hora real');
+ok(e2.getQueryState(['fila_feitas', 'ana'])!.dataUpdatedAt <= hoje.getTime() - 60 * 60_000, 'o resto continua voltando velho');
+ok(restaurarConsultas(new QueryClient(), ge, amanha) === 0, 'estável também não atravessa o dia');
+
 console.log(falhas ? falhas + ' falha(s)' : 'cacheDoAparelho: tudo certo');
 process.exit(falhas ? 1 : 0);

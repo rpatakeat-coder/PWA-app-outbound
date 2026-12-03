@@ -57,11 +57,12 @@ export function useContextoDoPino(ligado: boolean): Omit<ContextoPino, 'agora'> 
 
   /* RECÉM-ABERTOS (15/10/26): a data de abertura do CNPJ de cada lead da Casa dos Dados. O
      executivo só lê os leads dele (RLS de leads_prospeccao), que são exatamente os pinos dele.
-     Uma leitura a cada 30 min; falhou, o mapa segue sem selo (nada some por erro). */
+     Uma leitura a cada 6 h (era 30 min; a base muda uma vez por semana, e a cópia do aparelho guarda o dia);
+     falhou, o mapa segue sem selo (nada some por erro). */
   const aberturas = useQuery<[string, string][]>({
     queryKey: ['abertura-dos-leads'],
     enabled: ligado && isAuthenticated,
-    staleTime: 30 * 60 * 1000,
+    staleTime: 6 * 60 * 60 * 1000,
     queryFn: async () => {
       const out: [string, string][] = [];
       // ordem fixa: sem ela, acima de 1000 linhas o PostgREST pula ou repete linha na virada da página
