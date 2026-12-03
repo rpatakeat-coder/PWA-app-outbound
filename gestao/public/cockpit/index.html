@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@b0e4f8dd.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@6583283c.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "b0e4f8dd";
+  var VERSAO = "6583283c";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -5800,6 +5800,8 @@ button.gv2-v5-tl-l:hover .gv2-v5-tl-trilho{box-shadow:inset 0 0 0 1px var(--gv2-
 .gv2-v5-vivo-it > i{width:8px;height:8px;border-radius:50%;}
 .gv2-v5-vivo-it > span{color:var(--gv2-dim);}
 .gv2-v5-vivo-it > span b{color:var(--gv2-ink);font-weight:700;}
+
+.gv2-v5-vivo-it > span.gv2-ellip{white-space:normal;overflow-wrap:anywhere;padding:4px 0;}
 .gv2-v5-vivo-it > b{font:700 12px var(--gv2-font);white-space:nowrap;display:flex;align-items:center;gap:6px;}
 .gv2-v5-vivo-it .gv2-v5-tg{margin:0 6px;}
 .gv2-v5-vivo-it > b .gv2-v5-tg{margin:0;}
@@ -35313,7 +35315,8 @@ GV2.mapa = {
     });
 
     if (!g.desempilhaOuvido) { g.desempilhaOuvido = true; g.mapa.addListener('idle', function () { GV2.mapa.desempilhar(el); }); }
-    setTimeout(function () { GV2.mapa.desempilhar(el); }, 300);
+
+    [300, 1000, 2500].forEach(function (ms) { setTimeout(function () { GV2.mapa.desempilhar(el); }, ms); });
 
     const praca = GV2.estado.praca || GV2.base.pracaPrincipal;
     const chaveEnq = praca + '|' + (d || '');
