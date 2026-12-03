@@ -493,7 +493,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
     { id: 'car', k: 'CARREIRA', kc: 'var(--text-muted)', t: C.fora ? 'não carregou agora' : C.onde,
       det: <View style={{ gap: 10 }}>{rampa && <MinhaRampaCard />}{blocoCar}</View> },
     { id: 'col', k: 'COLEÇÃO', kc: 'var(--text-muted)', t: K.fora ? 'não carregou agora' : K.n, det: blocoCol },
-    { id: 'vs', k: 'VOCÊ CONTRA VOCÊ', kc: 'var(--text-muted)', t: vm.vs.slice(0, 2).map((x) => `${x.t} ${x.v}`).join(' · '), det: blocoVs },
+    { id: 'vs', k: 'VOCÊ CONTRA VOCÊ', kc: 'var(--text-muted)', t: vm.vs.slice(0, 2).map((x) => (x.v === '—' ? `${x.t}: ainda não há` : `${x.t} ${x.v}`)).join(' · '), det: blocoVs },
   ];
   const meuJogo = (
     /* a rolagem até a coleção (toast, celebração): o y do Meu jogo na tela + o do cartão + o da linha */
@@ -522,7 +522,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: maisAberto }} onPress={() => setMaisAberto((v) => !v)} style={st.jogoLinha}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={st.textoForte}>Mais</Text>
-          {!maisAberto && <Text style={st.nota} numberOfLines={1}>{mais.map((l) => l.rotulo.replace(' · hoje', '').replace(' e sair', '')).join(' · ')}</Text>}
+          {!maisAberto && <Text style={st.nota} numberOfLines={2}>{mais.map((l) => l.rotulo.replace(' · hoje', '').replace(' e sair', '')).join(' · ')}</Text>}
         </View>
         {mais.some((l) => !!l.selo) && !maisAberto && <View style={st.linhaSelo}><Text style={st.linhaSeloTexto}>{mais.find((l) => !!l.selo)!.selo}</Text></View>}
         <Text style={st.fraco}>{maisAberto ? '–' : '›'}</Text>

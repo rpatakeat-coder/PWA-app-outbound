@@ -74,7 +74,7 @@ export default function FolhaTimeNaRua({ visivel, aoFechar }: { visivel: boolean
               semPasso > 0 ? `${semPasso} sem próximo passo` : null,
               foraDoRaio > 0 ? `${foraDoRaio} com a foto fora do raio` : null,
               semPlano > 0 ? `${semPlano} sem plano` : null,
-              naoFecharam > 0 ? `${naoFecharam} não fechou ontem` : null,
+              naoFecharam > 0 ? `${naoFecharam} ${naoFecharam === 1 ? 'não fechou' : 'não fecharam'} ontem` : null,
             ].filter(Boolean).join(' · ') || 'nada pendente até agora'}
           </Text>
         )}

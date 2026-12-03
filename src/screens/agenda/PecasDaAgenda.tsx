@@ -109,7 +109,7 @@ export function ProximaParada({ d, aoIr, aoCheguei, aoLigar, aoCartao, aoPlayboo
               <Text style={[st.seloT, { color: T.text, fontWeight: '600' }]}>{d.etapa}</Text>
             </View>
           )}
-          {!!d.oQue && <View style={[st.selo, { backgroundColor: T.s3 }]}><Text style={[st.seloT, { color: T.text, fontWeight: '600' }]}>{d.oQue}</Text></View>}
+          {!!d.oQue && (d.cliente || d.oQue !== d.etapa) && <View style={[st.selo, { backgroundColor: T.s3 }]}><Text style={[st.seloT, { color: T.text, fontWeight: '600' }]}>{d.oQue}</Text></View>}
         </View>
         {(!!d.endereco || !!d.distancia) && (
           <Text style={[st.loc, perto && { color: T.okTx }]}>

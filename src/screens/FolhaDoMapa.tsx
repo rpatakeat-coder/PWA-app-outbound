@@ -714,7 +714,8 @@ const s = StyleSheet.create({
   metaLinha: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: 'var(--tint-amber)' },
   metaTexto: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: 18, fontWeight: '600', color: 'var(--tint-amber-text)' },
   metaVer: { fontSize: 13, fontWeight: '700', color: 'var(--tint-amber-text)', flexShrink: 0 },
-  pilulaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
+  // respiro de 6 (03/12/26): com nome, distância e o selo "passo vence hoje" o conteúdo passa de 60 e colava nas bordas do cartão
+  pilulaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingVertical: 6 },
   pilulaArma: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderTopWidth: 1, borderTopColor: 'var(--border-soft)', paddingRight: 8 },
   pilulaArmaTexto: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: 18, fontWeight: '600', color: 'var(--text)' },
   pilulaArmaKicker: { fontSize: 11, fontWeight: '700', letterSpacing: 0.66, color: 'var(--arma-kicker)' },
