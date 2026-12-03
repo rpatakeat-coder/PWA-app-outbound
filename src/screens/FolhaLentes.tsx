@@ -27,7 +27,7 @@ export const COR_LENTE: Record<Lente, string> = {
 };
 
 const DESCRICAO: Record<Lente, string> = {
-  dia: 'plano, meus leads, recém-abertos, clientes, ex-clientes com motivo e contas-alvo apagadas',
+  dia: 'seu plano, seus leads e o que há em volta',
   novos: 'CNPJ aberto há até 90 dias',
   carteira: 'meus leads por etapa',
   clientes: 'clientes ativos · relacionamento',
