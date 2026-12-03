@@ -30,7 +30,7 @@ foreach ($f in $lista) {
   $extra = @()
   if ($semJwt -contains $f) { $extra = @('--no-verify-jwt') }
   Write-Host "== $f $extra"
-  & npx supabase functions deploy $f --project-ref $projeto --use-api @extra
+  & npx supabase functions deploy $f --remote=$projeto --use-api @extra
   if ($LASTEXITCODE -ne 0) { Write-Host "PAROU em $f (as anteriores ja subiram; as seguintes nao)"; exit 1 }
 }
 Write-Host "Pronto: $($lista -join ', ')"
