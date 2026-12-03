@@ -171,11 +171,30 @@ export function etapas(negocios: NegocioDaEtapa[]): Etapas {
   for (const e of por) { if (e.idx === 5 || !e.parados) continue; if (!pior || e.parados >= pior.parados) pior = e; }
   return { por, pior: pior ? pior.idx : null, abertos: negocios.length, parados: por.reduce((a, e) => a + (e.idx === 5 ? 0 : e.parados), 0) };
 }
-export type LeadACobrar<T> = { etapaIdx: number; item: T };
+/** dias = dias na etapa; aguardando = "aguardando o cliente" do robô (ver aguardandoDoCliente) */
+export type LeadACobrar<T> = { etapaIdx: number; item: T; dias?: number | null; aguardando?: boolean };
 export type LinhaACobrar<T> = { idx: number; n: number; parados: number; regua: number | null; pior: boolean; primeiro: T };
+/** "Aguardando o cliente" do Cockpit (estadoDaRegua do robô, lib/lead-do-funil.js): passou da régua MAS tem
+ *  atividade combinada à frente. O app não recebe esse campo do snapshot; recebe o travado (= slaBreach =
+ *  passou da régua e NÃO tem atividade à frente), que sai da mesma conta. Logo: passou da régua e o robô não o
+ *  marcou travado. Sem o travado (etapa mudou depois do robô), vale a data combinada que o app tem — a mesma
+ *  queda de etapas(). */
+export function aguardandoDoCliente(n: { dias: number | null | undefined; regua: number | null; travado?: boolean | null; combinadoFuturo: boolean }): boolean {
+  if (n.dias == null || n.regua == null || !(Number(n.dias) > n.regua)) return false;
+  return typeof n.travado === 'boolean' ? !n.travado : n.combinadoFuturo;
+}
+/** A ordem do "o que cobrar" = HJ4.ordenar do Cockpit: aguardando o cliente vai para o fim → quente (Conversa
+ *  com Decisor em diante, GV2.quenteCadencia: etapaIdx >= 2) antes do resto → mais dias na etapa primeiro.
+ *  Estável: no empate fica a ordem de entrada. */
+export function ordenarACobrar<L extends { etapaIdx: number; dias?: number | null; aguardando?: boolean }>(xs: L[]): L[] {
+  return xs.slice().sort((a, b) =>
+    (a.aguardando ? 1 : 0) - (b.aguardando ? 1 : 0)
+    || (b.etapaIdx >= 2 ? 1 : 0) - (a.etapaIdx >= 2 ? 1 : 0)
+    || (Number(b.dias) || 0) - (Number(a.dias) || 0));
+}
 export function cobrar<T>(leads: Array<LeadACobrar<T>>, E: Etapas | null): { total: number; linhas: Array<LinhaACobrar<T>>; mais: number } {
   const por: Record<number, T[]> = {};
-  for (const l of leads) { const i = l.etapaIdx; if (!(i >= 0 && i <= 4)) continue; (por[i] = por[i] || []).push(l.item); }
+  for (const l of ordenarACobrar(leads)) { const i = l.etapaIdx; if (!(i >= 0 && i <= 4)) continue; (por[i] = por[i] || []).push(l.item); }
   const linhas = [4, 3, 2, 1, 0].filter((i) => por[i] && por[i].length).map((i) => {
     const e = E ? E.por[i] : null;
     return { idx: i, n: por[i].length, parados: e ? e.parados : 0, regua: e ? e.regua : null, pior: !!(E && E.pior === i), primeiro: por[i][0] };

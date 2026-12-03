@@ -1150,8 +1150,15 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
       const temParados = !!carteira && carteira.some((n) => n.diasNaEtapa != null || typeof n.travado === 'boolean');
       const E = carteira ? HC.etapas(carteira.map((n) => { const idx = etapaIdxDe(n.etapaId); return { etapaIdx: idx, dias: n.diasNaEtapa, regua: idx >= 0 ? reguaDoIdx(idx) : null, combinadoFuturo: !!n.proximoPasso && n.proximoPasso.slice(0, 10) >= hoje, travado: n.travado ?? null }; })) : null;
       const idsSp = new Set(contaSemPasso.ids);
-      const leadsSp = fila.filter((i) => idsSp.has(String(i.dealId))).map((i) => ({ etapaIdx: etapaIdxDe(i.etapaId), item: i }))
-        .sort((a, b) => (Number(b.item.diasNaEtapa) || 0) - (Number(a.item.diasNaEtapa) || 0));
+      /* a ordem do Cockpit (HJ4.ordenar): aguardando o cliente no fim, quente antes, mais dias na etapa primeiro.
+         O "aguardando" sai da linha da carteira (travado do robô + régua), porque a fila não traz o do snapshot. */
+      const daCarteira = new Map((carteira ?? []).map((n) => [String(n.dealId), n]));
+      const leadsSp = HC.ordenarACobrar(fila.filter((i) => idsSp.has(String(i.dealId))).map((i) => {
+        const idx = etapaIdxDe(i.etapaId), n = daCarteira.get(String(i.dealId));
+        const aguardando = !!n && HC.aguardandoDoCliente({ dias: n.diasNaEtapa, regua: idx >= 0 ? reguaDoIdx(idx) : null, travado: n.travado ?? null,
+          combinadoFuturo: !!n.proximoPasso && n.proximoPasso.slice(0, 10) >= hoje });
+        return { etapaIdx: idx, item: i, dias: i.diasNaEtapa ?? null, aguardando };
+      }));
       const cob = filaMedida ? HC.cobrar(leadsSp, E) : null;
       const verSemPasso = () => { setSpTodos(true); irAoGrupo('g-sp'); };
       fraseCockpit = <FraseDoHoje frase={frase} hora={hora} aoHora={(h) => setHoraManual({ dia: hoje, hora: h })} />;
