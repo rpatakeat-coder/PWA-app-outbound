@@ -377,11 +377,13 @@ export default function FolhaDoMapa({ itens, planoTotal, planoCarregando = false
           {/* O PLACAR É PARTE DA FAIXA (02/11/26: "clico no teste e vai pro desempenho"): colado no nome,
               o toque nele abria o Meu desempenho. Agora faz o mesmo que o nome ao lado; só o "N sem
               prova" leva ao desempenho, onde se vê qual visita ficou sem prova. */}
-          <Pressable accessibilityRole="button" accessibilityLabel={`${feitasTexto} ${visitasFeitas === 1 ? 'visita' : 'visitas'} hoje, ${diaUtilHoje ? `mínimo ${meta}` : 'sem expediente'}`}
-            onPress={semProva > 0 ? aoProgresso : proxima ? () => onAbrir(proxima.c) : () => setAberta(true)} style={s.pilulaProgresso}>
+          {/* SÓ QUANDO HÁ VISITA SEM PROVA (03/12/26): o "0 hoje · mín. 6" repetia pela terceira vez o "0 de 6" da
+              pílula de cima e do cabeçalho deste cartão. Fica o que só ele diz: quantas ficaram sem prova. */}
+          {semProva > 0 && <Pressable accessibilityRole="button" accessibilityLabel={`${feitasTexto} ${visitasFeitas === 1 ? 'visita' : 'visitas'} hoje, ${semProva} sem prova`}
+            onPress={aoProgresso} style={s.pilulaProgresso}>
             <Text style={s.pilulaConta} numberOfLines={1}>{`${feitasTexto} hoje`}</Text>
-            <Text style={[s.pilulaProva, semProva > 0 && s.pilulaProvaFalta]} numberOfLines={1}>{semProva ? `${semProva} sem prova` : diaUtilHoje ? `mín. ${meta}` : 'sem expediente'}</Text>
-          </Pressable>
+            <Text style={[s.pilulaProva, s.pilulaProvaFalta]} numberOfLines={1}>{`${semProva} sem prova`}</Text>
+          </Pressable>}
           {proxima ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Cheguei na próxima porta" onPress={() => onCheguei(proxima.c)}
               style={s.pilulaCheguei}>

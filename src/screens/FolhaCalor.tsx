@@ -44,7 +44,6 @@ export default function FolhaCalor({
         <View style={[s.radio, ativo && s.radioAtivo]} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.nome} numberOfLines={1}>{nome}</Text>
-          {apelidos.length > 0 && <Text style={s.apelido} numberOfLines={1}>{`era "${apelidos.join('", "')}"`}</Text>}
         </View>
         <Text style={s.contagem}>{n}</Text>
       </Pressable>

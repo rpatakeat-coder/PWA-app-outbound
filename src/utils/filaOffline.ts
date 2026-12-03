@@ -84,8 +84,13 @@ export function motivoDeGente(err: unknown): string {
 
 export function ehErroDeRede(err: unknown): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  /* A CHAMADA DE EDGE QUE NEM SAIU DO APARELHO (auditoria 03/12/26): com 4G fraco (mas "online") o supabase-js
+     devolve FunctionsFetchError, "Failed to send a request to the Edge Function". Sem isto, mudar etapa e
+     próximo passo com sinal ruim viravam falha em vez de ir para a fila. */
+  const nome = String((err as { name?: string })?.name ?? '');
+  if (nome === 'FunctionsFetchError' || nome === 'FunctionsRelayError') return true;
   const msg = String((err as { message?: string })?.message ?? err ?? '').toLowerCase();
-  return /failed to fetch|network ?error|networkerror|load failed|fetch failed|network request failed|timeout|aborted/.test(msg);
+  return /failed to fetch|failed to send a request|network ?error|networkerror|load failed|fetch failed|network request failed|timeout|aborted/.test(msg);
 }
 
 /** Sessão vencida (o token não renovou a tempo): passa quando a sessão volta, então é "tentar

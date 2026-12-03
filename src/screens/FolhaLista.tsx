@@ -191,8 +191,8 @@ export default function FolhaLista({
           <MarcadorDaLinha m={l.marcador} />
           <View style={s.textos}>
             <Text style={s.nome} numberOfLines={2}>{l.nome}</Text>
-            <Text style={[s.porque, l.porqueCobra && s.porqueCobra]} numberOfLines={1}>{l.porque}</Text>
-            {!!l.proximo && <Text style={s.sub} numberOfLines={1}>{l.proximo}</Text>}
+            <Text style={[s.porque, l.porqueCobra && s.porqueCobra]} numberOfLines={2}>{l.porque}</Text>
+            {!!l.proximo && <Text style={s.sub} numberOfLines={2}>{l.proximo}</Text>}
           </View>
           {l.distancia ? (
             <View style={s.distCaixa}>

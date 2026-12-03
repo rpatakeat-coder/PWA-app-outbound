@@ -6210,7 +6210,10 @@ function MainApp() {
         // a hora do toque: subindo horas depois, a foto ainda casa com a visita (0151: até visited_at + 2 h)
         tiradaEm: (p.feitoEm as string | undefined) ?? null });
     }
-    if (!isMonitoringRoute) {
+    /* check-in que sobe em outro dia não mexe na rota de hoje (auditoria 03/12/26): as paradas em memória são
+       as de hoje, e a visita de ontem concluía a parada de hoje do mesmo lead */
+    const doDia = !p.feitoEm || diaBRT(new Date(String(p.feitoEm))) === diaBRT(new Date());
+    if (!isMonitoringRoute && doDia) {
       const stop = fieldOps.stops.find((s) => s.client_id === clientId && s.status !== 'done');
       if (stop) {
         try { await fieldOps.markStopDone.mutateAsync(stop); } catch { /* não bloqueia o check-in */ }
@@ -6224,6 +6227,12 @@ function MainApp() {
     const tirar = registrarExecutor('checkin', (item) => subirCheckinRef.current(item.payload, item.acaoId));
     const tirarNegocio = registrarExecutor('negocio', async (item) => {
       const corpo = (item.payload as { corpo: Record<string, unknown> }).corpo;
+      /* decisor e horário do dono da ficha vão pelo hubspot-sync (gravar propriedade: repetir não duplica) */
+      if ((item.payload as { rota?: string }).rota === 'hubspot-sync') {
+        const { error } = await supabase.functions.invoke('hubspot-sync', { body: corpo });
+        if (error) throw error;
+        return;
+      }
       try { await negocioAcao(corpo); }
       catch (err) {
         /* REENVIO DO QUE JA ENTROU (auditoria 03/12/26): o pedido chegou ao servidor, a resposta se perdeu no sinal

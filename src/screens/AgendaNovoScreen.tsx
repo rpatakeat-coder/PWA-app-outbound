@@ -370,7 +370,7 @@ export default function AgendaNovoScreen({
   };
   const ligar = (clientId: string | null, k?: (typeof compromissos)[number]) => {
     const tel = telefoneDe?.(clientId);
-    if (!tel) { Toast.mostrar('Sem telefone no CRM para este lead.', 'fila'); return; }
+    if (!tel) { Toast.mostrar('Este lead está sem telefone.', 'fila'); return; }
     void Linking.openURL(`tel:+${com55(tel)}`);
     // Ao voltar da ligação, o registro em 3 toques (a tarefa do HubSpot conclui com a nota).
     if (k && podeLigar(k)) setTimeout(() => registrar(k), 600);
@@ -378,7 +378,7 @@ export default function AgendaNovoScreen({
   const proximoDiaCorrido = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
   const confirmarNoWhatsApp = (k: (typeof compromissos)[number]) => {
     const tel = telefoneDe?.(k.clientId);
-    if (!tel) { Toast.mostrar('Sem telefone no CRM para confirmar.', 'fila'); return; }
+    if (!tel) { Toast.mostrar('Este lead está sem telefone para confirmar.', 'fila'); return; }
     /* A MENSAGEM JÁ VAI PRONTA E CERTA (handoff App Field 4.1, 01/12/26): dizia 'de hoje' até na véspera.
        Agora diz o dia de verdade (hoje, amanhã ou a data), o primeiro nome de quem decide e o lugar. */
     const pessoa = (daFila(k.dealId)?.pessoa ?? '').trim().split(/\s+/)[0] ?? '';
@@ -760,7 +760,7 @@ export default function AgendaNovoScreen({
   const discarDaAgenda = (k: (typeof compromissos)[number], whats: boolean) => {
     const f = daFila(k.dealId);
     const tel = telefoneDe?.(k.clientId) ?? f?.telefone ?? null;
-    if (!tel) { Toast.mostrar('Sem telefone no CRM para este lead.', 'fila'); return; }
+    if (!tel) { Toast.mostrar('Este lead está sem telefone.', 'fila'); return; }
     void Linking.openURL(whats ? `https://wa.me/${com55(tel)}` : `tel:+${com55(tel)}`);
     const nf = naFilaDe(k);
     // com negócio: entra nos 3 toques da aba Tarefas, no cartão dele, com o tempo fora do app contando
@@ -815,7 +815,7 @@ export default function AgendaNovoScreen({
     while (i < extras.length) fora.push(extras[i++].el);
     return fora;
   };
-  const LEGENDA = 'Hora em negrito: marcada. Em cinza: prevista. Disco vazado: ligar ou WhatsApp, na hora dele; sem hora, entra na hora das ligações.';
+  const LEGENDA = 'Hora em negrito: combinada com o cliente. Em cinza: prevista. Círculo sem preenchimento: ligação ou WhatsApp.';
   const listaDoDia = (rotulo: string, linhas: Array<{ p: FieldRouteStopWithClient; hora: string | null; numero: number }>, d: string, comAmanha: boolean) => (
     <View>
       <TituloDeLista titulo={rotulo} apoio={LEGENDA} />

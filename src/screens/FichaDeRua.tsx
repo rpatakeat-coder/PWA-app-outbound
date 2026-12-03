@@ -412,6 +412,12 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
         return true;
       } catch (err) {
         console.warn('[ficha] hubspot-sync', err);
+        /* sem sinal: decisor e horário do dono também esperam na fila (antes só o negócio esperava) */
+        if (ehErroDeRede(err)) {
+          await enfileirar({ acaoId: novoAcaoId(), tipo: 'negocio', rotulo: `${e.rotulo} · ${nome}`, payload: { corpo: e.corpo, rota: 'hubspot-sync' } });
+          lista.push({ rotulo: e.rotulo, estado: 'fila', detalhe: 'salvo no celular, sobe quando voltar o sinal' });
+          return false;
+        }
         lista.push({ rotulo: e.rotulo, estado: 'falhou', detalhe: 'não subiu agora, tente de novo' });
         return false;
       }
@@ -550,7 +556,7 @@ export default function FichaDeRua({ visivel, client, checkinEm, etapaAtual, pri
       if (!p) return;
       clearTimeout(p.timer);
       pendente.current = null;
-      for (const e of p.envios) if (!e.rota) void enfileirar({ acaoId: novoAcaoId(), tipo: 'negocio', rotulo: `${e.rotulo} · ${nome}`, payload: { corpo: e.corpo } });
+      for (const e of p.envios) void enfileirar({ acaoId: novoAcaoId(), tipo: 'negocio', rotulo: `${e.rotulo} · ${nome}`, payload: e.rota ? { corpo: e.corpo, rota: e.rota } : { corpo: e.corpo } });
       if (p.linha) void enfileirar({ acaoId: p.linha.acao_id, tipo: 'ficha', rotulo: `Ficha · ${nome}`, payload: p.linha as unknown as Record<string, unknown> });
     };
     window.addEventListener('pagehide', aoSair);
