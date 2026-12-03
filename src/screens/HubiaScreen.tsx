@@ -14,12 +14,13 @@ import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore }
 import { Image, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { supabase } from '../integrations/supabase/client';
-import { IconCamera, IconCheck, IconClipe, IconClose, IconDocumento, IconCopiar, IconEnviar, IconHubia, IconImagem, IconMicrofone, useIconColors } from '../components/icons';
+import { IconCamera, IconCheck, IconClipe, IconClose, IconDocumento, IconCopiar, IconEnviar, IconHubia, IconImagem, IconMicrofone, IconParar, IconSom, useIconColors } from '../components/icons';
 import { useKeyboardHeight } from '../components/KeyboardAvoidingView';
 import {
   blocosDaResposta, cumprimentoDaHora, miniValida, nomeDaFonte, PERGUNTAS_DA_FOTO, PERGUNTAS_DO_PDF, SUGESTOES, textoLimpo,
   type Foto, type Turno,
 } from '../utils/hubia';
+import { calar, destravarFala, falar, temFala } from '../utils/falaHubia';
 
 const TETO_FOTOS = 3;
 const chaveDaConversa = (id: string) => `takeat-hubia:${id}`;
@@ -167,6 +168,26 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
     if (no && typeof no.scrollHeight === 'number') no.scrollTop = no.scrollHeight;
   }, [texto, ouvindo, vaiSozinha]);
   const [copiado, setCopiado] = useState<number | null>(null);
+  /* a voz dela: qual resposta está sendo lida, e se a pergunta em curso veio pelo microfone */
+  const [falando, setFalando] = useState<number | null>(null);
+  const porVoz = useRef(false);
+  const lidos = useRef(turnos.length);
+  const calarTudo = useCallback(() => { calar(); setFalando(null); }, []);
+  const ouvirResposta = useCallback((i: number, texto: string) => {
+    if (falar(texto, () => { if (vivo.current) setFalando(null); })) setFalando(i); else setFalando(null);
+  }, []);
+  /* saiu da aba: ela se cala */
+  useEffect(() => () => { calar(); }, []);
+  /* a resposta de uma pergunta falada chega falada. A conversa que já estava na tela ao abrir a aba não é lida. */
+  useEffect(() => {
+    const antes = lidos.current; lidos.current = turnos.length;
+    const ultimo = turnos[turnos.length - 1];
+    if (turnos.length <= antes || !ultimo || ultimo.role !== 'model') return;
+    if (!porVoz.current) return;
+    porVoz.current = false;
+    ouvirResposta(turnos.length - 1, ultimo.text);
+  }, [turnos, ouvirResposta]);
+  useEffect(() => { if (erro) porVoz.current = false; }, [erro]);
   const [apoioAberto, setApoioAberto] = useState<number | null>(null);
   const rolagem = useRef<ScrollView>(null);
   const rec = useRef<Reconhecedor | null>(null);
@@ -195,8 +216,9 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
     const q = bruto.trim();
     if (lendo || (q.length < 3 && !imagens.length)) return;
     segurar(); setTexto(''); setAlturaCampo(48); setFotos([]); setMenuFoto(false); setErro('');
+    calarTudo();
     perguntarAHubia(pessoaId, bruto, imagens);
-  }, [lendo, pessoaId, segurar]);
+  }, [lendo, pessoaId, segurar, calarTudo]);
 
   const entrarFotos = useCallback((lista: File[]) => {
     const imagens = lista.filter((a) => String(a.type).startsWith('image/') || ehPdf(a));
@@ -235,6 +257,8 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
     segurar();
     const r = criarReconhecedor();
     if (!r || lendo) return;
+    /* ela se cala para ouvir; o toque no microfone já libera a resposta falada */
+    calarTudo(); destravarFala();
     dito.current = '';
     r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false;
     r.onresult = (ev) => {
@@ -255,7 +279,7 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
       const fala = dito.current.trim();
       if (fala.length < 3) return;
       setVaiSozinha(true);
-      envioEm.current = setTimeout(() => { envioEm.current = null; if (!vivo.current) return; setVaiSozinha(false); perguntarRef.current(fala); }, 1800);
+      envioEm.current = setTimeout(() => { envioEm.current = null; if (!vivo.current) return; setVaiSozinha(false); porVoz.current = true; perguntarRef.current(fala); }, 1800);
     };
     rec.current = r; setErro(''); setOuvindo(true);
     try { r.start(); } catch { rec.current = null; setOuvindo(false); }
@@ -263,7 +287,7 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
 
   /* o envio que sai do temporizador precisa das fotos e do perguntar de agora, não dos de quando a fala começou */
   const perguntarRef = useRef<(fala: string) => void>(() => undefined);
-  perguntarRef.current = (fala: string) => perguntar(fala, fotos);
+  perguntarRef.current = (fala: string) => { if (lendo) porVoz.current = false; perguntar(fala, fotos); };
 
   const votar = (i: number, qual: 'sim' | 'nao') => {
     const t = turnos[i];
@@ -345,10 +369,18 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
             {apoioAberto === i && (t.apoio ?? []).map((a) => <Text key={a} style={s.apoio}>{a}</Text>)}
             {!!t.aviso && <Text style={s.aviso}>{t.aviso}</Text>}
             <View style={s.acoes}>
+              <View style={s.acoesLado}>
+              {temFala() && (
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={falando === i ? 'Parar a leitura' : 'Ouvir a resposta'} style={s.acao} onPress={() => { if (falando === i) calarTudo(); else ouvirResposta(i, t.text); }}>
+                  {falando === i ? <IconParar width={18} height={18} fill={cores.brand} /> : <IconSom width={18} height={18} fill={cores.muted} />}
+                  <Text style={s.acaoTexto}>{falando === i ? 'Parar' : 'Ouvir'}</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity accessibilityRole="button" accessibilityLabel={copiado === i ? 'Copiado' : 'Copiar a resposta'} style={s.acao} onPress={() => copiar(i)}>
                 {copiado === i ? <IconCheck width={18} height={18} fill={cores.brand} /> : <IconCopiar width={18} height={18} fill={cores.muted} />}
                 <Text style={s.acaoTexto}>{copiado === i ? 'Copiado' : 'Copiar'}</Text>
               </TouchableOpacity>
+              </View>
               <View style={s.votos}>
                 {t.voto ? (
                   <Text style={s.votoFeito}>{t.voto === 'sim' ? 'Você marcou que ajudou' : 'Você marcou que não ajudou'}</Text>
@@ -373,7 +405,7 @@ export default function HubiaScreen({ pessoaId, nome, alturaRodape }: { pessoaId
         )}
         {!!erro && <View style={s.erro}><Text style={s.erroTexto}>{erro}</Text></View>}
         {turnos.length > 0 && !lendo && (
-          <TouchableOpacity accessibilityRole="button" style={s.nova} onPress={() => { mudar(pessoaId, { turnos: [], memoria: [], erro: '' }); setErro(''); setFotos([]); setApoioAberto(null); }}>
+          <TouchableOpacity accessibilityRole="button" style={s.nova} onPress={() => { calarTudo(); mudar(pessoaId, { turnos: [], memoria: [], erro: '' }); setErro(''); setFotos([]); setApoioAberto(null); }}>
             <Text style={s.novaTexto}>Nova conversa</Text>
           </TouchableOpacity>
         )}
@@ -507,6 +539,7 @@ const s = StyleSheet.create({
   acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 2 },
   acao: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8 },
   acaoTexto: { fontSize: 13, fontWeight: '600', color: 'var(--text-muted)' },
+  acoesLado: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   votos: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   voto: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: 'var(--border)' },
   votoTexto: { fontSize: 12.5, fontWeight: '600', color: 'var(--text-muted)' },

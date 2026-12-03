@@ -174,6 +174,8 @@ export const IconCamera = (p: PropsIcone) => <IconeTraco {...p} d="M4 8.5A2.5 2.
 export const IconImagem = (p: PropsIcone) => <IconeTraco {...p} d="M6 4.5h12A2.5 2.5 0 0 1 20.5 7v10a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17V7A2.5 2.5 0 0 1 6 4.5zM4 17l5-4.5 3.5 3 3-2.5 4.5 4M9 11.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2z" />;
 export const IconMicrofone = (p: PropsIcone) => <IconeTraco {...p} d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />;
 export const IconEnviar = (p: PropsIcone) => <IconeTraco {...p} d="M21 3 10.5 13.5M21 3l-6.5 18-4-8.500L2 9z" />;
+export const IconSom = (p: PropsIcone) => <IconeTraco {...p} d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.3a8 8 0 0 1 0 11.4" />;
+export const IconParar = (p: PropsIcone) => <IconeTraco {...p} d="M8.5 6.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" />;
 export const IconCopiar = (p: PropsIcone) => <IconeTraco {...p} d="M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5 15V6a2 2 0 0 1 2-2h9" />;
 
 /**
