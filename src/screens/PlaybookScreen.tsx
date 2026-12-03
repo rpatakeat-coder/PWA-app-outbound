@@ -159,7 +159,7 @@ export default function PlaybookScreen({ email, proximaParada }: Props) {
       <View style={s.centro}>
         {isLoading ? <ActivityIndicator color="#C8131B" /> : null}
         <Text style={s.vazio}>
-          {isError ? 'Não consegui carregar o Playbook. Sem sinal, ele aparece depois da primeira carga.' : 'Abrindo o Playbook salvo…'}
+          {isError ? 'Não consegui carregar o Playbook. Sem sinal, ele só abre depois de carregar uma vez com internet.' : 'Abrindo o Playbook salvo…'}
         </Text>
         {isError && (
           <TouchableOpacity accessibilityRole="button" style={s.botaoSec} onPress={() => void refetch()}>

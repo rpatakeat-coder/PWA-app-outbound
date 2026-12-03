@@ -47,7 +47,7 @@ export function LoginScreen() {
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Atenção', 'Por favor, preencha email e senha');
+      Alert.alert('Atenção', 'Preencha e-mail e senha.');
       return;
     }
 
@@ -79,7 +79,7 @@ export function LoginScreen() {
         <IconMail width={layout.ehDesktop ? 20 : 16} height={layout.ehDesktop ? 20 : 16} fill={layout.ehDesktop ? iconColors.faint : iconColors.onSurface} />
         <TextInput
           style={styles.input}
-          placeholder={layout.ehDesktop ? 'voce@takeat.app' : 'Email'}
+          placeholder={layout.ehDesktop ? 'voce@takeat.app' : 'E-mail'}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
@@ -106,7 +106,7 @@ export function LoginScreen() {
         />
       </View>
 
-      {error && <Text style={[styles.errorText, layout.ehDesktop && { fontSize: 12, lineHeight: 16, letterSpacing: 0.4, textAlign: 'left', marginBottom: 0 }]}>{error}</Text>}
+      {error && <Text style={[styles.errorText, layout.ehDesktop && { fontSize: 12, lineHeight: 16, letterSpacing: 0.4, textAlign: 'left', marginBottom: 0 }]}>{/invalid login credentials/i.test(error) ? 'E-mail ou senha incorretos.' : /email not confirmed/i.test(error) ? 'Este e-mail ainda não foi confirmado.' : /network|fetch/i.test(error) ? 'Sem conexão. Confira a internet e tente de novo.' : error}</Text>}
 
       <TouchableOpacity
         style={[styles.button, layout.ehDesktop && styles.webBotao, loading && styles.buttonDisabled]}
@@ -122,7 +122,7 @@ export function LoginScreen() {
         )}
       </TouchableOpacity>
 
-      {layout.ehDesktop && (
+      {(
         <TouchableOpacity
           accessibilityRole="button"
           onPress={() =>
@@ -172,8 +172,8 @@ export function LoginScreen() {
             source={require('../../assets/icon.png')}
             style={styles.logo}
           />
-          <Text style={styles.title}>APP Field Sales</Text>
-          <Text style={styles.subtitle}>Gestão de Leads & Clientes</Text>
+          <Text style={styles.title}>Takeat Field Sales</Text>
+          <Text style={styles.subtitle}>Mapa, rota, agenda e funil</Text>
         </View>
 
         <View style={styles.formSection}>

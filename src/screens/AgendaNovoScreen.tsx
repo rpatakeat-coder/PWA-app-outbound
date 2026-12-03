@@ -702,7 +702,7 @@ export default function AgendaNovoScreen({
   if (filaQ.data && !filaQ.data.semMedicao && feitasFilaQ.data) {
     const feitosF = new Set(feitasFilaQ.data.map((x) => x.dealId));
     const totalF = feitosF.size + (filaQ.data.itens ?? []).filter((x) => !feitosF.has(x.dealId)).length;
-    if (totalF > 0) linhasDoPlacar.push({ texto: `Tarefas: ${feitosF.size} de ${totalF} feitas · a mesma conta da aba Tarefas`, tom: 'info' });
+    if (totalF > 0) linhasDoPlacar.push({ texto: `Tarefas: ${feitosF.size} de ${totalF} feitas`, tom: 'info' });
   }
   const placar = (
     <PlacarDoDia rotulo={momento === 'noite' ? `Seu dia · ${horaBRT(new Date().toISOString())}` : 'Como está o seu dia'}

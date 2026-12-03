@@ -284,7 +284,7 @@ export function LinhaTarefa({ d, aoTocar, aoVerbo }: { d: DadosDaTarefa; aoTocar
         <View style={[st.disco, { borderWidth: 2, borderColor: d.corEtapa ?? T.forte, backgroundColor: 'transparent' }]}>
           <Icone width={13} height={13} fill="var(--text)" />
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Abrir a tarefa de ${d.nome} na aba Tarefas`} disabled={!aoTocar} onPress={aoTocar} style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Abrir a tarefa de ${d.nome} na aba Hoje`} disabled={!aoTocar} onPress={aoTocar} style={{ flex: 1, minWidth: 0, gap: 3 }}>
           {/* o nome inteiro, sem reticências (teste do handoff: Restaurante e Pizzaria Sabor da Montanha Capixaba a 375 px) */}
           <Text style={st.nome145}>{d.nome}</Text>
           <View style={st.selos}>

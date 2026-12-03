@@ -114,7 +114,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
   if (q.isLoading) {
     return (
       <View style={st.tela}><View style={st.conteudo}>
-        <Text style={st.fraco}>Montando o seu jogo com os mesmos números do Cockpit…</Text>
+        <Text style={st.fraco}>Montando o seu desempenho…</Text>
         {[48, 220, 180, 160].map((h, i) => <View key={i} style={[st.esqueleto, { height: h }]} />)}
       </View></View>
     );
@@ -123,7 +123,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
     return (
       <View style={[st.tela, st.centro]}>
         <Text style={st.vazioTitulo}>Não carreguei o seu desempenho agora</Text>
-        <Text style={st.fraco}>{`— · desenvolvimento_quadro${q.data?.erro ? ` (${q.data.erro})` : ''}. Nada foi perdido: a prova continua contando.`}</Text>
+        <Text style={st.fraco}>Não carregou agora. Pode ser o sinal. Nada foi perdido: a prova continua contando.</Text>
         <Pressable accessibilityRole="button" style={st.botao} onPress={() => void q.refetch()}><Text style={st.botaoTexto}>Tentar de novo</Text></Pressable>
       </View>
     );
@@ -137,7 +137,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: umAberto }} disabled={um.convite || !um.itens.length}
         onPress={() => setUmAberto((v) => !v)} style={st.umLinha}>
         <IconCalendar width={18} height={18} fill={cores.muted} />
-        <Text style={[st.texto, { flex: 1 }]}>{um.texto}</Text>
+        <Text style={[st.texto, { flex: 1 }]}>{gente(um.texto)}</Text>
         {!um.convite && um.itens.length > 0 && <Text style={st.link}>{umAberto ? 'fechar' : 'ver'}</Text>}
       </Pressable>
       {umAberto && (
@@ -158,7 +158,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
       <View style={[st.linha, { alignItems: 'flex-end', justifyContent: 'space-between' }]}>
         <View style={{ flexShrink: 1 }}>
           <Text style={st.grande}>{S.pts}<Text style={st.fraco}>{S.fora ? '' : '  pts'}</Text></Text>
-          <Text style={[st.textoForte, { color: COR[S.posTom] }]}>{S.posTexto}</Text>
+          <Text style={[st.textoForte, { color: COR[S.posTom] }]}>{gente(S.posTexto)}</Text>
         </View>
         {S.podio.length > 0 && (
           <View style={st.podio} accessibilityLabel="pódio da semana">
@@ -190,7 +190,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
       <View style={[st.linha, { flexWrap: 'wrap' }]}>
         {M.passos.map((f, i) => <View key={i} style={[st.passo, { backgroundColor: f ? (M.cumprida ? 'var(--verde-acao)' : 'var(--vermelho-acao)') : 'var(--surface-3)' }]} />)}
         <Text style={[st.textoForte, { color: M.cumprida ? 'var(--tint-green-text)' : 'var(--text)' }]}>{M.contagem}</Text>
-        <Text style={st.fraco}>{M.unidade}</Text>
+        <Text style={st.fraco}>{gente(M.unidade)}</Text>
       </View>
       {!M.cumprida && !M.fora && (
         <View style={st.premio}><Icone nome={M.icone} cor={cores.muted} /><Text style={[st.texto, { flex: 1 }]}>{M.premio}</Text></View>
@@ -290,7 +290,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
   const blocoCar = (
     <View style={st.cartao}>
       <View style={st.kickerLinha}><Text style={[st.kicker, { color: 'var(--text-muted)' }]}>SUA CARREIRA</Text><Text style={st.nota}>{C.onde}</Text></View>
-      {C.fora ? <Text style={st.fraco}>{`— · ${C.fonte} não respondeu`}</Text> : C.degraus.map((d, i) => (
+      {C.fora ? <Text style={st.fraco}>A carreira não carregou agora.</Text> : C.degraus.map((d, i) => (
         <View key={d.t} style={st.degrauCar}>
           <View style={{ alignItems: 'center' }}>
             <View style={[st.circulo, d.st === 'feito' ? { backgroundColor: 'var(--verde-acao)', borderColor: 'var(--verde-acao)' } : d.st === 'atual' ? { backgroundColor: 'var(--surface)', borderColor: 'var(--text)' } : { backgroundColor: 'var(--surface-2)', borderColor: 'var(--surface-2)' }]}>
@@ -335,7 +335,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
       {!!K.reconhecimento && (
         <View style={[st.caixa, st.linha, { backgroundColor: 'var(--tint-amber)' }]}><IconStar width={18} height={18} fill={cores.tintAmberText} /><Text style={[st.texto, { flex: 1, color: 'var(--tint-amber-text)' }]}>{K.reconhecimento}</Text></View>
       )}
-      {K.fora ? <Text style={st.fraco}>{`— · ${K.fonte} não respondeu`}</Text> : (
+      {K.fora ? <Text style={st.fraco}>A coleção não carregou agora.</Text> : (
         <View style={st.grade}>
           {K.itens.map((m) => {
             const nova = m.ganha && (m.nova || [...destaqueDaSessao].some((i) => i === m.id || i.indexOf(m.id + ':') === 0));
@@ -490,9 +490,9 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
     { id: 'hab', k: 'HABILIDADE DO MÊS', kc: 'var(--text-muted)',
       t: H.modo === 'ativa' ? `${H.nome}${H.barra ? ` · ${H.barra.agora} → meta ${H.barra.meta}` : ''}` : H.conviteT || '—',
       v: H.modo === 'ativa' && H.barra ? String(H.barra.agora) : undefined, det: blocoHab },
-    { id: 'car', k: 'CARREIRA', kc: 'var(--text-muted)', t: C.fora ? `— · ${C.fonte} não respondeu` : C.onde,
+    { id: 'car', k: 'CARREIRA', kc: 'var(--text-muted)', t: C.fora ? 'não carregou agora' : C.onde,
       det: <View style={{ gap: 10 }}>{rampa && <MinhaRampaCard />}{blocoCar}</View> },
-    { id: 'col', k: 'COLEÇÃO', kc: 'var(--text-muted)', t: K.fora ? `— · ${K.fonte} não respondeu` : K.n, det: blocoCol },
+    { id: 'col', k: 'COLEÇÃO', kc: 'var(--text-muted)', t: K.fora ? 'não carregou agora' : K.n, det: blocoCol },
     { id: 'vs', k: 'VOCÊ CONTRA VOCÊ', kc: 'var(--text-muted)', t: vm.vs.slice(0, 2).map((x) => `${x.t} ${x.v}`).join(' · '), det: blocoVs },
   ];
   const meuJogo = (
@@ -505,7 +505,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!jogoAberto[j.id] }} onPress={() => setJogoAberto((x) => ({ ...x, [j.id]: !x[j.id] }))} style={st.jogoLinha}>
               <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                 <Text style={[st.kicker, { color: j.kc }]} numberOfLines={1}>{j.k}</Text>
-                <Text style={st.textoForte} numberOfLines={1}>{j.t}</Text>
+                <Text style={st.textoForte} numberOfLines={2}>{j.t}</Text>
               </View>
               {!!j.dots?.length && <View style={[st.linha, { gap: 3 }]}>{j.dots.map((c, k) => <View key={k} style={[st.ponto, { backgroundColor: c }]} />)}</View>}
               {!!j.v && <Text style={st.textoForte}>{j.v}</Text>}
@@ -552,7 +552,7 @@ export function MeuDesempenhoV2Screen({ enabled, linhas = [], origem = 'menu', r
       {blocoUm}
       {meuJogo}
       {blocoMais}
-      <Text style={st.nota}>Os mesmos números da aba Desenvolvimento do Cockpit. Ponto só nasce de prova: abrir esta tela não soma nada.</Text>
+      <Text style={st.nota}>Ponto só nasce de visita com prova: abrir esta tela não soma nada.</Text>
       {/* a folha da semana: o pódio, o próximo a passar, a regra e o ranking completo */}
       <Modal visible={semanaAberta} transparent animationType="slide" onRequestClose={() => setSemanaAberta(false)}>
         <Pressable accessibilityRole="button" accessibilityLabel="Fechar a semana" onPress={() => setSemanaAberta(false)} style={st.folhaFundo} />
@@ -593,6 +593,11 @@ function Celebracao({ selo, icone, texto, reduzir, aoVer }: { selo: string; icon
       </View>
     </View>
   );
+}
+
+/* quando uma leitura falha, os textos do quadro trazem o nome da fonte (placar_da_semana, um_a_um…): na tela, frase de gente */
+function gente(t: string): string {
+  return /(placar_da_semana|um_a_um|habilidade_quadro|playbook_progresso|desenvolvimento_quadro|_[a-z]+).*não respondeu/.test(t) ? 'não carregou agora' : t;
 }
 
 const st = StyleSheet.create({
@@ -659,7 +664,7 @@ const st = StyleSheet.create({
   seloEu: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
   seloEuT: { fontSize: 11, fontWeight: '700' },
   /* a faixa da variável: o único bloco escuro da tela, nos dois temas (o mesmo #111418 da v1) */
-  faixa: { padding: 14, gap: 8, borderRadius: 16, backgroundColor: '#111418' },
+  faixa: { padding: 14, gap: 8, borderRadius: 16, backgroundColor: '#111418', borderWidth: 1, borderColor: 'var(--border)' },
   faixaK: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, color: 'rgba(255,255,255,0.62)' },
   faixaRs: { fontSize: 36, lineHeight: 40, fontWeight: '900', color: '#FFFFFF', fontVariant: ['tabular-nums'] },
   faixaSub: { fontSize: 13, color: 'rgba(255,255,255,0.72)', flexShrink: 1 },

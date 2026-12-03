@@ -135,7 +135,7 @@ export function ConfiguracoesScreen({
       [
         { text: 'Cancelar', style: 'cancel' },
         {
-          text: 'Sim, reload',
+          text: 'Sim, atualizar',
           style: 'destructive',
           onPress: async () => {
             const { error: err } = await supabase
@@ -411,7 +411,7 @@ export function ConfiguracoesScreen({
           <View style={[styles.card, !layout.ehDesktop && styles.cardMovel, styles.cardAdmin, !layout.ehDesktop && styles.cardAdminMovel]}>
             <Text style={styles.rotuloCampo}>Forçar atualização</Text>
             <Text style={[styles.hint, { maxWidth: 560 }]}>
-              Dispara um reload imediato em todos os apps abertos (puxa OTA novo do EAS antes).
+              Recarrega agora o app de todo mundo que está com ele aberto.
               Use com cuidado — usuários no meio de um cadastro perdem o que não foi salvo.
             </Text>
             <TouchableOpacity
@@ -430,7 +430,7 @@ export function ConfiguracoesScreen({
       <View>
         <Text style={styles.tituloSecao}>Sobre</Text>
         <View style={[styles.card, !layout.ehDesktop && styles.cardMovel, { padding: 0, overflow: 'hidden' }]}>
-          {linhaLeitura('Build do service worker', buildSw, true)}
+          {linhaLeitura('Versão do app', buildSw, true)}
           <View style={{ padding: 16 }}>
             <TouchableOpacity
               accessibilityRole="button"

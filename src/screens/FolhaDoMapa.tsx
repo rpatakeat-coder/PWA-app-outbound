@@ -318,7 +318,7 @@ export default function FolhaDoMapa({ itens, planoTotal, planoCarregando = false
         <Text style={s.semPlanoTitulo} numberOfLines={2}>{linha.titulo}</Text>
         <View style={s.semPlanoBotoes}>
           <Pressable accessibilityRole="button" accessibilityLabel="Ver as portas propostas" onPress={() => setAberta(true)} style={s.btnContorno}>
-            <Text style={s.btnContornoTexto}>Ver as portas</Text>
+            <Text style={s.btnContornoTexto}>Ver as paradas</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Montar o dia com as portas propostas" onPress={aoMontarDia} style={s.btnMontar}>
             <Text style={s.btnChegueiTexto}>Montar o dia</Text>
@@ -357,9 +357,9 @@ export default function FolhaDoMapa({ itens, planoTotal, planoCarregando = false
           </Pressable>
           {proxima ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${proxima.c.empresa?.trim() || proxima.c.nome}`} onPress={() => onAbrir(proxima.c)} style={s.pilulaTexto}>
-              <Text style={s.pilulaNome} numberOfLines={1}>{proxima.c.empresa?.trim() || proxima.c.nome}</Text>
+              <Text style={s.pilulaNome} numberOfLines={2}>{proxima.c.empresa?.trim() || proxima.c.nome}</Text>
               <Text style={s.pilulaSub} numberOfLines={1}>{subProxima}</Text>
-              {!!venceHojeDe?.(proxima.c) && <Text style={s.pilulaVence} numberOfLines={1}>{venceHojeDe(proxima.c)}</Text>}
+              {!!venceHojeDe?.(proxima.c) && <Text style={s.pilulaVence} numberOfLines={2}>{venceHojeDe(proxima.c)}</Text>}
             </Pressable>
           ) : lenteRecem && recem!.naRegiao === 0 ? (
             /* prancha §8: a lente sem CNPJ novo na região diz isso, e o plano continua no mapa */
@@ -590,7 +590,7 @@ export default function FolhaDoMapa({ itens, planoTotal, planoCarregando = false
       {aberta && !(lenteRecem && recem!.naRegiao === 0 && !quadra) && (quadra ? (
         <View style={s.quadraTopo}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.nestaAreaTexto} numberOfLines={1}>{`Quadra · ${quadra.area} · ${itens.length} ${itens.length === 1 ? 'pino' : 'pinos'}`}</Text>
+            <Text style={s.nestaAreaTexto} numberOfLines={1}>{`Quadra · ${quadra.area} · ${itens.length} ${itens.length === 1 ? 'lugar' : 'lugares'}`}</Text>
             <Text style={s.nestaAreaSub}>{`Lente ${rotuloLente} · melhor candidato primeiro`}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Fechar a lista da quadra" onPress={quadra.aoFechar} style={s.quadraFechar}>
@@ -600,7 +600,7 @@ export default function FolhaDoMapa({ itens, planoTotal, planoCarregando = false
       ) : (
         <View style={s.quadraTopo}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.nestaAreaTexto} numberOfLines={1}>{lenteRecem ? 'MAIS NOVOS PERTO' : `Nesta área · ${itens.length} ${itens.length === 1 ? 'pino' : 'pinos'}`}</Text>
+            <Text style={s.nestaAreaTexto} numberOfLines={1}>{lenteRecem ? 'MAIS NOVOS PERTO' : `Nesta área · ${itens.length} ${itens.length === 1 ? 'lugar' : 'lugares'}`}</Text>
             <Text style={s.nestaAreaSub}>{totalNaArea > itens.length
               /* 24/11/26 (Julyan): dizia "fora da lente", mas totalNaArea é o que ESTÁ na lente
                  (visiveisMapaNovo); a diferença é o que o mapa desenha como ponto. */

@@ -266,9 +266,9 @@ export function RotaScreen({
   // cartao do sheet, o resumo no peek do estado vazio. Mesma promessa do M3 —
   // o peek nao inventa outra, so' corta o detalhe das obrigatorias.
   const copiaRotaLonga = montaSemApagar
-    ? `Monta o dia em microrrotas — portas a pé perto umas das outras — com a sua carteira a até 8 km, até ${metaVisitasDia} paradas, pelo que mais vale hoje (SLA, tarefa, etapa, conta-alvo). Nada do que já está na rota é apagado.`
-    : 'Monta as 3 visitas obrigatórias do dia (SLA estourado, Relacionamento '
-      + `+1000 comandas e Conta Alvo) e completa até ${metaVisitasDia} paradas perto de você, `
+    ? `Monta o seu dia com até ${metaVisitasDia} paradas perto umas das outras, a até 8 km, começando pelo que mais vale hoje. Nada do que já está na rota é apagado.`
+    : 'Monta as 3 visitas obrigatórias do dia (negócio parado além do prazo, cliente grande '
+      + `e conta-alvo) e completa até ${metaVisitasDia} paradas perto de você, `
       + 'já na ordem otimizada. Parte da sua localização atual.';
   const copiaRotaCurta = montaSemApagar
     ? `Monta o dia em microrrotas até a meta de ${metaVisitasDia}, partindo de onde você está.`
@@ -403,7 +403,7 @@ export function RotaScreen({
       </View>
 
       <Text style={[sharedStyles.fieldLabel, { marginTop: 12 }]}>
-        Status incluidos ({routeStatusSelection.size} selecionado{routeStatusSelection.size === 1 ? '' : 's'})
+        Status incluídos ({routeStatusSelection.size} selecionado{routeStatusSelection.size === 1 ? '' : 's'})
       </Text>
       <View style={styles.statusMultiRow}>
         {statusOptions.map(opt => {
@@ -460,8 +460,8 @@ export function RotaScreen({
           onPress={() => {
             if (!myHubspotId) {
               Alert.alert(
-                'Sem id HubSpot',
-                'Seu usuario nao tem id_hubspot configurado, entao nao da pra identificar quais leads sao seus.',
+                'Falta seu cadastro no HubSpot',
+                'Sem ele não dá para saber quais leads são seus. Peça ao gestor para completar o seu cadastro.',
               );
               return;
             }
@@ -472,7 +472,7 @@ export function RotaScreen({
             sharedStyles.dropdownButtonText,
             routeVendorFilterHubspotId === null && { color: 'var(--text-muted)' },
           ]}>
-            {routeVendorFilterHubspotId === myHubspotId ? 'Somente meus leads' : 'Todos os leads do recorte'}
+            {routeVendorFilterHubspotId === myHubspotId ? 'Somente meus leads' : 'Todos os leads'}
           </Text>
           {routeVendorFilterHubspotId === myHubspotId
             ? <SiCheck width={18} height={18} fill="var(--brand-text)" />
@@ -530,7 +530,7 @@ export function RotaScreen({
           return hay.includes(term);
         }).slice(0, 10);
         if (matches.length === 0) {
-          return <Text style={[sharedStyles.emptyStateText, { marginTop: 10 }]}>Nenhum lead encontrado.</Text>;
+          return <Text style={[sharedStyles.emptyStateText, { marginTop: 10 }]}>Nenhum lead com esse nome nesta área do mapa. Afaste o mapa ou abra o pino do lead.</Text>;
         }
         return matches.map(c => {
           const title = nomeDoLead(c);
@@ -541,7 +541,7 @@ export function RotaScreen({
               <View style={{ flex: 1 }}>
                 <Text style={styles.manualRowTitle} numberOfLines={1}>{title}</Text>
                 {subtitle ? <Text style={styles.manualRowSubtitle}>{subtitle}</Text> : null}
-                {noCoords && <Text style={styles.manualRowWarning}>Sem coordenadas</Text>}
+                {noCoords && <Text style={styles.manualRowWarning}>Sem endereço no mapa</Text>}
               </View>
               <TouchableOpacity
                 style={[sharedStyles.smallActionButton, noCoords && { opacity: 0.5 }]}
@@ -723,7 +723,7 @@ export function RotaScreen({
         </View>
       </View>
       {routeDisplayClients.length === 0 ? (
-        <Text style={sharedStyles.emptyStateText}>Nenhum lead na rota. Use a sugestao ou abra um pin no mapa.</Text>
+        <Text style={sharedStyles.emptyStateText}>Nenhuma parada na rota. Gere a Rota do dia ou abra um pino no mapa.</Text>
       ) : (
         routeDisplayClients.map((client, index) => {
           const stop = routeStops.find(s => s.client_id === client.id);
@@ -798,7 +798,7 @@ export function RotaScreen({
                   <View style={styles.paradaNomeLinha}>
                     <Text
                       style={[styles.paradaNome, isDone && { color: 'var(--text-muted)' }]}
-                      numberOfLines={1}
+                      numberOfLines={2}
                     >
                       {title}
                     </Text>
@@ -1216,7 +1216,7 @@ export function RotaScreen({
           style={styles.botaoSecundario}
           onPress={() => irParaMapa()}
         >
-          <Text style={styles.botaoSecundarioTexto} numberOfLines={1}>Abrir um pin</Text>
+          <Text style={styles.botaoSecundarioTexto} numberOfLines={1}>Abrir um pino</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -1763,7 +1763,7 @@ const styles = StyleSheet.create({
   // conteudo e a seta e' o acessorio. Os dois botoes sao adjacentes e
   // empilhados na horizontal, entao a faixa tocavel continua com 68x48
   // contigua; errar a seta acerta a vizinha, nao o vazio.
-  paradaMoverBotao: { width: 32, height: 48, alignItems: 'center', justifyContent: 'center' },
+  paradaMoverBotao: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' },
   paradaAcoes: { flexDirection: 'row', gap: 8, marginTop: 12 },
   paradaCheckin: {
     flex: 1,

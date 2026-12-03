@@ -36,7 +36,7 @@ export function BlocoParaEntrar({ arma, compacto = false, kicker, motivo, aoAbri
         <Text style={s.kicker} numberOfLines={1}>{kicker ?? arma.kicker}</Text>
         {abrir && <Text style={s.link} numberOfLines={1}>{link}</Text>}
       </View>
-      <Text style={s.motivo} numberOfLines={compacto ? 2 : 3}>{motivo ?? arma.motivo}</Text>
+      <Text style={s.motivo} numberOfLines={compacto ? 3 : 4}>{motivo ?? arma.motivo}</Text>
       {!compacto && !!arma.fala && <Text style={s.fala}>{`“${arma.fala}”`}</Text>}
     </Pressable>
   );

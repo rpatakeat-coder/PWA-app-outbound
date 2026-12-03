@@ -31,7 +31,7 @@ export function PilulaPlacar({ pilula, top, fecharDia, aoTocar }: {
         <Pressable accessibilityRole="button" accessibilityLabel={`${pilula.l1}. ${pilula.l2}. Abrir o Meu desempenho`} onPress={aoTocar} style={s.pilulaToque}>
           <View style={[s.circulo, { backgroundColor: fundo }]}><Text style={[s.circuloN, { color: tinta }]}>{pilula.n}</Text></View>
           <View style={s.pilulaTexto}>
-            <Text style={s.l1} numberOfLines={1}>{pilula.l1}</Text>
+            <Text style={s.l1} numberOfLines={2}>{pilula.l1}</Text>
             <Text style={s.l2} numberOfLines={1}>{pilula.l2}</Text>
           </View>
         </Pressable>
@@ -91,7 +91,7 @@ export function ToastPosVisita({ toast, bottom, aoChip, aoDepois, aoSumir }: {
               <Pressable key={c.iso} accessibilityRole="button" accessibilityLabel={`Passo de ${toast.nome} em ${c.rot}`} disabled={ocupado}
                 onPress={async () => {
                   setOcupado(true); setErro(null);
-                  try { await aoChip(c); } catch (e) { setErro(`Não marquei: ${String((e as Error)?.message ?? e)}`); }
+                  try { await aoChip(c); } catch (e) { console.warn('[hoje] marcar', e); setErro('Não marquei. Veja o sinal e toque de novo.'); }
                   finally { setOcupado(false); }
                 }} style={s.chip}>
                 <Text style={s.chipT}>{c.rot}</Text>

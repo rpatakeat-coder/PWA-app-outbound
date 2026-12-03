@@ -371,7 +371,7 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
             style={s.input}
             value={digitado[k] ?? ''}
             onChangeText={(v) => setDigitado((d) => ({ ...d, [k]: v }))}
-            placeholder={tipo === 'numero' ? 'R$ por mês' : tipo === 'tel' ? '21987654321 (DDD + número, sem +55)' : ''}
+            placeholder={tipo === 'numero' ? 'R$ por mês' : tipo === 'tel' ? 'DDD + número' : ''}
             placeholderTextColor="#8B919C"
             keyboardType={tipo === 'numero' ? 'decimal-pad' : tipo === 'tel' ? 'phone-pad' : 'default'}
             {...(k === 'observacao__desqualificado' ? { maxLength: MAX_O_QUE_PESOU } : {})}
@@ -533,7 +533,7 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
               <Text style={s.armasSeta}>{armasAbertas ? '–' : '+'}</Text>
             </Pressable>
             {armasAbertas && <SecaoArmas armas={armas} etiqueta={etiqueta} outroSistema={outroSistema} aoOutro={setOutroSistema} abertos={abertos} aoAbrir={(m) => setAbertos((a) => ({ ...a, ...m }))} mudar={mudar} />}
-            {!!recusa && <Text style={s.recusa}>{`O servidor recusou: ${recusa}`}</Text>}
+            {!!recusa && <Text style={s.recusa}>{`Não deu para mover: ${recusa}`}</Text>}
             {!destinoInicial && <Pressable accessibilityRole="button" onPress={() => setDestino(null)} style={s.trocar}><Text style={s.trocarTexto}>Escolher outra etapa</Text></Pressable>}
           </View>
         ) : (
@@ -549,7 +549,7 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
               ))
               : <Text style={s.ajuda}>{exigidos.length ? 'Esta etapa pede:' : 'Nada a preencher — é só confirmar.'}</Text>}
             {exigidos.map(campo)}
-            {!!recusa && <Text style={s.recusa}>{`O servidor recusou: ${recusa}`}</Text>}
+            {!!recusa && <Text style={s.recusa}>{`Não deu para mover: ${recusa}`}</Text>}
             {ehNeg && !destinoInicial && <Pressable accessibilityRole="button" onPress={() => setDestino(null)} style={s.trocar}><Text style={s.trocarTexto}>Escolher outra etapa</Text></Pressable>}
           </View>
         )}

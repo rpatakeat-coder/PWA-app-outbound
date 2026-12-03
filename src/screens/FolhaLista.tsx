@@ -132,7 +132,7 @@ export default function FolhaLista({
       onPress={() => aoTocar(l.id)} style={s.linha}>
       <View style={[s.bolinha, { backgroundColor: l.cor }]} />
       <View style={s.textos}>
-        <Text style={s.nome} numberOfLines={1}>{l.nome}</Text>
+        <Text style={s.nome} numberOfLines={2}>{l.nome}</Text>
         {/* DUAS LINHAS. A 390 px "nunca visitado · 12 dias parado" não cabe em uma, e cortar
             sobra justamente na informação que decide a parada (visto em 27/10/26). */}
         <Text style={s.sub} numberOfLines={2}>{l.sub}</Text>
@@ -190,7 +190,7 @@ export default function FolhaLista({
           onPress={() => { aoTocarNoGrupo?.(grupo); aoTocar(l.id); }} style={s.linhaRuaToque}>
           <MarcadorDaLinha m={l.marcador} />
           <View style={s.textos}>
-            <Text style={s.nome} numberOfLines={1}>{l.nome}</Text>
+            <Text style={s.nome} numberOfLines={2}>{l.nome}</Text>
             <Text style={[s.porque, l.porqueCobra && s.porqueCobra]} numberOfLines={1}>{l.porque}</Text>
             {!!l.proximo && <Text style={s.sub} numberOfLines={1}>{l.proximo}</Text>}
           </View>
@@ -299,7 +299,7 @@ const s = StyleSheet.create({
   fechar: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   fecharTexto: { fontSize: 15, fontWeight: '600', color: 'var(--text-muted)' },
   grupo: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.5, color: 'var(--text-subtle)', marginTop: 10, marginBottom: 2 },
-  recontar: { minHeight: 36, justifyContent: 'center' },
+  recontar: { minHeight: 44, justifyContent: 'center' },
   recontarTexto: { fontSize: 12.5, fontWeight: '600', color: 'var(--vermelho-texto)' },
   legenda: { fontSize: 12, color: 'var(--text-muted)' },
   ordens: { flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 2 },

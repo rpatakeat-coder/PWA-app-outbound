@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   },
   faixaFila: { backgroundColor: 'var(--tint-amber)', borderColor: 'var(--tint-amber-border)', borderStyle: 'dashed' },
   faixaErro: { backgroundColor: 'var(--tint-red)', borderColor: 'var(--tint-red-border)' },
-  faixaLinha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
+  faixaLinha: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   faixaTexto: { flex: 1, fontSize: 13, fontWeight: '700' },
   faixaAcao: { fontSize: 13, fontWeight: '800', textDecorationLine: 'underline' },
   textoFila: { color: 'var(--tint-amber-text)' },

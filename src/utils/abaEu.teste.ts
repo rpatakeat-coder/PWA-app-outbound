@@ -64,6 +64,6 @@ ok(umaVisita.sub.endsWith('· 1 visita passa Larah'), 'uma visita, no singular: 
 const duasVisitas = linhaDaSemana(q('quarta', (x) => { x.semana!.pts = 0; x.semana!.podio.forEach((p) => { p.pts = 0; }); x.semana!.acima = { ...(x.semana!.acima ?? x.semana!.podio[0]), nome: 'Larah Cunha', pts: 4 }; }));
 ok(duasVisitas.sub.endsWith('· 2 visitas passam Larah'), 'duas visitas, no plural: ' + duasVisitas.sub);
 const semFonte = linhaDaSemana(q('quarta', (x) => { x.semana = null; }));
-ok(semFonte.fora && semFonte.linha.startsWith('—'), 'sem semana, —');
+ok(semFonte.fora && semFonte.linha === 'O placar da semana não carregou agora', 'sem semana: frase de gente, sem nome de tabela');
 
 console.log(`abaEu: ${n} checagens ok`);

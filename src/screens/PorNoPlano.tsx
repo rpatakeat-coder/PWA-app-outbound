@@ -283,7 +283,7 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
                 {antes && (
                   <View style={s.faixaAzul}>
                     <Text style={s.faixaAzulTitulo}>{`Já está marcado para ${nomeDoDia(antes.dia)}, ${rotuloDoDia(antes.dia).slice(4)}`}</Text>
-                    <Text style={s.faixaAzulSub}>{`${ordinal(antes.ordem)} parada${antes.acao ? ` · ${rotuloDaAcao(antes.acao, reativacao)}` : ''}${antes.hora ? ` às ${antes.hora} com cadeado` : ''}. Outro dia move, não duplica.`}</Text>
+                    <Text style={s.faixaAzulSub}>{`${ordinal(antes.ordem)} parada${antes.acao ? ` · ${rotuloDaAcao(antes.acao, reativacao)}` : ''}${antes.hora ? ` às ${antes.hora}, horário combinado` : ''}. Outro dia move, não duplica.`}</Text>
                   </View>
                 )}
                 <Text style={s.secao}>O que vai fazer</Text>
@@ -366,14 +366,14 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
                       if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) setHora(t);
                     }} accessibilityLabel="Outra hora (HH:MM)" />
                 </View>
-                <Text style={s.ajuda}>{hora ? `Com cadeado: ${hora} combinado com o cliente. Prende o horário, não a posição.` : 'Sem hora: entra na ordem da rota e a hora é estimada pelo caminho.'}</Text>
+                <Text style={s.ajuda}>{hora ? `Horário combinado: ${hora}. Prende o horário, não a posição na rota.` : 'Sem hora: entra na ordem da rota e a hora é estimada pelo caminho.'}</Text>
 
                 <View style={s.acontece}>
                   <Text style={s.aconteceRot}>O QUE ACONTECE</Text>
-                  <Text style={s.linha}>{a.ehParada ? `Entra como ${ordemPrevista ? ordinal(ordemPrevista) : 'nova'} de ${diaFinal ? nomeDoDia(diaFinal) : '—'}${hora ? `, às ${hora} com cadeado` : ''}` : `Ligar não é parada de rua: fica nas Ligações do dia de ${diaFinal ? nomeDoDia(diaFinal) : '—'}`}</Text>
+                  <Text style={s.linha}>{a.ehParada ? `Entra como ${ordemPrevista ? ordinal(ordemPrevista) : 'nova'} de ${diaFinal ? nomeDoDia(diaFinal) : '—'}${hora ? `, às ${hora}, horário combinado` : ''}` : `Ligar não é parada de rua: entra na Hora das ligações de ${diaFinal ? nomeDoDia(diaFinal) : '—'}`}</Text>
                   <Text style={s.linhaSub}>{a.ehParada ? (hora ? 'A rota se ajusta em volta do horário combinado' : 'A hora sai do caminho') : 'sem posição na rota'}</Text>
-                  <Text style={s.linha}>{(vaiAoCockpit(client) || funil.criar) && a.ehParada ? `Planejamento do Cockpit · ${diaFinal ? rotuloDoDia(diaFinal) : '—'} · ${rotuloDaAcao(a.id, reativacao)}` : a.ehParada ? 'Sem negócio nem conta-alvo: fica na rota do app' : `Agenda do app · Ligar · ${diaFinal ? rotuloDoDia(diaFinal) : '—'}`}</Text>
-                  {vaiAoCockpit(client) && a.ehParada && <Text style={s.linhaSub}>{`Propósito na grade: ${propositoDaAcao(acao, contaAlvo)}${antes && antes.dia !== escolhido ? ` · sai de ${nomeDoDia(antes.dia)}` : ''}`}</Text>}
+                  <Text style={s.linha}>{(vaiAoCockpit(client) || funil.criar) && a.ehParada ? `Planejamento do Cockpit · ${diaFinal ? rotuloDoDia(diaFinal) : '—'} · ${rotuloDaAcao(a.id, reativacao)}` : a.ehParada ? 'Fica só na sua rota do app' : `Agenda do app · Ligar · ${diaFinal ? rotuloDoDia(diaFinal) : '—'}`}</Text>
+                  {vaiAoCockpit(client) && a.ehParada && !!antes && antes.dia !== escolhido && <Text style={s.linhaSub}>{`sai de ${nomeDoDia(antes.dia)}`}</Text>}
                   {funil.criar && <Text style={s.linha}>{reativarEx ? 'Reativação: negócio novo em Prospecção no HubSpot, no seu nome' : 'Negócio novo em Prospecção no HubSpot, no seu nome'}</Text>}
                   {!client.id_hubspot && !funil.criar && !!funil.motivo && <Text style={s.linhaSub}>{`Não entra no funil: ${funil.motivo}`}</Text>}
                   {passo.voltaParaProspeccao && <Text style={s.linha}>{`Volta de ${ROTULO_ETAPA[etapaCodigo ?? ''] ?? 'fora do funil'} para Prospecção no HubSpot`}</Text>}

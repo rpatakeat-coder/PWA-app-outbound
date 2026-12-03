@@ -28,7 +28,7 @@ export function topoDaVariavel(q: Quadro): TopoDaVariavel {
   const Mes = mes.charAt(0).toUpperCase() + mes.slice(1);
   if (!V) {
     const f = q.fontes.variavel || 'HubSpot';
-    return { fora: true, kicker: `${Mes} · a variável`, rs: '—', rsSub: `${f} não respondeu`, degraus: [], falta: 'O variável volta quando a fonte responder. Nenhuma venda se perde.', mes: { v: '—', s: f }, proxima: { v: '—', s: f } };
+    return { fora: true, kicker: `${Mes} · a variável`, rs: '—', rsSub: 'o variável não carregou agora', degraus: [], falta: 'O variável volta quando a fonte responder. Nenhuma venda se perde.', mes: { v: '—', s: 'não carregou' }, proxima: { v: '—', s: 'não carregou' } };
   }
   const faixas = (V.faixas || []).slice().sort((a, b) => Number(a.de) - Number(b.de));
   const v = Number(V.vendas) || 0, meta = Number(V.meta) || 0, nx = v + 1;
@@ -51,9 +51,9 @@ export function topoDaVariavel(q: Quadro): TopoDaVariavel {
     fora: false,
     kicker: `${Mes} · faixa ${nFaixa} da variável`,
     rs: reais(totalDe(faixas, v)),
-    rsSub: `${pl(v, 'venda', 'vendas')} · meta ${meta}`,
+    rsSub: meta > 0 ? `${pl(v, 'venda', 'vendas')} · meta ${meta}` : `${pl(v, 'venda', 'vendas')} · sem meta neste mês`,
     degraus, falta,
-    mes: { v: reais(totalDe(faixas, v)), s: `${pl(v, 'contrato', 'contratos')} de ${meta}` },
+    mes: { v: reais(totalDe(faixas, v)), s: meta > 0 ? `${pl(v, 'contrato', 'contratos')} de ${meta}` : pl(v, 'contrato', 'contratos') },
     proxima: { v: `+${reais(vale)}`, s: muda ? 'muda a faixa' : `faixa ${nFaixa}` },
   };
 }
@@ -62,7 +62,7 @@ export type LinhaDaSemana = { fora: boolean; linha: string; sub: string; lider: 
 /** "37 pts · 3º · faltam 10 para passar Gama" + a menor ação; a mesma conta do faltam() da folha da manhã. */
 export function linhaDaSemana(q: Quadro): LinhaDaSemana {
   const S = q.semana;
-  if (!S) { const f = q.fontes.semana || 'placar_da_semana'; return { fora: true, linha: `— · ${f} não respondeu`, sub: 'os seus pontos continuam contando', lider: false, pts: '—', pos: '—' }; }
+  if (!S) { const f = q.fontes.semana || 'placar_da_semana'; return { fora: true, linha: 'O placar da semana não carregou agora', sub: 'os seus pontos continuam contando', lider: false, pts: '—', pos: '—' }; }
   const pts = `${S.pts} pts`;
   if (q.pessoa.fase === 'novato') return { fora: false, linha: `${pts} · na rampa`, sub: S.passada ? `você contra você · ${S.passada.pts} na passada` : 'você contra você · a primeira semana', lider: false, pts, pos: 'rampa' };
   if (S.pos == null) return { fora: false, linha: `${pts} · fora do placar do bônus`, sub: 'estes são os seus pontos da semana', lider: false, pts, pos: '—' };
