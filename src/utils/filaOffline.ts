@@ -75,6 +75,13 @@ export function novoAcaoId(): string {
 
 // Sem sinal de verdade: o fetch nem chegou ao servidor. Mensagens do supabase-js
 // e do navegador variam; o navigator.onLine=false decide quando existe.
+/** O QUE A TELA DIZ QUANDO ALGO FALHA (auditoria 03/12/26): a mensagem técnica do banco (em inglês, com nome de
+ *  tabela) vai para o console; a pessoa lê o que fazer. */
+export function motivoDeGente(err: unknown): string {
+  console.warn('[erro]', err);
+  return ehErroDeRede(err) ? 'sem sinal agora, tente de novo quando voltar' : 'não foi agora, tente de novo em instantes';
+}
+
 export function ehErroDeRede(err: unknown): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
   const msg = String((err as { message?: string })?.message ?? err ?? '').toLowerCase();

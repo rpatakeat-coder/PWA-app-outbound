@@ -27,6 +27,7 @@ import * as Location from 'expo-location';
 import SemLugarNoMapa from './SemLugarNoMapa';
 import { fetchOptimizedTrip } from '../utils/routing';
 import { Toast } from '../components/Toast';
+import { motivoDeGente } from '../utils/filaOffline';
 
 import { useTarefasDoCrm } from '../hooks/useTarefasDoCrm';
 import { useMinhaDaily } from '../hooks/useMinhaDaily';
@@ -351,14 +352,14 @@ export default function AgendaNovoScreen({
     const statusAntes = reunioes.find((r) => r.id === idReuniao)?.status ?? 'agendada';
     void (async () => {
       const { error } = await supabase.from('client_meetings').update({ status: 'realizada' }).eq('id', idReuniao);
-      if (error) { voltar(); Alert.alert('Não consegui confirmar', error.message); return; }
+      if (error) { voltar(); Alert.alert('Não consegui confirmar', motivoDeGente(error)); return; }
       void queryClient.invalidateQueries({ queryKey: ['client_meetings'] });
       Toast.mostrar(`${k.nome ?? 'Retorno'} marcado como feito`, 'ok', {
         rotulo: 'Desfazer',
         onPress: () => {
           void (async () => {
             const { error: e2 } = await supabase.from('client_meetings').update({ status: statusAntes }).eq('id', idReuniao);
-            if (e2) { Toast.mostrar(`Não consegui desfazer: ${e2.message}`, 'erro'); return; }
+            if (e2) { Toast.mostrar(`Não consegui desfazer: ${motivoDeGente(e2)}`, 'erro'); return; }
             voltar();
             void queryClient.invalidateQueries({ queryKey: ['client_meetings'] });
             Toast.mostrar('Desfeito.', 'ok');
@@ -455,7 +456,7 @@ export default function AgendaNovoScreen({
         void queryClient.invalidateQueries({ queryKey: ['meu_dia'] });
         Toast.mostrar(`Prometido: ${n} visitas · vai para a Daily do time no Cockpit`, 'ok');
       },
-      onError: (e) => Alert.alert('Não consegui gravar a promessa', String((e as Error)?.message ?? e)),
+      onError: (e) => Alert.alert('Não consegui gravar a promessa', motivoDeGente(e)),
     });
   };
 
@@ -508,7 +509,7 @@ export default function AgendaNovoScreen({
         void queryClient.invalidateQueries({ queryKey: ['field_route_stops'] });
         Toast.mostrar(r === 'ja' ? `Já estava no plano de ${SEMANA_LONGA[dowDe(amanha)]} ${ddmm(amanha)}` : `No plano de ${SEMANA_LONGA[dowDe(amanha)]} ${ddmm(amanha)} · aparece no Planejamento do Cockpit`, 'ok');
       })
-      .catch((e) => Alert.alert('Não consegui pôr amanhã', String((e as Error)?.message ?? e)));
+      .catch((e) => Alert.alert('Não consegui pôr amanhã', motivoDeGente(e)));
   };
 
   const falhouLeitura = planoDaFaixa.isError || semana.isError || meuDia.isError;
@@ -571,7 +572,7 @@ export default function AgendaNovoScreen({
       await gravarOrdem([...lista.filter((p) => p.status === 'done'), ...ordem, ...resto.filter((p) => p.status !== 'done')]);
       Toast.mostrar(`Dia organizado · ${ordem.length} paradas, quentes primeiro`, 'ok');
     } catch (e) {
-      Alert.alert('Não deu para organizar', 'O cálculo ou a gravação da ordem falhou; confira a lista antes de sair.\n' + String((e as Error)?.message ?? ''));
+      Alert.alert('Não deu para organizar', 'O cálculo ou a gravação da ordem falhou; confira a lista antes de sair.\n' + motivoDeGente(e));
     } finally { setRoteirizandoDia(false); }
   };
   const botoesDoDia = (lista: FieldRouteStopWithClient[], d: string) => (
@@ -597,7 +598,7 @@ export default function AgendaNovoScreen({
     let desfeito = false;
     const gravar = () => tirarDoDia(user.id, hoje, p.client_id, motivo)
       .then(() => { avisarQueOPlanoMudou(); void queryClient.invalidateQueries({ queryKey: ['field_route_stops'] }); })
-      .catch((e) => { setTiradas((t) => { const n = new Set(t); n.delete(p.id); return n; }); Toast.mostrar(`Não tirou do plano: ${String((e as Error)?.message ?? e)}`, 'erro'); });
+      .catch((e) => { setTiradas((t) => { const n = new Set(t); n.delete(p.id); return n; }); Toast.mostrar(`Não tirou do plano: ${motivoDeGente(e)}`, 'erro'); });
     const timer = setTimeout(() => { window.removeEventListener('pagehide', aoSair); if (!desfeito) void gravar(); }, 5000);
     const aoSair = () => { clearTimeout(timer); if (!desfeito) void gravar(); };
     window.addEventListener('pagehide', aoSair);

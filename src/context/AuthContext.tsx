@@ -28,6 +28,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const loadingProfileFor = useRef<string | null>(null);
+  /* O PERFIL NAO SE REBAIXA A CADA EVENTO DE SESSAO (auditoria de velocidade, 03/12/26). Medido na abertura: o
+     perfil era lido 4 vezes em 8 s (o supabase-js avisa SIGNED_IN a cada volta de foco e a cada token renovado),
+     e cada leitura trocava o objeto do perfil, redesenhava o app inteiro e rebaixava os leads da area. Agora a
+     mesma pessoa so relê depois de 5 min, e o perfil igual ao que ja esta na tela nao troca nada. */
+  const perfilLidoEm = useRef<{ id: string; quando: number } | null>(null);
 
   useEffect(() => {
     /* A SESSÃO NÃO CAI POR INTERNET RUIM (26/10/26, Julyan: "toda hora que eles tão abrindo tá pedindo
@@ -68,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // na fila deste aparelho não sobe com a sessão de quem entrou depois
         definirDonoDaFila(session?.user?.id ?? null);
         if (session?.user) {
-          setUser(session.user);
+          setUser((atual: any) => (atual?.id === session.user.id ? atual : session.user)); // mesma pessoa: mesmo objeto, sem redesenhar o app a cada token renovado
           loadProfile(session.user.id);
           setLoading(false); // a renovação em segundo plano conseguiu antes da nova tentativa
         } else {
@@ -96,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadProfile = async (userId: string, tentativa = 0) => {
     // Coalesce concurrent calls for the same user into a single request.
     if (loadingProfileFor.current === userId) return;
+    if (tentativa === 0 && perfilLidoEm.current?.id === userId && Date.now() - perfilLidoEm.current.quando < 5 * 60_000) return;
     loadingProfileFor.current = userId;
     const guardado = typeof window !== 'undefined' ? perfilGuardado(userId) : null;
     if (guardado) setProfile((atual) => atual ?? guardado);
@@ -132,7 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }, 2000 * (tentativa + 1));
         }
       } else {
-        setProfile(data);
+        perfilLidoEm.current = { id: userId, quando: Date.now() };
+        setProfile((atual) => (atual && JSON.stringify(atual) === JSON.stringify(data) ? atual : data));
         if (typeof window !== 'undefined') guardarPerfil(data);
       }
     } catch (err) {
@@ -192,6 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       definirDonoDaFila(null);
       setUser(null);
       setProfile(null);
+      perfilLidoEm.current = null;
       if (typeof window !== 'undefined') guardarPerfil(null);
       console.log('[AUTH] Logout OK');
     } catch (err) {

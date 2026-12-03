@@ -122,7 +122,8 @@ export function ConfiguracoesScreen({
       setConfirmaSenha('');
       Alert.alert('Pronto', 'Senha redefinida com sucesso.');
     } catch (err) {
-      Alert.alert('Erro ao redefinir senha', err instanceof Error ? err.message : 'Erro desconhecido');
+      console.warn('[senha]', err);
+      Alert.alert('A senha não mudou', /should be different|same/i.test(String((err as Error)?.message)) ? 'A senha nova precisa ser diferente da atual.' : /at least|weak|characters/i.test(String((err as Error)?.message)) ? 'Senha fraca: use pelo menos 6 caracteres.' : 'Não foi agora. Confira a internet e tente de novo.');
     } finally {
       setSalvandoSenha(false);
     }
@@ -130,7 +131,7 @@ export function ConfiguracoesScreen({
 
   const forcarAtualizacao = () => {
     Alert.alert(
-      'Forçar reload de todos',
+      'Atualizar o app de todos',
       'Todos os apps abertos vão recarregar agora. Confirmar?',
       [
         { text: 'Cancelar', style: 'cancel' },
@@ -147,7 +148,8 @@ export function ConfiguracoesScreen({
               })
               .eq('id', 1);
             if (err) {
-              Alert.alert('Erro', err.message);
+              console.warn('[atualizar todos]', err);
+              Alert.alert('Não atualizou', 'Não foi agora. Tente de novo em instantes.');
               return;
             }
             Alert.alert('Pronto', 'Sinal enviado. Seu próprio app vai recarregar em alguns segundos.');

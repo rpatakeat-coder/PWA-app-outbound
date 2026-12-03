@@ -137,7 +137,7 @@ export function useContextoDoPino(ligado: boolean): Omit<ContextoPino, 'agora'> 
     const lim = dadosCtx.limites;
     const quedaPorCliente = new Map<string, QuedaDoCliente>();
     for (const [id, motivo, fat, dono] of dadosCtx.queda ?? []) {
-      quedaPorCliente.set(String(id), { motivo: motivo ?? 'em queda', faturamento: fat == null ? null : Number(fat), dono: dono ?? null });
+      quedaPorCliente.set(String(id), { motivo: (motivo ?? 'em queda').replace(/faturamento -(\d+)% no bimestre/, (m: string, n: string) => (Number(n) > 100 ? 'faturamento em forte queda no bimestre' : m)), faturamento: fat == null ? null : Number(fat), dono: dono ?? null });
     }
     const aberturaPorLead = new Map<string, string>(aberturas.data ?? []);
     // recém-aberto na data da visita (até 90 dias), cada restaurante uma vez na semana

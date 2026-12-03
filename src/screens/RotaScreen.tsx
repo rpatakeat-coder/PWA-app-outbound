@@ -1769,7 +1769,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     borderRadius: 12,
-    backgroundColor: '#27A84C',
+    backgroundColor: 'var(--verde-acao)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

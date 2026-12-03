@@ -17,7 +17,7 @@ import { useMeetings } from '../hooks/useMeetings';
 import { supabase } from '../integrations/supabase/client';
 import type { Client, ClientMeeting } from '../types/client';
 import { ACOES, LIMITE_DO_DIA, acaoPorId, acaoSugerida, diaComEspaco, diaSugerido, ehReativacao, propositoDaAcao, rotuloDaAcao, type AcaoId } from '../utils/acoesDoPlano';
-import { ehErroDeRede, enfileirar, novoAcaoId } from '../utils/filaOffline';
+import { ehErroDeRede, enfileirar, motivoDeGente, novoAcaoId } from '../utils/filaOffline';
 import { etapaDoPasso } from '../utils/etapaDoPasso';
 import { ETAPA, ROTULO_ETAPA } from '../utils/fichaDeRua';
 import { negocioAcao } from '../utils/negocioAcao';
@@ -100,7 +100,7 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
         if (!acaoInicial && onde.acao && acaoPorId(onde.acao)) setAcao(onde.acao as AcaoId);
         setHora(onde.hora);
       }
-    }, (e) => { if (vivo) setErroLeitura(String((e as Error)?.message ?? e)); });
+    }, (e) => { if (vivo) setErroLeitura(motivoDeGente(e)); });
     return () => { vivo = false; };
   }, [visivel, uid, client.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -202,14 +202,14 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
           if (ehErroDeRede(e)) {
             await enfileirar({ acaoId: novoAcaoId(), tipo: 'negocio', rotulo: `Etapa → Prospecção · ${nome}`, payload: { corpo } }).catch(() => undefined);
             Toast.mostrar(`Sem sinal · a volta de ${nome} para Prospecção está na fila, sobe sozinha`, 'fila');
-          } else Toast.mostrar(`${nome}: o plano está gravado, mas o negócio não voltou para Prospecção (${String((e as Error)?.message ?? e)})`, 'aviso');
+          } else Toast.mostrar(`${nome}: o plano está gravado, mas o negócio não voltou para Prospecção (${motivoDeGente(e)})`, 'aviso');
         }
       }
       onFeito?.(diaFinal);
       if (subir && fim.alvo && onSubirEtapa) onSubirEtapa({ client: alvo, etapaAtual: etapaAgora, destino: fim.alvo, preenchido: { data_da_reuniao: diaFinal } });
       onFechar();
     } catch (e) {
-      Toast.mostrar(ehErroDeRede(e) ? 'Sem sinal agora: nada foi gravado. Tente de novo quando o sinal voltar.' : `Não entrou no plano: ${String((e as Error)?.message ?? e)}`, 'erro');
+      Toast.mostrar(ehErroDeRede(e) ? 'Sem sinal agora: nada foi gravado. Tente de novo quando o sinal voltar.' : `Não entrou no plano: ${motivoDeGente(e)}`, 'erro');
     } finally {
       setEnviando(false);
     }
@@ -238,9 +238,9 @@ export default function PorNoPlano({ visivel, client, etapaCodigo, tipoPino, cor
         if (error) throw error;
         for (const m of (ms ?? []) as ClientMeeting[]) await deleteMeeting.mutateAsync(m);
         if ((ms ?? []).length) avisarQueOPlanoMudou();
-      })().catch((e) => Toast.mostrar(`${nome} saiu do plano, mas a reunião desse dia não foi cancelada: ${String((e as Error)?.message ?? e)}`, 'aviso'));
+      })().catch((e) => Toast.mostrar(`${nome} saiu do plano, mas a reunião desse dia não foi cancelada: ${motivoDeGente(e)}`, 'aviso'));
     }
-    catch (e) { Toast.mostrar(`Não saiu do plano: ${String((e as Error)?.message ?? e)}`, 'erro'); }
+    catch (e) { Toast.mostrar(`Não saiu do plano: ${motivoDeGente(e)}`, 'erro'); }
     finally { setEnviando(false); }
   }
 

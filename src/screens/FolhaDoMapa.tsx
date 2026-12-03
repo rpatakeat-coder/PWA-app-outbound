@@ -380,7 +380,7 @@ export default function FolhaDoMapa({ itens, planoTotal, planoCarregando = false
           <Pressable accessibilityRole="button" accessibilityLabel={`${feitasTexto} ${visitasFeitas === 1 ? 'visita' : 'visitas'} hoje, ${diaUtilHoje ? `mínimo ${meta}` : 'sem expediente'}`}
             onPress={semProva > 0 ? aoProgresso : proxima ? () => onAbrir(proxima.c) : () => setAberta(true)} style={s.pilulaProgresso}>
             <Text style={s.pilulaConta} numberOfLines={1}>{`${feitasTexto} hoje`}</Text>
-            <Text style={[s.pilulaProva, semProva > 0 && s.pilulaProvaFalta]} numberOfLines={1}>{semProva ? `${semProva} sem prova` : diaUtilHoje ? `mín. ${meta}` : 'sem exped.'}</Text>
+            <Text style={[s.pilulaProva, semProva > 0 && s.pilulaProvaFalta]} numberOfLines={1}>{semProva ? `${semProva} sem prova` : diaUtilHoje ? `mín. ${meta}` : 'sem expediente'}</Text>
           </Pressable>
           {proxima ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Cheguei na próxima porta" onPress={() => onCheguei(proxima.c)}
@@ -425,7 +425,7 @@ export default function FolhaDoMapa({ itens, planoTotal, planoCarregando = false
         {proxima && armaDaProxima && (
           <Pressable accessibilityRole="button" accessibilityLabel={`Para entrar: ${armaDaProxima.motivo}. Fala pronta`}
             onPress={aoFala ? () => aoFala(armaDaProxima) : () => onAbrir(proxima.c)} style={s.pilulaArma}>
-            <Text style={s.pilulaArmaTexto} numberOfLines={2}>
+            <Text style={s.pilulaArmaTexto} numberOfLines={3}>
               <Text style={s.pilulaArmaKicker}>{`${armaDaProxima.kicker}  `}</Text>
               {armaDaProxima.motivo}
             </Text>

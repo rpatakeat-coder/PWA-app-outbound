@@ -24,7 +24,7 @@ import { Painel } from '../components/Painel';
 import { Toast } from '../components/Toast';
 import { supabase } from '../integrations/supabase/client';
 import type { Client } from '../types/client';
-import { enfileirar, ehErroDeRede, novoAcaoId } from '../utils/filaOffline';
+import { enfileirar, ehErroDeRede, motivoDeGente, novoAcaoId } from '../utils/filaOffline';
 import {
   AJUDA_MOTIVO, ETAPA, ETAPAS_DA_FOLHA, GARGALOS, GARGALO_OUTRA, HORARIOS, HORARIO_OUTRO, MAX_O_QUE_PESOU, MOTIVOS_PERDIDO, MOTIVOS_QUE_EXIGEM_TEXTO, PAPEIS,
   PICKLIST, PROPS_OBRIGATORIAS_POR_ETAPA, ROTULO_ETAPA, ROTULO_PROP, TIPO_CAMPO, montarPropriedades, movimentoPermitido, valorValido,
@@ -229,7 +229,7 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
       decisor: tocadas.decisor ? armas.decisor : '', papel: armas.papel };
     const envios = enviosDasArmas({ dealId, ownerId: execId, negocio: jaTem, armas: tocado, decisorNoNegocio: !tocado.decisor || tocado.decisor === conhecidas.decisor });
     const feitos = Promise.all(envios.map((e) => supabase.functions.invoke('hubspot-sync', { body: e.corpo }).then(({ error }) => {
-      if (error) { Toast.mostrar(`${e.rotulo} não foi ao HubSpot: ${error.message}`, 'erro'); return 0; }
+      if (error) { Toast.mostrar(`${e.rotulo} não foi ao HubSpot: ${motivoDeGente(error)}`, 'erro'); return 0; }
       return 1;
     }, () => 0))).then((r) => r.reduce((a: number, x: number) => a + x, 0));
     return { n: envios.length, feitos };
@@ -267,7 +267,7 @@ export default function MudarEtapaNovo({ visivel, client, etapaAtual: etapaDoPin
       onPress: () => {
         void negocioAcao({ op: 'mudar-etapa', dealId, novaEtapa: antes, propriedades: {}, fecharTarefas: false, etapaEsperada: para })
           .then(() => { onMudou(antes); Toast.mostrar(`${nome} voltou para ${ROTULO_ETAPA[antes] ?? 'a etapa de antes'}`, 'ok'); })
-          .catch((err: unknown) => Toast.mostrar(`Não deu para desfazer: ${String((err as Error)?.message ?? err)}`, 'erro'));
+          .catch((err: unknown) => Toast.mostrar(`Não deu para desfazer: ${motivoDeGente(err)}`, 'erro'));
       },
     }, 10000);
   }
