@@ -134,7 +134,8 @@ export default function EmitirCobranca({ visivel, client, jaTem, armas = null, o
     sistema: String(armas?.sistema || jaTem.nome_do_sistema || ''),
     pacote: c.pacote_contratado,
     adicionais: c.adicional,
-  }), [client.empresa, client.nome, armas, jaTem, c.pacote_contratado, c.adicional]);
+    desafio: c.qual_maior_desafio_,
+  }), [client.empresa, client.nome, armas, jaTem, c.pacote_contratado, c.adicional, c.qual_maior_desafio_]);
 
   // Escreve o rascunho no campo enquanto ele estiver intocado — e REESCREVE quando o pacote
   // muda, senão a frase ficaria falando de um contrato que não é mais o que vai ser emitido.

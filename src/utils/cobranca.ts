@@ -169,6 +169,8 @@ export type MaterialDoDesafio = {
   sistema: string;
   pacote: string;
   adicionais: string[];
+  /** `qual_maior_desafio_` escolhido na tela: só entra para completar um rascunho curto. */
+  desafio?: string;
 };
 
 /** O texto que o app escreve a partir do que já foi registrado. '' = não há o que contar. */
@@ -183,5 +185,16 @@ export function rascunhoDoDesafio(m: MaterialDoDesafio): string {
   if (dor) frases.push(`${nome ? `${nome}: a` : 'A'} maior dor é ${DOR_EM_FRASE[dor] ?? dor.toLowerCase()}`);
   if (sistema) frases.push(`${!dor && nome ? `${nome} usa` : 'Hoje usa'} ${sistema}`);
   if (pacote) frases.push(`Fechou ${pacote}${extras.length ? ` com ${extras.join(', ')}` : ''}${dor ? ' para resolver isso' : ''}`);
-  return `${frases.join('. ')}.`;
+  let texto = `${frases.join('. ')}.`;
+  /* O RASCUNHO NUNCA SAI ABAIXO DO MÍNIMO (03/12/26). Só com o sistema e "Sem adicionais" a frase dava 31 caracteres
+     ("Hoje usa Saipos. Fechou Básico."): o executivo tocava em "Confere" e a cobrança continuava travada, e com um
+     adicional a mesma frase passava. Quem escreve é o app, então é o app que completa: primeiro com o que a pessoa
+     já escolheu (sem adicionais, o maior desafio marcado), e por último com uma frase fixa que sozinha já dá o mínimo. */
+  if (texto.length < MINIMO_DESAFIO && pacote && !extras.length) texto = `${texto.slice(0, -1)}, sem adicionais.`;
+  const desafio = String(m.desafio ?? '').trim();
+  if (texto.length < MINIMO_DESAFIO && desafio) texto = `${texto} Maior desafio: ${desafio.toLowerCase()}.`;
+  if (texto.length < MINIMO_DESAFIO) texto = `${texto} ${FRASE_QUE_COMPLETA}`;
+  return texto;
 }
+/** Sozinha já passa do mínimo: fecha qualquer rascunho curto. */
+export const FRASE_QUE_COMPLETA = 'Negócio fechado em campo pelo executivo da Takeat.';

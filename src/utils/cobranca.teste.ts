@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   ADICIONAIS, COBRANCA_VAZIA, DESAFIOS, PACOTES, alternarAdicional, conferirDocumento, faltaNoPasso,
-  MINIMO_DESAFIO, propriedadesDaCobranca, rascunhoDoDesafio, valorDoPeriodo,
+  FRASE_QUE_COMPLETA, MINIMO_DESAFIO, propriedadesDaCobranca, rascunhoDoDesafio, valorDoPeriodo,
 } from './cobranca';
 
 let falhas = 0;
@@ -50,6 +50,32 @@ ok(rascunhoDoDesafio({ ...base, dor: '' }) === 'Cantina do Zé usa Saipos. Fecho
   'só com o sistema: não fala de dor nem promete resolver');
 ok(rascunhoDoDesafio({ ...base, nome: '' }).startsWith('A maior dor é a fila'), 'sem nome, a frase começa pela dor');
 ok(!rascunhoDoDesafio({ ...base, pacote: '' }).includes('Fechou'), 'sem pacote, não inventa contrato');
+
+// ---- o rascunho nunca sai abaixo do mínimo (03/12/26) ----
+// Um executivo marcou "Sem adicionais" e a cobrança não liberava: o app tinha escrito "Hoje usa Saipos. Fechou
+// Básico." (31 caracteres), ele conferiu e o mínimo de 50 continuou barrando. Com um adicional a frase passava.
+const curto = { nome: '', dor: '', sistema: 'Saipos', pacote: 'Básico', adicionais: ['Sem adicionais'] };
+ok(rascunhoDoDesafio(curto) === 'Hoje usa Saipos. Fechou Básico, sem adicionais. Negócio fechado em campo pelo executivo da Takeat.',
+  'só o sistema e sem adicionais: o app completa sozinho');
+ok(rascunhoDoDesafio({ ...curto, desafio: 'Operação' }) === 'Hoje usa Saipos. Fechou Básico, sem adicionais. Maior desafio: operação.',
+  'o maior desafio marcado completa antes da frase fixa');
+ok(rascunhoDoDesafio({ ...curto, adicionais: ['TEF'] }) === 'Hoje usa Saipos. Fechou Básico com TEF. Negócio fechado em campo pelo executivo da Takeat.',
+  'com adicional e ainda curto: não diz "sem adicionais"');
+ok(rascunhoDoDesafio({ ...curto, pacote: '' }) === 'Hoje usa Saipos. Negócio fechado em campo pelo executivo da Takeat.', 'sem pacote não fala de adicional');
+ok(FRASE_QUE_COMPLETA.length >= MINIMO_DESAFIO, 'a frase fixa sozinha já dá o mínimo');
+{
+  let curtos = 0, total = 0, completados = 0;
+  for (const nome of ['', 'Zé', 'Restaurante Sabor da Terra']) for (const dor of ['', 'Fila', 'Estoque', 'x']) for (const sistema of ['', 'S', 'Saipos', 'caderno'])
+    for (const pacote of ['', ...PACOTES]) for (const adicionais of [[], ['Sem adicionais'], ['TEF'], ['Fiscal SN', 'TEF']]) for (const desafio of ['', ...DESAFIOS]) {
+      const r = rascunhoDoDesafio({ nome, dor, sistema, pacote, adicionais, desafio });
+      if (!r) continue;
+      total++; if (r.trim().length < MINIMO_DESAFIO) curtos++; if (r.includes(FRASE_QUE_COMPLETA)) completados++;
+    }
+  ok(total > 5000 && curtos === 0, `nenhum rascunho sai abaixo de ${MINIMO_DESAFIO} (${total} combinações, ${curtos} curtas)`);
+  ok(completados > 0 && completados < total / 2, 'a frase fixa é exceção, não regra');
+}
+const travado = { ...cheia, pacote_contratado: 'Básico', adicional: ['Sem adicionais'], informacoes_sobre_o_maior_desafio: rascunhoDoDesafio(curto) };
+ok(!faltaNoPasso(travado, 2).some((x) => x.startsWith('detalhe do desafio')), 'com o rascunho do app, "Sem adicionais" não trava mais o passo 2');
 
 // ---- espelho do servidor ----
 const servidor = path.resolve(__dirname, '../../../cockpit-unificado/lib/acoes-negocio/mudar-etapa-negocio.js');
