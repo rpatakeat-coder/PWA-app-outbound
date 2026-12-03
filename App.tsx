@@ -28,6 +28,7 @@ import { KeyboardAvoidingView } from './src/components/KeyboardAvoidingView';
 import { Alert, AlertHost } from './src/components/Alert';
 import { Toast, ToastHost } from './src/components/Toast';
 import { ehErroDeRede, enfileirar, novoAcaoId, itensDaFila, ouvirFila, registrarExecutor, subirFila } from './src/utils/filaOffline';
+import { ligarCacheDoAparelho } from './src/utils/cacheDoAparelho';
 import { subirFicha as subirFichaDaFila, type LinhaFicha as LinhaFichaDaFila } from './src/utils/fichaNoBanco';
 import { Painel } from './src/components/Painel';
 import { useTheme } from './src/theme';
@@ -303,6 +304,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+// ao abrir, o que o app sabia ao fechar já está na tela; a rede atualiza por trás (src/utils/cacheDoAparelho.ts)
+ligarCacheDoAparelho(queryClient);
 
 // Normalizacao de UF — no banco existem clientes salvos como "ES" e outros
 // como "ESPIRITO SANTO" / "Espírito Santo". O filtro precisa colapsar todos
