@@ -85,6 +85,7 @@ export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotu
   pe?: { rot: string; tom: 'av' | 'nd'; t: string } | null;
 }) {
   const primeira = portas.find((p) => !p.feita && !p.semProva);
+  const algumaHora = portas.some((p) => !!p.hora);
   return (
     <View style={st.card} nativeID="g-plano">
       <View style={st.cabGrupo}>
@@ -108,7 +109,8 @@ export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotu
             <Pressable accessibilityRole="button" disabled={!aoAbrir} onPress={aoAbrir ? () => aoAbrir(p) : undefined}
               accessibilityLabel={aoAbrir ? `${p.nome}: abrir a ficha` : p.nome}
               style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Text style={[st.portaHora, p.feita && { color: C.mute }]}>{p.hora ?? '—'}</Text>
+              {/* sem nenhum horário no plano, a coluna era um "—" por linha, que parecia dado faltando: some */}
+              {algumaHora && <Text style={[st.portaHora, p.feita && { color: C.mute }]}>{p.hora ?? ''}</Text>}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[st.portaNome, p.feita && { color: C.ink3 }]} numberOfLines={2}>{p.nome}</Text>
                 <Text style={[st.portaSub, p.quente ? { color: C.amb } : p.recem ? { color: C.blue } : null]} numberOfLines={1}>

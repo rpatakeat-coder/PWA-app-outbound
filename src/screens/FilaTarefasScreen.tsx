@@ -747,7 +747,7 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
   /* ONDE ESTÃO OS VENCIDOS (auditoria 03/11/26): a legenda dizia "4 com passo vencido (em Atrasados)" com
      o bloco Atrasados mostrando 2 — os outros 2 estavam no recolhido "Atrasados antigos". O texto aponta
      para os dois lugares quando há antigos. */
-  const ondeVencidos = atrasadosAntigos.length ? 'em Atrasados e em Atrasados antigos' : 'em Atrasados';
+  const ondeVencidos = atrasadosAntigos.length ? 'em Atrasados e em Antigos' : 'em Atrasados';
   // o cartão aberto, destacado ou que veio do push/Agenda nunca fica atrás do "Mostrar mais"
   const alvoSemPasso = semPassoLista.findIndex((i) => i.dealId === veioDe?.deal || i.dealId === aberto || i.dealId === selecionado);
   const acordosAbertosN = acordos.filter((c) => !c.feito).length;
@@ -1013,7 +1013,10 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
     const subDe = (i: CardDaFila, tipo: Tipo) => {
       const et = etapaDe(i.etapaId).rotulo;
       if (i.motivo === 'visita_sem_registro') return juntar(['Cheguei sem o Como foi', et]);
-      if (tipo === 'lig') return juntar([i.presencial && i.clientId && noPlanoHoje.has(String(i.clientId)) ? 'no plano de hoje' : null, i.horaPrazo ? horaHHMM(i.horaPrazo) : proximaJanela && ehVerboDeConversa(i.verbo) ? `janela ${proximaJanela}` : 'hoje', et, mrrDe(i)]);
+      if (tipo === 'lig') {
+        const noPlano = i.presencial && !!i.clientId && noPlanoHoje.has(String(i.clientId));
+        return juntar([noPlano ? 'no plano de hoje' : null, i.horaPrazo ? horaHHMM(i.horaPrazo) : proximaJanela && ehVerboDeConversa(i.verbo) ? `janela ${proximaJanela}` : noPlano ? null : 'hoje', et, mrrDe(i)]);
+      }
       if (tipo === 'sp') return juntar([et, mrrDe(i), i.prazo ? `venceu ${diaCurto(i.prazo)}` : 'nunca marcado']);
       return juntar([et, mrrDe(i), vencTexto(i)]);
     };
@@ -1169,7 +1172,9 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
         </>
       );
       // o rodapé do dia (vence hoje / para fechar) vai no pé do plano
-      rodapeDoDia = plano.length ? HC.rodape(ps, hora) : null;
+      /* "vence hoje · Nenhum horário fixo hoje." dizia que nada vence: sem horário fixo, o pé não aparece */
+      const pe = plano.length ? HC.rodape(ps, hora) : null;
+      rodapeDoDia = pe && !(pe.rot === 'vence hoje' && !ps.some((p) => !p.feita && p.fixa)) ? pe : null;
     }
 
     corpo = (
