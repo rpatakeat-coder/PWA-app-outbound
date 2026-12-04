@@ -689,7 +689,7 @@ Deno.serve(async (req: Request) => {
   }
   marcar('pronto');
   // os tempos de cada etapa no log (o p95 de 3–5 s não dizia onde), com o tamanho da carteira para comparar pessoas
-  console.log('[fila-tarefas] tempos ' + JSON.stringify({ ...tempos, tarefas: tarefas.length, negocios: ids.length, fora: fora.length, paginas: paginasDeTarefa }));
+  console.log('[fila-tarefas] tempos ' + JSON.stringify({ ms: tempos, nTarefas: tarefas.length, nNegocios: ids.length, nFora: fora.length, paginas: paginasDeTarefa }));
 
   return json(200, {
     itens,
