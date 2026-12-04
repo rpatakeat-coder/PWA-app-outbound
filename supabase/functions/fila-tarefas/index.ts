@@ -209,8 +209,15 @@ Deno.serve(async (req: Request) => {
   if (!token) return json(503, { erro: 'HUBSPOT_TOKEN não configurado' });
   const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
+  const t0 = Date.now();
+  const tempos: Record<string, number> = {};
+  const marcar = (nome: string) => { tempos[nome] = Date.now() - t0; };
   let corpo: Record<string, unknown> = {};
   try { corpo = await req.json(); } catch { /* sem corpo: é a leitura da fila */ }
+  /* O SNAPSHOT NÃO ESPERA A SESSÃO (04/12/26): não depende de quem pede, e na instância quente é só a
+     pergunta da hora. Sai antes da conferência do login; desfazer e remarcar simplesmente não o usam. */
+  const escrita = corpo?.op === 'desfazer' || corpo?.op === 'remarcar';
+  const snapP = escrita ? null : snapshotDoFunil(svc).catch((e) => ({ data: null, error: e }));
   /* O ROBÔ DO PUSH LÊ A FILA DE CADA UM (17/10/26): com o segredo do cron (vault 'push_fila'), a
      fila sai para o executivo indicado em corpo.uid, pela MESMA regra da tela. Só leitura: as
      escritas (desfazer, remarcar) continuam exigindo a sessão da própria pessoa. */
@@ -233,6 +240,8 @@ Deno.serve(async (req: Request) => {
   if (!owner) return json(200, { itens: [], semMedicao: 'Seu usuário não está ligado a um dono no HubSpot: não há carteira para montar a fila.' });
   if (corpo?.op === 'desfazer') return await desfazer(svc, token, uid, owner, String(corpo.id ?? ''));
   if (corpo?.op === 'remarcar') return await remarcar(token, owner, corpo);
+  if (!snapP) return json(400, { erro: 'Operação desconhecida.' }); // não acontece: só desfazer/remarcar ficam sem
+  marcar('sessao');
 
   const hoje = hojeBRT();
   const ano = Number(hoje.slice(0, 4));
@@ -241,7 +250,6 @@ Deno.serve(async (req: Request) => {
   // EM PARALELO (auditoria de velocidade, 05/10/26): a fila levava 2,3–3,1 s porque cada leitura
   // esperava a anterior. O que não depende das tarefas do HubSpot (snapshot, reuniões do app, rota
   // de hoje) sai já, enquanto a busca de tarefas roda. Do snapshot só as quatro chaves usadas.
-  const snapP = snapshotDoFunil(svc);
   const reunioesP = (async () => {
     const de60 = new Date(Date.now() - 60 * 86400000).toISOString();
     const ate60 = new Date(Date.now() + 60 * 86400000).toISOString();
@@ -305,12 +313,128 @@ Deno.serve(async (req: Request) => {
   // promessa que rejeita antes de alguém aguardar vira "unhandled rejection": já nascem com catch
   reunioesP.catch(() => {}); paradasP.catch(() => {}); planoFuturoP.catch(() => {});
 
+  /* A CARTEIRA DO SNAPSHOT NÃO ESPERA AS TAREFAS (04/12/26, Julyan: "relataram lentidão"). Medido no ar: a fila
+     levava 1,5–2,4 s (p95 3–5 s), e o caminho era uma fila indiana — busca de tarefas (página a página), depois
+     associações, depois a etapa ao vivo dos negócios, depois clientes/contatos/fichas, depois visitas, depois a
+     gravação do fila_do_dia. Os negócios do snapshot (quase toda a carteira) não dependem das tarefas: a etapa ao
+     vivo e os registros de campo deles saem JÁ, junto da busca de tarefas. Depois, só o que as tarefas trouxeram
+     de fora do snapshot (em geral nada ou poucos). O resultado é o mesmo: as leituras são as mesmas, para um
+     conjunto que contém o de antes, e tudo é filtrado por `meus` antes de usar. */
+  type Linha = Record<string, unknown>;
+  type Campo = { clientes: Linha[]; cc: Linha[]; ff: Linha[]; cd: Linha[]; vv: Linha[] };
+  const CAMPO_VAZIO: Campo = { clientes: [], cc: [], ff: [], cd: [], vv: [] };
+  const desde = new Date(Date.now() - 120 * 86400000).toISOString();
+  const doSnap = new Map<string, { name?: string; stageId?: string; dias?: number; mrr?: number | string; temperatura?: number | string; slaBreach?: boolean }>();
+  const vivos = new Map<string, { nome: string; etapa: string; mrr: number | null; owner: string | null; pipeline: string | null; entrada: string | null }>();
+  const passoNoHubspot = new Map<string, string>();
+  let lotesFalharam = false;
+  // a etapa ao vivo (e o passo que o HubSpot já sabe) de uma lista de negócios
+  async function lerNegocios(lista: string[]) {
+    const lotesDeal: string[][] = [];
+    for (let i = 0; i < lista.length; i += 100) lotesDeal.push(lista.slice(i, i + 100));
+    await Promise.all(lotesDeal.map(async (lote) => {
+      const r = await hs(token!, 'POST', '/crm/v3/objects/deals/batch/read', {
+        inputs: lote.map((id) => ({ id })),
+        properties: ['dealname', 'dealstage', 'valor_de_mrr', 'hubspot_owner_id', 'pipeline', 'notes_next_activity_date', 'hs_next_meeting_start_time'],
+      });
+      if (!r.ok) { lotesFalharam = true; return; }
+      for (const d of r.dados?.results ?? []) {
+        const p = d.properties ?? {};
+        vivos.set(String(d.id), { nome: p.dealname ?? '', etapa: String(p.dealstage ?? ''), mrr: Number(p.valor_de_mrr) || null, owner: p.hubspot_owner_id ? String(p.hubspot_owner_id) : null, pipeline: p.pipeline ? String(p.pipeline) : null, entrada: null });
+        /* O PASSO QUE O HUBSPOT JÁ SABE (auditoria 02/11/26): a busca de tarefas é só a do dono, então a
+           tarefa que o gestor criou no negócio e a reunião marcada no HubSpot não contavam como passo, e o
+           Cockpit (proximaAtividade e proximaReuniao do robô, as mesmas duas propriedades) contava. */
+        const proxHs = [p.notes_next_activity_date, p.hs_next_meeting_start_time].map((x) => diaBRTde(x ? String(x) : '')).filter((x) => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x)) as string[];
+        if (proxHs.length) passoNoHubspot.set(String(d.id), proxHs.sort()[proxHs.length - 1]);
+      }
+    }));
+  }
+  /* os registros de campo de uma lista de negócios: o lead, contatos, fichas, decisor, e as visitas dos leads.
+     Qualquer leitura falhando LANÇA (quem chama devolve 502): sem elas a fila sairia menor que a verdade
+     (auditoria do servidor, 02/11/26). */
+  async function lerCampo(lista: string[]): Promise<Campo> {
+    if (!lista.length) return CAMPO_VAZIO;
+    const certo = <T,>(r: { data: T[] | null; error: { message: string } | null }) => { if (r.error) throw r.error; return r.data ?? []; };
+    const clientesEVisitas = (async () => {
+      const clientes = certo(await svc.from('clients').select('id, id_hubspot, nome, telefone, latitude, longitude, bairro').in('id_hubspot', lista));
+      const ids = Array.from(new Set(clientes.map((c: Linha) => String(c.id))));
+      const vv = ids.length
+        ? await tudo<Linha>((a, b) => svc.from('client_visits').select('id, client_id, visited_at, visited_by').in('client_id', ids).gte('visited_at', desde).order('id').range(a, b))
+        : [];
+      return { clientes, vv };
+    })();
+    const [cv, cc, ff, cd] = await Promise.all([
+      clientesEVisitas,
+      svc.from('contatos_de_campo').select('deal_id, client_id, ocorrido_em, canal').in('deal_id', lista).gte('ocorrido_em', desde).then(certo),
+      tudo<Linha>((a, b) => svc.from('fichas_de_rua').select('deal_id, como_foi, ocorrido_em, criado_em').in('deal_id', lista).order('id').range(a, b)),
+      svc.from('contatos_de_campo').select('deal_id').in('deal_id', lista).eq('resultado', 'decisor').then(certo),
+    ]);
+    return { clientes: cv.clientes, cc: cc as Linha[], ff, cd: cd as Linha[], vv: cv.vv };
+  }
+  // a carteira do snapshot conhecida: as páginas de tarefa já sabem o que está fora dela
+  let doSnapPronto!: () => void;
+  const doSnapP = new Promise<void>((ok) => { doSnapPronto = ok; });
+  const faseSnapP = (async () => {
+    const lido = await snapP;
+    if (lido.error) { doSnapPronto(); return { snapLido: null, snapErro: lido.error as { message?: string }, campo: CAMPO_VAZIO }; }
+    const snapLido = lido.data;
+    // 2) negócios abertos: snapshot (temperatura, dias) + etapa ao vivo
+    const abertos = (snapLido?.reps as Record<string, { abertos?: unknown[] }> | null | undefined)?.[owner]?.abertos ?? [];
+    for (const d of abertos as Array<{ id?: string | number }>) if (d?.id != null) doSnap.set(String(d.id), d as never);
+    /* QUEM ESTÁ FORA DO TIME (o Julyan) NÃO TEM LINHA EM reps (auditoria 01/11/26): a carteira saía só dos
+       negócios com tarefa (7) e o Cockpit contava os 20 do funil dele. Sem linha no robô, a carteira é o
+       funil com ele de dono, a mesma gaveta que a tela dele no Cockpit usa (funilForaDoTime + funilLeads). */
+    if (!abertos.length) {
+      const c = (snapLido ?? {}) as { funilLeads?: Record<string, unknown[]>; funilForaDoTime?: Record<string, Record<string, unknown[]>> };
+      const gaveta = Object.values(c.funilForaDoTime?.[owner] ?? {});
+      for (const lista of [...gaveta, ...Object.values(c.funilLeads ?? {})]) {
+        const daGaveta = gaveta.includes(lista);
+        for (const l of (Array.isArray(lista) ? lista : []) as Array<Record<string, unknown>>) {
+          if (l?.id == null || doSnap.has(String(l.id)) || (!daGaveta && String(l.ownerId ?? '') !== owner)) continue;
+          doSnap.set(String(l.id), { name: (l.name ?? l.dealname) as string | undefined, stageId: l.stageId as string | undefined, dias: l.dias as number | undefined,
+            mrr: (l.valor_de_mrr ?? l.mrr) as number | string | undefined, temperatura: (l.temp ?? undefined) as number | undefined });
+        }
+      }
+    }
+    doSnapPronto();
+    const idsSnap = Array.from(doSnap.keys());
+    const [, campo] = await Promise.all([lerNegocios(idsSnap), lerCampo(idsSnap)]);
+    return { snapLido, snapErro: null, campo };
+  })();
+  faseSnapP.catch(() => {});
+
   // 1) tarefas abertas do dono
   const tarefas: TarefaEntrada[] = [];
   // quando a tarefa nasceu: a Agenda diz "combinado na visita de sex 16/10" (Tarefas por dia, 2.5)
   const criadaPorTarefa = new Map<string, string>();
   let after: string | undefined;
   let paginasDeTarefa = 0;
+  /* CADA PÁGINA JÁ SEGUE SOZINHA (04/12/26): a associação tarefa→negócio de uma página sai enquanto a próxima
+     página ainda é buscada, e o negócio que ela trouxer de fora do snapshot já sai para a leitura (etapa ao vivo
+     e registros de campo). Antes: todas as páginas, depois todas as associações, depois os negócios. */
+  const assocPs: Promise<void>[] = [];
+  const foraPedido = new Set<string>();
+  const foraPs: Promise<Campo>[] = [];
+  const associar = async (lote: TarefaEntrada[]) => {
+    let a = await hs(token, 'POST', '/crm/v4/associations/tasks/deals/batch/read', { inputs: lote.map((t) => ({ id: t.id })) });
+    if (!a.ok) a = await hs(token, 'POST', '/crm/v4/associations/tasks/deals/batch/read', { inputs: lote.map((t) => ({ id: t.id })) });
+    // sem a associação a tarefa some e o negócio aparece "sem próximo passo" (auditoria 16/10/26)
+    if (!a.ok) { lotesFalharam = true; return; }
+    const mapa = new Map<string, string>();
+    for (const r of a.dados?.results ?? []) {
+      const de = r?.from?.id ?? r?._from?.id; const para = (r?.to ?? [])[0]?.toObjectId;
+      if (de && para) mapa.set(String(de), String(para));
+    }
+    for (const t of lote) t.dealId = mapa.get(t.id) ?? null;
+    await doSnapP;
+    const novos = Array.from(new Set(lote.map((t) => t.dealId).filter((d): d is string => !!d && !doSnap.has(d) && !foraPedido.has(d))));
+    for (const d of novos) foraPedido.add(d);
+    if (novos.length) {
+      const p = Promise.all([lerNegocios(novos), lerCampo(novos)]).then(([, c]) => c);
+      p.catch(() => {}); // quem espera é o Promise.all(foraPs) lá embaixo; sem isto, rejeição solta
+      foraPs.push(p);
+    }
+  };
   for (let p = 0; p < 20; p++) {
     paginasDeTarefa++;
     const r = await hs(token, 'POST', '/crm/v3/objects/tasks/search', {
@@ -324,81 +448,48 @@ Deno.serve(async (req: Request) => {
     // falha no meio da busca: a fila sairia sem as tarefas das páginas seguintes e poderia dizer
     // "Tudo em dia" (auditoria 16/10/26). Melhor a tela de erro que uma fila menor que a verdade.
     if (!r.ok) return json(502, { erro: 'O HubSpot recusou a busca de tarefas.', detalhe: r.dados?.message });
+    const inicioDaPagina = tarefas.length;
     for (const t of r.dados?.results ?? []) {
       // a busca nem sempre devolve hs_createdate nas propriedades; o createdAt do objeto vem sempre (medido 20/10)
       const criada = t.properties?.hs_createdate ?? t.createdAt;
       if (criada) criadaPorTarefa.set(String(t.id), String(criada));
       tarefas.push({ id: String(t.id), dealId: null, assunto: t.properties?.hs_task_subject ?? '', corpo: t.properties?.hs_task_body ?? '', venceEm: t.properties?.hs_timestamp ?? null });
     }
+    // a página pode vir com mais de 100? Não (limit 100); em lotes de 100 como antes, por garantia
+    const pagina = tarefas.slice(inicioDaPagina);
+    for (let i = 0; i < pagina.length; i += 100) { const ap = associar(pagina.slice(i, i + 100)); ap.catch(() => {}); assocPs.push(ap); }
     after = r.dados?.paging?.next?.after;
     if (!after) break;
   }
   if (after) return json(502, { erro: 'Você tem mais de 2.000 tarefas abertas no HubSpot: a fila não cabe numa leitura. Fale com o gestor.' });
-  let lotesFalharam = false;
-  const lotesTarefa: TarefaEntrada[][] = [];
-  for (let i = 0; i < tarefas.length; i += 100) lotesTarefa.push(tarefas.slice(i, i + 100));
-  await Promise.all(lotesTarefa.map(async (lote) => {
-    let a = await hs(token, 'POST', '/crm/v4/associations/tasks/deals/batch/read', { inputs: lote.map((t) => ({ id: t.id })) });
-    if (!a.ok) a = await hs(token, 'POST', '/crm/v4/associations/tasks/deals/batch/read', { inputs: lote.map((t) => ({ id: t.id })) });
-    // sem a associação a tarefa some e o negócio aparece "sem próximo passo" (auditoria 16/10/26)
-    if (!a.ok) { lotesFalharam = true; return; }
-    const mapa = new Map<string, string>();
-    for (const r of a.dados?.results ?? []) {
-      const de = r?.from?.id ?? r?._from?.id; const para = (r?.to ?? [])[0]?.toObjectId;
-      if (de && para) mapa.set(String(de), String(para));
-    }
-    for (const t of lote) t.dealId = mapa.get(t.id) ?? null;
-  }));
+  marcar('tarefas');
+  await Promise.all(assocPs);
+  marcar('associacoes');
 
-  // 2) negócios abertos: snapshot (temperatura, dias) + etapa ao vivo
   /* A LEITURA DO SNAPSHOT SEM CONFERIR O ERRO (auditoria do servidor, 02/11/26): com a leitura falhando, o
      snapshot vinha nulo e a fila saía sem temperatura, dias e a carteira de quem está fora do time — menor
      que a verdade e calada, o defeito que lotesFalharam já recusa. Erro aqui é 502, como lá. (Sem linha
      nenhuma, sem erro, segue como antes: o robô ainda não gravou.) */
-  const { data: snapLido, error: snapErro } = await snapP;
-  if (snapErro) return json(502, { erro: 'Não consegui ler o snapshot do Cockpit agora. Puxe para tentar de novo.', detalhe: snapErro.message });
+  const msgCampo = 'Não consegui ler os registros de campo da sua carteira agora. Puxe para tentar de novo.';
+  const detalheDe = (e: unknown) => (e as { message?: string })?.message ?? String(e);
+  let fase: Awaited<typeof faseSnapP>;
+  try { fase = await faseSnapP; } catch (e) { return json(502, { erro: msgCampo, detalhe: detalheDe(e) }); }
+  if (fase.snapErro) return json(502, { erro: 'Não consegui ler o snapshot do Cockpit agora. Puxe para tentar de novo.', detalhe: fase.snapErro.message });
+  marcar('carteira');
+  const snapLido = fase.snapLido;
   const snap = snapLido
     ? { atualizado_em: snapLido.atualizado_em, conteudo: { reps: snapLido.reps, funilLeads: snapLido.funilLeads, funilForaDoTime: snapLido.funilForaDoTime, agenda: snapLido.agenda } }
     : null;
-  const doSnap = new Map<string, { name?: string; stageId?: string; dias?: number; mrr?: number | string; temperatura?: number | string; slaBreach?: boolean }>();
-  const abertos = (snap?.conteudo as { reps?: Record<string, { abertos?: unknown[] }> } | null)?.reps?.[owner]?.abertos ?? [];
-  for (const d of abertos as Array<{ id?: string | number }>) if (d?.id != null) doSnap.set(String(d.id), d as never);
-  /* QUEM ESTÁ FORA DO TIME (o Julyan) NÃO TEM LINHA EM reps (auditoria 01/11/26): a carteira saía só dos
-     negócios com tarefa (7) e o Cockpit contava os 20 do funil dele. Sem linha no robô, a carteira é o
-     funil com ele de dono, a mesma gaveta que a tela dele no Cockpit usa (funilForaDoTime + funilLeads). */
-  if (!abertos.length) {
-    const c = (snap?.conteudo ?? {}) as { funilLeads?: Record<string, unknown[]>; funilForaDoTime?: Record<string, Record<string, unknown[]>> };
-    const gaveta = Object.values(c.funilForaDoTime?.[owner] ?? {});
-    for (const lista of [...gaveta, ...Object.values(c.funilLeads ?? {})]) {
-      const daGaveta = gaveta.includes(lista);
-      for (const l of (Array.isArray(lista) ? lista : []) as Array<Record<string, unknown>>) {
-        if (l?.id == null || doSnap.has(String(l.id)) || (!daGaveta && String(l.ownerId ?? '') !== owner)) continue;
-        doSnap.set(String(l.id), { name: (l.name ?? l.dealname) as string | undefined, stageId: l.stageId as string | undefined, dias: l.dias as number | undefined,
-          mrr: (l.valor_de_mrr ?? l.mrr) as number | string | undefined, temperatura: (l.temp ?? undefined) as number | undefined });
-      }
-    }
-  }
-  const ids = Array.from(new Set([...doSnap.keys(), ...tarefas.map((t) => t.dealId).filter(Boolean) as string[]]));
-  const vivos = new Map<string, { nome: string; etapa: string; mrr: number | null; owner: string | null; pipeline: string | null; entrada: string | null }>();
-  const passoNoHubspot = new Map<string, string>();
-  const lotesDeal: string[][] = [];
-  for (let i = 0; i < ids.length; i += 100) lotesDeal.push(ids.slice(i, i + 100));
-  await Promise.all(lotesDeal.map(async (lote) => {
-    const r = await hs(token, 'POST', '/crm/v3/objects/deals/batch/read', {
-      inputs: lote.map((id) => ({ id })),
-      properties: ['dealname', 'dealstage', 'valor_de_mrr', 'hubspot_owner_id', 'pipeline', 'notes_next_activity_date', 'hs_next_meeting_start_time'],
-    });
-    if (!r.ok) { lotesFalharam = true; return; }
-    for (const d of r.dados?.results ?? []) {
-      const p = d.properties ?? {};
-      vivos.set(String(d.id), { nome: p.dealname ?? '', etapa: String(p.dealstage ?? ''), mrr: Number(p.valor_de_mrr) || null, owner: p.hubspot_owner_id ? String(p.hubspot_owner_id) : null, pipeline: p.pipeline ? String(p.pipeline) : null, entrada: null });
-      /* O PASSO QUE O HUBSPOT JÁ SABE (auditoria 02/11/26): a busca de tarefas é só a do dono, então a
-         tarefa que o gestor criou no negócio e a reunião marcada no HubSpot não contavam como passo, e o
-         Cockpit (proximaAtividade e proximaReuniao do robô, as mesmas duas propriedades) contava. */
-      const proxHs = [p.notes_next_activity_date, p.hs_next_meeting_start_time].map((x) => diaBRTde(x ? String(x) : '')).filter((x) => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x)) as string[];
-      if (proxHs.length) passoNoHubspot.set(String(d.id), proxHs.sort()[proxHs.length - 1]);
-    }
-  }));
+  // o que as tarefas trouxeram de fora do snapshot: só isso ainda espera
+  const fora = Array.from(new Set(tarefas.map((t) => t.dealId).filter((d): d is string => !!d && !doSnap.has(d))));
+  // já pedidos página a página (associar); aqui só se espera e se junta
+  let campoFora = CAMPO_VAZIO;
+  try {
+    const cs = await Promise.all(foraPs);
+    campoFora = { clientes: cs.flatMap((c) => c.clientes), cc: cs.flatMap((c) => c.cc), ff: cs.flatMap((c) => c.ff), cd: cs.flatMap((c) => c.cd), vv: cs.flatMap((c) => c.vv) };
+  } catch (e) { return json(502, { erro: msgCampo, detalhe: detalheDe(e) }); }
+  marcar('fora_do_snapshot');
+  const ids = [...doSnap.keys(), ...fora];
   // um lote de negócios ou de associações que o HubSpot não devolveu (5xx depois do retry do 429):
   // a fila sairia sem esses negócios, calada (auditoria 16/10/26)
   if (lotesFalharam) return json(502, { erro: 'O HubSpot não devolveu parte dos seus negócios agora. Puxe para tentar de novo.' });
@@ -407,35 +498,19 @@ Deno.serve(async (req: Request) => {
   // no nome não conta em métrica nenhuma). Sem isto os "ZZ TESTE" entravam na fila e no "sem próximo passo"
   // do app e não no do Cockpit (auditoria 01/11/26).
   const meus = ids.filter((id) => { const v = vivos.get(id); return v && v.pipeline === PIPELINE && v.owner === owner && !/teste/i.test(v.nome || ''); });
+  const ehMeu = new Set(meus);
 
-  // 3) o lead de cada negócio, contatos, decisor, visitas de hoje — as leituras que só dependem
-  // da carteira saem juntas; as visitas esperam só os clientes
-  const desde = new Date(Date.now() - 120 * 86400000).toISOString();
-  const vazio = { data: [] as Array<Record<string, unknown>>, error: null as { message: string } | null };
-  /* as quatro leituras da carteira também conferem o erro (02/11/26): sem os clientes a fila perde telefone e
-     visita; sem as fichas e os contatos, o "x de 4" e o decisor saem zerados — de novo uma fila menor que a
-     verdade. Qualquer uma falhando é 502, como lotesFalharam. */
-  let leituras: Array<{ data: Array<Record<string, unknown>> | null; error: { message: string } | null }>;
-  try {
-    leituras = meus.length
-      ? await Promise.all([
-        svc.from('clients').select('id, id_hubspot, nome, telefone, latitude, longitude, bairro').in('id_hubspot', meus),
-        svc.from('contatos_de_campo').select('deal_id, client_id, ocorrido_em, canal').in('deal_id', meus).gte('ocorrido_em', desde),
-        tudo<Record<string, unknown>>((a, b) => svc.from('fichas_de_rua').select('deal_id, como_foi, ocorrido_em, criado_em').in('deal_id', meus).order('id').range(a, b)).then((data) => ({ data, error: null })),
-        svc.from('contatos_de_campo').select('deal_id').in('deal_id', meus).eq('resultado', 'decisor'),
-      ]) as never
-      : [vazio, vazio, vazio, vazio];
-  } catch (e) {
-    return json(502, { erro: 'Não consegui ler os registros de campo da sua carteira agora. Puxe para tentar de novo.', detalhe: (e as { message?: string })?.message ?? String(e) });
-  }
-  const erroLeitura = leituras.find((l) => l.error)?.error;
-  if (erroLeitura) return json(502, { erro: 'Não consegui ler os registros de campo da sua carteira agora. Puxe para tentar de novo.', detalhe: erroLeitura.message });
-  const [{ data: clientes }, { data: cc }, { data: ff }, { data: cd }] = leituras;
+  // 3) o lead de cada negócio, contatos, decisor, visitas — já lidos acima (lerCampo), para um conjunto que
+  // contém `meus`; aqui só se separa o que é de `meus`, como as leituras de antes filtravam no banco
+  const doMeu = (l: Linha) => ehMeu.has(String(l.deal_id));
+  const clientes = [...fase.campo.clientes, ...campoFora.clientes].filter((c) => ehMeu.has(String(c.id_hubspot)));
+  const cc = [...fase.campo.cc, ...campoFora.cc].filter(doMeu);
+  const ff = [...fase.campo.ff, ...campoFora.ff].filter(doMeu);
+  const cd = [...fase.campo.cd, ...campoFora.cd].filter(doMeu);
   const clientePorDeal = new Map<string, { id: string; nome: string | null; telefone: string | null; lat: number | null; lng: number | null; bairro: string | null }>();
-  for (const c of clientes ?? []) clientePorDeal.set(String(c.id_hubspot), { id: String(c.id), nome: (c.nome as string) ?? null, telefone: (c.telefone as string) ?? null, lat: c.latitude != null ? Number(c.latitude) : null, lng: c.longitude != null ? Number(c.longitude) : null, bairro: (c.bairro as string) ?? null });
+  for (const c of clientes) clientePorDeal.set(String(c.id_hubspot), { id: String(c.id), nome: (c.nome as string) ?? null, telefone: (c.telefone as string) ?? null, lat: c.latitude != null ? Number(c.latitude) : null, lng: c.longitude != null ? Number(c.longitude) : null, bairro: (c.bairro as string) ?? null });
   const dealPorCliente = new Map<string, string>();
   for (const [d, c] of clientePorDeal) dealPorCliente.set(c.id, d);
-  const clienteIds = Array.from(dealPorCliente.keys());
 
   const contatos: Record<string, { n: number; ultimo: string | null }> = {};
   const canalDoUltimo: Record<string, string> = {};
@@ -444,14 +519,11 @@ Deno.serve(async (req: Request) => {
     const c = contatos[deal] ?? (contatos[deal] = { n: 0, ultimo: null });
     c.n++; if (!c.ultimo || em > c.ultimo) { c.ultimo = em; canalDoUltimo[deal] = canal; }
   };
-  for (const x of cc ?? []) soma(String(x.deal_id), x.ocorrido_em as string, String(x.canal ?? 'contato'));
-  let visitasHoje: Array<{ client_id: string; visited_at: string }> = [];
-  if (clienteIds.length) {
-    const vv = await tudo<Record<string, unknown>>((a, b) => svc.from('client_visits').select('id, client_id, visited_at, visited_by').in('client_id', clienteIds).gte('visited_at', desde).order('id').range(a, b));
-    for (const v of vv) soma(dealPorCliente.get(String(v.client_id)), v.visited_at as string);
-    // "visita sem registro" é a MINHA visita de hoje sem ficha; a de um colega no meu lead não me cobra
-    visitasHoje = vv.filter((v) => String(v.visited_by ?? '') === uid && new Date(new Date(v.visited_at as string).getTime() - 3 * 3600000).toISOString().slice(0, 10) === hoje) as never;
-  }
+  for (const x of cc) soma(String(x.deal_id), x.ocorrido_em as string, String(x.canal ?? 'contato'));
+  const vv = [...fase.campo.vv, ...campoFora.vv].filter((v) => dealPorCliente.has(String(v.client_id)));
+  for (const v of vv) soma(dealPorCliente.get(String(v.client_id)), v.visited_at as string);
+  // "visita sem registro" é a MINHA visita de hoje sem ficha; a de um colega no meu lead não me cobra
+  const visitasHoje = vv.filter((v) => String(v.visited_by ?? '') === uid && new Date(new Date(v.visited_at as string).getTime() - 3 * 3600000).toISOString().slice(0, 10) === hoje) as unknown as Array<{ client_id: string; visited_at: string }>;
   // OS TOQUES DO COCKPIT (auditoria do Cockpit do gestor, 04/10/26): o "x de 4" do cartão e as
   // regras "poucos contatos" e "parado" passam a contar como o Cockpit conta (Pessoas, Raio X,
   // "piso de 4 toques") — agenda do robô + reuniões do app + notas de contato + última
@@ -601,13 +673,23 @@ Deno.serve(async (req: Request) => {
        Grava os dois e o atualizado_em do snapshot que montou a fila, para quem ler saber de quando é. */
     const sem_proximo_passo = semProximoPassoDaFila(itens as never).total;
     const linhaDoDia = { user_id: uid, dia: hoje, ...c, atualizado_em: new Date().toISOString() };
-    const r = await svc.from('fila_do_dia').upsert({ ...linhaDoDia, sem_proximo_passo, snapshot_em: snap?.atualizado_em ?? null }, { onConflict: 'user_id,dia' })
-      .then((x) => x, () => null);
-    // Edge publicada antes da 0242 (coluna que ainda não existe, PGRST204): grava o de antes, sem as duas
-    if (r && r.error && /sem_proximo_passo|snapshot_em|PGRST204/.test(`${r.error.code ?? ''} ${r.error.message ?? ''}`)) {
-      await svc.from('fila_do_dia').upsert(linhaDoDia, { onConflict: 'user_id,dia' }).then(() => {}, () => {});
-    }
+    /* A GRAVAÇÃO NÃO SEGURA A RESPOSTA (04/12/26): o fila_do_dia é para o gestor e o push, não para esta tela.
+       Grava depois de responder (waitUntil mantém a instância viva até terminar); sem waitUntil, espera como antes. */
+    const gravar = (async () => {
+      const r = await svc.from('fila_do_dia').upsert({ ...linhaDoDia, sem_proximo_passo, snapshot_em: snap?.atualizado_em ?? null }, { onConflict: 'user_id,dia' })
+        .then((x) => x, () => null);
+      // Edge publicada antes da 0242 (coluna que ainda não existe, PGRST204): grava o de antes, sem as duas
+      if (r && r.error && /sem_proximo_passo|snapshot_em|PGRST204/.test(`${r.error.code ?? ''} ${r.error.message ?? ''}`)) {
+        await svc.from('fila_do_dia').upsert(linhaDoDia, { onConflict: 'user_id,dia' }).then(() => {}, () => {});
+      }
+    })();
+    // deno-lint-ignore no-explicit-any
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt && typeof rt.waitUntil === 'function') rt.waitUntil(gravar); else await gravar;
   }
+  marcar('pronto');
+  // os tempos de cada etapa no log (o p95 de 3–5 s não dizia onde), com o tamanho da carteira para comparar pessoas
+  console.log('[fila-tarefas] tempos ' + JSON.stringify({ ...tempos, tarefas: tarefas.length, negocios: ids.length, fora: fora.length, paginas: paginasDeTarefa }));
 
   return json(200, {
     itens,
