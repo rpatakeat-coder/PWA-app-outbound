@@ -90,6 +90,55 @@ async function buscar(token: string, body: unknown) {
   throw new Error('HubSpot: limite de tentativas');
 }
 
+// ── O MÊS DO FATURAMENTO (0309, 08/12/26) ─────────────────────────────────────────
+// faturamento_a é o faturamento do mês ANTERIOR à última troca do número (o sistema da
+// Takeat só troca nos dias 1 e 2). Quem saiu congela no mês antes da saída. A troca do
+// dia a dia a gravar_clientes_takeat percebe sozinha; aqui só se busca, no histórico da
+// propriedade no HubSpot, a data de quem ainda não tem mês (congelado antes de 27/09 ou
+// negócio novo). Até HIST_POR_RODADA negócios por rodada, em lotes de 50 (o limite da
+// batch/read com histórico). Só leitura.
+const HIST_POR_RODADA = 500; // a rodada leva ~90 s de 150; 10 lotes somam ~10 s
+const diaSP = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(ms));
+/** 'AAAA-MM-01' do mês anterior ao do dia dado. */
+function mesAnterior(diaISO: string): string {
+  const [a, m] = diaISO.split('-').map(Number);
+  return m === 1 ? `${a - 1}-12-01` : `${a}-${String(m - 1).padStart(2, '0')}-01`;
+}
+type Hist = { value?: string | null; timestamp?: string };
+/** Quando o valor atual foi gravado: anda do mais novo para trás enquanto o valor é o mesmo. */
+export function refDoHistorico(h: Hist[] | undefined): string | null {
+  if (!h || !h.length) return null;
+  const ord = [...h].sort((x, y) => Date.parse(String(y.timestamp)) - Date.parse(String(x.timestamp)));
+  const atual = ord[0].value ?? null;
+  let k = 0;
+  while (k + 1 < ord.length && (ord[k + 1].value ?? null) === atual) k++;
+  const ms = Date.parse(String(ord[k].timestamp));
+  return Number.isFinite(ms) ? mesAnterior(diaSP(ms)) : null;
+}
+async function refsPeloHistorico(token: string, ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 50) {
+    const body = JSON.stringify({ inputs: ids.slice(i, i + 50).map((id) => ({ id })), properties: ['faturamento_a'], propertiesWithHistory: ['faturamento_a'] });
+    for (let t = 0; t < 5; t++) {
+      const r = await fetch(`${HS}/crm/v3/objects/deals/batch/read`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body,
+      });
+      if (r.ok) {
+        const d = await r.json();
+        for (const x of d.results ?? []) {
+          const ref = refDoHistorico(x.propertiesWithHistory?.faturamento_a);
+          if (ref) out.set(String(x.id), ref);
+        }
+        break;
+      }
+      if (r.status === 429 || r.status >= 500) { await sleep(Math.min(2000 * 2 ** t, 30000)); continue; }
+      throw new Error(`HubSpot histórico ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    }
+    await sleep(350);
+  }
+  return out;
+}
+
 // ── CLIENTE SEM PINO GANHA PINO (27/09/26, Julyan: "pode seguir") ────────────────
 // 246 clientes ativos não estavam no mapa: não dá para visitar o que não se vê. Cada
 // rodada cria até PINOS_POR_RODADA pinos: coordenada do HubSpot se houver; senão o
@@ -219,6 +268,20 @@ Deno.serve(async (req) => {
     erro = String((e as Error).message ?? e);
   }
 
+  // 0309: o mês do faturamento de quem ainda não tem (falha aqui não derruba a rodada).
+  let refsHistorico = 0;
+  if (!erro) {
+    try {
+      const { data: semRef } = await svc.from('clientes_takeat').select('deal_id')
+        .is('faturamento_ref', null).not('faturamento_mes1', 'is', null).limit(HIST_POR_RODADA);
+      const comValor = new Set(linhas.filter((l) => l.faturamento_mes1 != null).map((l) => String(l.deal_id)));
+      const ids = (semRef ?? []).map((x) => String(x.deal_id)).filter((id) => comValor.has(id));
+      const refs = await refsPeloHistorico(token, ids);
+      for (const l of linhas) { const r = refs.get(String(l.deal_id)); if (r) l.faturamento_ref = r; }
+      refsHistorico = refs.size;
+    } catch (e) { console.warn('[clientes-sync] mês do faturamento', (e as Error).message); }
+  }
+
   // Uma rodada que falhou no meio NÃO grava pela metade: a lista fica a de ontem, e a
   // rodada registra o erro. Melhor dado de ontem inteiro que dado de hoje pela metade.
   let pinos = 0;
@@ -238,7 +301,7 @@ Deno.serve(async (req) => {
   }
   const porSituacao = linhas.reduce((a: Record<string, number>, l) => { const s = String(l.situacao); a[s] = (a[s] ?? 0) + 1; return a; }, {});
   const resumo = {
-    negocios: linhas.length, pinos, por_situacao: { ...porSituacao, ...(pinosNovos ? { pinos_criados: pinosNovos.criados, sem_endereco: pinosNovos.semEndereco, pinos_ligados: pinosNovos.ligados } : {}) },
+    negocios: linhas.length, pinos, por_situacao: { ...porSituacao, ...(pinosNovos ? { pinos_criados: pinosNovos.criados, sem_endereco: pinosNovos.semEndereco, pinos_ligados: pinosNovos.ligados } : {}), faturamento_mes_pelo_historico: refsHistorico },
     etapas_sem_classificacao: Object.keys(semClassificacao).length ? semClassificacao : null,
     erro, duracao_ms: Date.now() - inicio,
   };

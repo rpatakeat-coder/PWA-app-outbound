@@ -80,6 +80,9 @@ export interface Client {
   // "Profissional", "Trimestral". Só o cartão lê; na carga do mapa vem undefined.
   hs_plano?: string | null;
   hs_assinatura?: string | null;
+  // 0309: faturamento do restaurante e o mês a que se refere ('AAAA-MM-01'). Só o cartão lê.
+  hs_faturamento?: number | null;
+  hs_faturamento_ref?: string | null;
   // Etapa do HubSpot de onde o dado veio, e a classificação dela pela edge.
   // 'churn' = ex-cliente DE VERDADE (saiu no CRM). Só a data de cancelamento
   // não serve pra isso: ela registra que houve um PEDIDO, e tem cliente ativo

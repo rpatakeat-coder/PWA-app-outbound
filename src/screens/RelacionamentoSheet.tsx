@@ -56,7 +56,7 @@ export function RelacionamentoSheet({ client, acaoId, aoFechar }: Props) {
   const [completo, setCompleto] = useState<Client>(client);
   useEffect(() => {
     let vivo = true;
-    void Promise.resolve(supabase.from('clients').select('hs_plano, hs_assinatura, hs_etapa_uso, hs_qtd_comandas, hs_ultima_comanda_em, hs_cancelamento_solicitado_em').eq('id', client.id).limit(1))
+    void Promise.resolve(supabase.from('clients').select('hs_plano, hs_assinatura, hs_faturamento, hs_faturamento_ref, hs_etapa_uso, hs_qtd_comandas, hs_ultima_comanda_em, hs_cancelamento_solicitado_em').eq('id', client.id).limit(1))
       .then((r) => { const x = r.data?.[0]; if (vivo && x) setCompleto((c) => ({ ...c, ...(x as Partial<Client>) })); }, () => {});
     return () => { vivo = false; };
   }, [client.id]);

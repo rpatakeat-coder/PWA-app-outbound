@@ -75,6 +75,15 @@ ok(ordenarItens([it('sem', { distanciaM: null }), it('com', { distanciaM: 5000 }
   const prefixo = txt({ hs_plano: 'Plano PRO + Multilojas' }, { tipo: 'cliente' });
   ok(prefixo.indexOf('Plano PRO + Multilojas') >= 0 && prefixo.indexOf('Plano Plano') < 0, `"Plano" não repete (${prefixo})`);
   ok(txt({ hs_qtd_comandas: 10 }, { tipo: 'cliente' }).indexOf('Plano') < 0, 'sem plano no CRM, sem linha de plano');
+  /* 0309: o faturamento do mês, sempre com o mês escrito */
+  const comFat = txt({ hs_etapa_uso: 'Saudável', hs_plano: 'Profissional', hs_faturamento: 77851.4, hs_faturamento_ref: '2026-11-01', hs_qtd_comandas: 10, hs_ultima_comanda_em: '2026-09-27' }, { tipo: 'cliente' });
+  ok(comFat === 'ok:Cliente ativo · Saudável | -:Plano Profissional | -:Faturamento nov/26: R$ 77.851 | -:10 comandas | -:última comanda ontem', `ativo com faturamento (${comFat})`);
+  const exFat = txt({ hs_faturamento: 40123, hs_faturamento_ref: '2025-12-01' }, { tipo: 'ex' });
+  ok(exFat === 'ex:Ex-cliente | -:Último faturamento dez/25: R$ 40.123', `ex-cliente com o mês antes de sair (${exFat})`);
+  ok(txt({ hs_faturamento: 50000, hs_faturamento_ref: null }, { tipo: 'cliente' }).indexOf('Faturamento') < 0, 'sem mês, sem linha de faturamento (não chuta o mês)');
+  ok(txt({ hs_faturamento: 0, hs_faturamento_ref: '2026-11-01' }, { tipo: 'cliente' }).indexOf('Faturamento nov/26: R$ 0') >= 0, 'zero é dado: aparece');
+  const quedaFat = txt({ hs_faturamento: 65610, hs_faturamento_ref: '2026-08-01' }, { tipo: 'cliente', queda: { motivo: 'faturamento -26% no bimestre', faturamento: 65610, dono: null } });
+  ok(quedaFat.indexOf('R$ 66 mil/mês') < 0 && quedaFat.indexOf('↓ −26% no bimestre') >= 0, `queda não repete o valor (${quedaFat})`);
   /* "+55" sozinho no cadastro não é telefone (Gol Burger, 06/11/26): sem chip "+55" e sem Ligar */
   ok(temTelefone('+55') === false, '"+55" não é telefone');
   ok(temTelefone('55') === false && temTelefone('') === false && temTelefone(null) === false, 'vazio não é telefone');
