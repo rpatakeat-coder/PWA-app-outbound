@@ -43,6 +43,8 @@ export const CLIENT_LIST_COLUMNS = [
   'hs_churn_motivo_macro', 'hs_churn_motivo_micro', 'hs_churn_motivo_texto', 'hs_churn_setor',
   // 0254: o plano contratado e a assinatura do cliente (só o cartão lê; fora da carga do mapa)
   'hs_plano', 'hs_assinatura',
+  // 0309: o faturamento do mês e o mês (só o cartão lê; fora da carga do mapa)
+  'hs_faturamento', 'hs_faturamento_ref',
   'conta_alvo_place_id', 'conta_alvo_rating', 'conta_alvo_reviews',
   'conta_alvo_dismissed', 'conta_alvo_dismissed_at',
   'conta_alvo_dismissed_by', 'conta_alvo_dismissed_by_name',
@@ -77,7 +79,7 @@ const SO_DO_CARTAO_OU_SEM_USO = new Set([
   'hs_cancelamento_solicitado_em', 'hs_stage_entered_at', 'hs_last_activity_at',
   'origem_detalhe', 'entrou_em', 'motor_conferido_em',
   'hs_churn_motivo_macro', 'hs_churn_motivo_micro', 'hs_churn_motivo_texto', 'hs_churn_setor',
-  'hs_plano', 'hs_assinatura',
+  'hs_plano', 'hs_assinatura', 'hs_faturamento', 'hs_faturamento_ref',
 ]);
 export const CLIENT_MAP_COLUMNS = CLIENT_LIST_COLUMNS.split(',').filter((c) => !SO_DO_CARTAO_OU_SEM_USO.has(c)).join(',');
 

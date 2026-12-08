@@ -95,6 +95,21 @@ export function quedaCurta(q: { motivo: string; faturamento: number | null }): s
     q.faturamento ? faturamentoTexto(q.faturamento) : null].filter(Boolean).join(' · ') || 'em queda';
 }
 
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+/**
+ * 0309 (Julyan 08/12/26: "o faturamento mensal de cada cliente, sempre colocando o último mês
+ * de referência, nos clientes e ex-clientes"): "Faturamento nov/26: R$ 77.851". O mês vem do
+ * banco (hs_faturamento_ref, o mês anterior à última troca do número); sem mês, sem linha —
+ * nunca chutar o mês. Ex-cliente congela no mês antes de sair: "Último faturamento set/26" (cabe a 375 px; "(antes de sair)" cortava).
+ */
+export function faturamentoDoMes(c: Pick<Client, 'hs_faturamento' | 'hs_faturamento_ref'>, ex: boolean): string | null {
+  const v = c.hs_faturamento == null ? null : Number(c.hs_faturamento);
+  const ref = c.hs_faturamento_ref?.slice(0, 7);
+  if (v == null || !Number.isFinite(v) || !ref || !/^\d{4}-\d{2}$/.test(ref)) return null;
+  const mes = `${MESES[Number(ref.slice(5, 7)) - 1]}/${ref.slice(2, 4)}`;
+  return `${ex ? 'Último faturamento' : 'Faturamento'} ${mes}: R$ ${Math.round(v).toLocaleString('pt-BR')}`;
+}
+
 /**
  * Linha do cliente na espiada do cartão (Julyan 27/09: "cliente, ex-cliente, quantas
  * comandas e em queda"). Vem da clientes-sync (0122): hs_situacao, hs_etapa_uso,
@@ -124,6 +139,8 @@ export function sinaisDoCliente(c: Client, pino: Pino, hojeISO: string): SinalCl
   const plano = c.hs_plano?.trim() || null;
   const assinatura = c.hs_assinatura?.trim() || null;
   if (plano || assinatura) s.push({ texto: [plano ? `Plano ${plano.replace(/^plano\s+/i, '')}` : 'Plano —', assinatura].filter(Boolean).join(' · ') });
+  const fat = faturamentoDoMes(c, pino.tipo === 'ex');
+  if (fat) s.push({ texto: fat });
   if (c.hs_qtd_comandas != null) s.push({ texto: `${Number(c.hs_qtd_comandas).toLocaleString('pt-BR')} comandas` });
   const ult = dia(c.hs_ultima_comanda_em);
   if (ult) {
@@ -135,8 +152,8 @@ export function sinaisDoCliente(c: Client, pino: Pino, hojeISO: string): SinalCl
   if (pino.queda) {
     const pct = pino.queda.motivo.match(/-?\d+%/);
     // variação impossível (< −100%) vira "queda forte", como na linha da folha
-    if (pct) s.push({ texto: `↓ ${Math.abs(parseInt(pct[0], 10)) > 100 ? 'queda forte' : pct[0].replace('-', '−')} no bimestre${pino.queda.faturamento ? ` · ${faturamentoTexto(pino.queda.faturamento)}/mês` : ''}`, tom: 'aviso' });
-    else if (pino.queda.faturamento) s.push({ texto: `${faturamentoTexto(pino.queda.faturamento)}/mês` });
+    if (pct) s.push({ texto: `↓ ${Math.abs(parseInt(pct[0], 10)) > 100 ? 'queda forte' : pct[0].replace('-', '−')} no bimestre${pino.queda.faturamento && !fat ? ` · ${faturamentoTexto(pino.queda.faturamento)}/mês` : ''}`, tom: 'aviso' });
+    else if (pino.queda.faturamento && !fat) s.push({ texto: `${faturamentoTexto(pino.queda.faturamento)}/mês` });
   }
   return s;
 }
