@@ -142,7 +142,7 @@ export function LoginScreen() {
     return (
       <View style={styles.webSplit}>
         <View style={styles.webMarca}>
-          <Image source={{ uri: '/marca/takeat-logo-white.svg' }} style={styles.webLogo} />
+          <Image source={{ uri: '/marca/takeat-logo-branca.png' }} style={styles.webLogo} />
           <View style={{ gap: 12 }}>
             <Text style={styles.webKicker}>Field Sales Outbound</Text>
             <Text style={styles.webFrase}>O campo inteiro numa tela: mapa, rota, agenda e funil.</Text>
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     padding: 64,
     justifyContent: 'space-between',
   },
-  webLogo: { width: 116, height: 32, resizeMode: 'contain', alignSelf: 'flex-start' },
+  webLogo: { width: 152, height: 32, resizeMode: 'contain', alignSelf: 'flex-start' },
   webKicker: {
     fontSize: 11,
     lineHeight: 16,

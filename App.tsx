@@ -8542,7 +8542,7 @@ function MainApp() {
     { aba: 'meu', rotulo: 'Meu desempenho', Icone: IconTrendingUp, visivel: !isViewer },
     // ATALHOS PARA FORA (02/11/26, Julyan: "eles ficam me perguntando"): a TakeatOS, onde está tudo da
     // Takeat, e o HubSpot. Abrem em outra aba; o app continua aberto.
-    { aba: 'takeatos', rotulo: 'TakeatOS', Icone: IconLocation, imagem: '/marca/takeat-icon.svg', visivel: true },
+    { aba: 'takeatos', rotulo: 'TakeatOS', Icone: IconLocation, imagem: '/marca/takeat-garfo.png', visivel: true },
     { aba: 'hubspot', rotulo: 'HubSpot', Icone: IconLocation, imagem: '/marca/hubspot.svg', visivel: !isViewer },
   ];
 
@@ -8575,7 +8575,7 @@ function MainApp() {
   const sidebarWeb = (
     <View style={styles.sbContainer} {...ds({ sidebar: '1' })}>
       <View style={styles.sbTopo}>
-        <Image source={{ uri: '/marca/takeat-icon.svg' }} style={styles.sbMarcaIcone} />
+        <Image source={{ uri: '/marca/takeat-garfo.png' }} style={styles.sbMarcaIcone} />
         <View style={styles.sbTopoTexto} {...ds({ rotulo: '1' })}>
           <Text style={styles.sbMarcaTitulo} numberOfLines={1}>Field Sales</Text>
           <Text style={styles.sbMarcaSub} numberOfLines={1}>Outbound</Text>
