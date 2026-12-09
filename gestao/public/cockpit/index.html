@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@b7231207.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@78f30234.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "b7231207";
+  var VERSAO = "78f30234";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -52703,6 +52703,9 @@ GV2.render.cvPg = function () {
     if (!GV2.C27 || !GV2.C27.pode()) return '';
     tit = 'Comissão 2027 · com termômetro'; sub = 'a regra nova, oficial a partir de janeiro · a conta, o termômetro e a simulação de cada pessoa';
     corpo = GV2.pv2Seguro(GV2.C27.html, null, 'Comissão 2027');
+  } else if (k === 'risco') {
+    tit = 'Clientes em risco'; sub = 'Risco e Pré-cancelamento no pós-venda · quem ainda não fez 90 dias pesa no score';
+    corpo = GV2.pv2Seguro(GV2.RISCO.htmlTime, null, 'Clientes em risco');
   } else if (k === 'comb') {
     tit = 'Os 7 combinados'; sub = 'o time na semana · o nome abre a ficha da pessoa';
     corpo = (GV2.render.cbTime ? GV2.render.cbTime() : '') || '<p class="gv2-rxg-p t-dim">Sem visitas na semana ainda.</p>';
@@ -52732,7 +52735,7 @@ GV2.render.pessoas = function () {
 
   const mesPg = GV2.cvEstado().mes && GV2.cvEstado().mes !== GV2.cvMesAtual() ? GV2.cvEstado().mes : null;
   if (mesPg) GV2.cvLer(false);
-  const direita = '<div class="cv-cab">' + GV2.cvMenuMesHTML() + '<button type="button" class="cv-bt" data-gv2="cv:pg:comissao">Comissão</button>' + (GV2.C27 && GV2.C27.pode() ? '<button type="button" class="cv-bt" data-gv2="cv:pg:comissao27">Comissão 2027</button>' : '') + '<button type="button" class="cv-bt" data-gv2="cv:pg:mapa">Mapa de calor</button>'
+  const direita = '<div class="cv-cab">' + GV2.cvMenuMesHTML() + '<button type="button" class="cv-bt" data-gv2="cv:pg:comissao">Comissão</button>' + (GV2.C27 && GV2.C27.pode() ? '<button type="button" class="cv-bt" data-gv2="cv:pg:comissao27">Comissão 2027</button>' : '') + (GV2.RISCO && GV2.RISCO.dados() ? '<button type="button" class="cv-bt" data-gv2="cv:pg:risco">Clientes em risco' + (GV2.RISCO.contaProva() ? '<span class="cv-selo">' + GV2.RISCO.contaProva() + '</span>' : '') + '</button>' : '') + '<button type="button" class="cv-bt" data-gv2="cv:pg:mapa">Mapa de calor</button>'
     + '<button type="button" class="cv-bt" data-gv2="cv:pg:semana">Minha semana de líder' + (falta ? '<span class="cv-selo">' + falta + '</span>' : '') + '</button></div>';
   const sel = b.porId[GV2.estado.pessoa] || ps[0];
   return GV2.cabHTML('Pessoas', sub, direita)
@@ -52870,6 +52873,81 @@ GV2.cvPbConteudo = function (o) {
   });
 })();
 
+GV2.RISCO = { DIAS: 90 };
+GV2.RISCO.dados = function () { const C = typeof DATA !== 'undefined' && DATA && DATA.carteiraRisco; return C && Array.isArray(C.clientes) ? C : null; };
+GV2.RISCO.hoje = function () { const a = GV2.agoraBR ? GV2.agoraBR() : null; return a ? a.iso : new Date().toISOString().slice(0, 10); };
+GV2.RISCO.dia = function (entrou) { return Math.round((new Date(GV2.RISCO.hoje() + 'T12:00:00Z') - new Date(entrou + 'T12:00:00Z')) / 864e5); };
+GV2.RISCO.lista = function (dono) {
+  const C = GV2.RISCO.dados();
+  if (!C) return null;
+
+  const time = GV2.base && GV2.base.porId;
+  return C.clientes.filter(function (c) { return dono ? String(c.dono) === String(dono) : !!(time && time[String(c.dono)]); })
+    .map(function (c) { const d = GV2.RISCO.dia(c.entrou); return Object.assign({}, c, { d: d, prova: d < GV2.RISCO.DIAS }); })
+    .sort(function (a, b) { return (b.prova - a.prova) || (a.prova ? a.d - b.d : b.mrr - a.mrr); });
+};
+GV2.RISCO.fd = function (iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + (iso.slice(0, 4) !== GV2.RISCO.hoje().slice(0, 4) ? '/' + iso.slice(2, 4) : '') : ''; };
+GV2.RISCO.css = '<style>'
+  + '.rk{display:flex;flex-direction:column;gap:12px;font:500 13px/1.4 var(--gv2-font);color:var(--gv2-ink);}'
+  + '.rk-res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}'
+  + '.rk-res span{border:1px solid var(--gv2-line);background:var(--gv2-card);border-radius:var(--gv2-r-card);padding:10px 14px;display:flex;flex-direction:column;gap:2px;font:500 12px/1.35 var(--gv2-font);color:var(--gv2-dim);min-width:0;}'
+  + '.rk-res b{font:700 22px/1.15 var(--gv2-font);color:var(--gv2-ink);font-variant-numeric:tabular-nums;}.rk-res .is-p{border-color:var(--gv2-acao);}.rk-res .is-p b{color:var(--gv2-acao);}'
+  + '.rk-gr{display:flex;flex-direction:column;gap:6px;}.rk-gr h4{display:flex;align-items:baseline;gap:8px;margin:6px 0 0;font:700 14px/1.3 var(--gv2-font);color:var(--gv2-ink);}.rk-gr h4 small{font:500 12px/1.3 var(--gv2-font);color:var(--gv2-dim);}'
+  + '.rk-tb{overflow-x:auto;border:1px solid var(--gv2-line);border-radius:var(--gv2-r-card);background:var(--gv2-card);}'
+  + '.rk table{width:100%;min-width:600px;border-collapse:collapse;table-layout:fixed;}'
+  + '.rk col.rk-c2{width:96px;}.rk col.rk-c3{width:118px;}.rk col.rk-c4{width:196px;}.rk col.rk-c5{width:108px;}'
+  + '.rk th{font:700 11px/1.2 var(--gv2-font);letter-spacing:.06em;text-transform:uppercase;color:var(--gv2-dim);text-align:left;padding:10px 12px;border-bottom:1px solid var(--gv2-line);white-space:nowrap;}'
+  + '.rk td{padding:9px 12px;border-bottom:1px solid var(--gv2-line-soft);vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}'
+  + '.rk tbody tr:last-child td{border-bottom:0;}.rk td.n,.rk th.n{text-align:right;}'
+  + '.rk tr.is-p td:first-child{box-shadow:inset 3px 0 0 var(--gv2-acao);}'
+  + '.rk td a{color:var(--gv2-ink);font-weight:700;text-decoration:none;}.rk td a:hover{text-decoration:underline;}'
+  + '.rk-tag{display:inline-block;border-radius:var(--gv2-r-pill);padding:2px 9px;font:700 11.5px/1.4 var(--gv2-font);}.rk-tag.p{background:var(--gv2-acao-soft);color:var(--gv2-acao);}.rk-tag.v{background:var(--gv2-chip);color:var(--gv2-dim);}'
+  + '.rk-et{color:var(--gv2-dim);}.rk-et.pc{color:var(--gv2-erro);font-weight:700;}'
+  + '.rk-nota{margin:0;font:500 12px/1.5 var(--gv2-font);color:var(--gv2-dim);}'
+  + '@media (max-width:640px){.rk-res{grid-template-columns:1fr 1fr;}.rk-res span:last-child{grid-column:1/-1;}}</style>';
+GV2.RISCO.tabela = function (L) {
+  const e = GV2.e, rs = GV2.rsCheio;
+  return '<div class="rk-tb"><table><colgroup><col><col class="rk-c2"><col class="rk-c3"><col class="rk-c4"><col class="rk-c5"></colgroup>'
+    + '<thead><tr><th>Cliente</th><th>Vendido em</th><th>Dia</th><th>Etapa</th><th class="n">Mensalidade</th></tr></thead><tbody>'
+    + L.map(function (c) {
+      return '<tr class="' + (c.prova ? 'is-p' : '') + '"><td title="' + e(c.nome) + '"><a href="https://app.hubspot.com/contacts/24373118/record/0-3/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener">' + e(c.nome) + '</a></td>'
+        + '<td>' + e(GV2.RISCO.fd(c.entrou)) + '</td>'
+        + '<td>' + (c.prova ? '<span class="rk-tag p" title="Se sair antes do dia 90, conta no score da comissão">dia ' + c.d + ' de 90</span>' : '<span class="rk-tag v">dia ' + c.d + '</span>') + '</td>'
+        + '<td><span class="rk-et' + (c.etapa === 'Pré-cancelamento' ? ' pc' : '') + '">' + e(c.etapa) + (c.cancela ? ' · cancela ' + e(GV2.RISCO.fd(c.cancela)) : '') + '</span></td>'
+        + '<td class="n">' + e(c.mrr ? rs(c.mrr) : '—') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+};
+GV2.RISCO.resumo = function (L) {
+  const p = L.filter(function (c) { return c.prova; }), soma = L.reduce(function (a, c) { return a + (c.mrr || 0); }, 0);
+  return '<div class="rk-res"><span class="is-p"><b>' + p.length + '</b>antes do dia 90 · pesam no score</span><span><b>' + L.length + '</b>em risco no total</span><span><b>' + GV2.e(GV2.rsCheio(soma)) + '</b>de mensalidade em jogo</span></div>';
+};
+GV2.RISCO.nota = function () {
+  const C = GV2.RISCO.dados(), lido = C && C.lidoEm ? new Date(C.lidoEm) : null;
+  return '<p class="rk-nota">Pós-venda do HubSpot (Onboarding e Sucesso), etapas Risco e Pré-cancelamento, por quem vendeu.'
+    + ' Em vermelho, quem ainda não fez 90 dias: se sair antes do dia 90, conta no score da comissão. Uma visita de relacionamento, com check-in e ficha no app, é o jeito de segurar.'
+    + (lido && !isNaN(lido) ? ' Lido em ' + lido.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '.' : '') + '</p>';
+};
+
+GV2.RISCO.htmlDe = function (dono) {
+  const L = GV2.RISCO.lista(dono);
+  if (!L) return GV2.RISCO.css + '<div class="rk"><p class="rk-nota">O robô ainda não trouxe o pós-venda. Volte daqui a pouco.</p></div>';
+  if (!L.length) return GV2.RISCO.css + '<div class="rk"><p class="rk-nota">Nenhum cliente seu em Risco ou Pré-cancelamento no pós-venda agora.</p></div>';
+  return GV2.RISCO.css + '<div class="rk">' + GV2.RISCO.resumo(L) + GV2.RISCO.tabela(L) + GV2.RISCO.nota() + '</div>';
+};
+
+GV2.RISCO.htmlTime = function () {
+  const L = GV2.RISCO.lista(null);
+  if (!L) return GV2.RISCO.css + '<div class="rk"><p class="rk-nota">O robô ainda não trouxe o pós-venda. Volte daqui a pouco.</p></div>';
+  const por = {};
+  L.forEach(function (c) { (por[c.dono] = por[c.dono] || []).push(c); });
+  const nomeDe = function (id) { return GV2.base.porId[id].nome; };
+  const ids = Object.keys(por).sort(function (a, b) { const pa = por[a].filter(function (c) { return c.prova; }).length, pb = por[b].filter(function (c) { return c.prova; }).length; return (pb - pa) || (por[b].length - por[a].length); });
+  return GV2.RISCO.css + '<div class="rk">' + GV2.RISCO.resumo(L)
+    + ids.map(function (id) { const G = por[id], p = G.filter(function (c) { return c.prova; }).length;
+      return '<div class="rk-gr"><h4>' + GV2.e(nomeDe(id)) + '<small>' + GV2.e(GV2.pl(G.length, 'cliente', 'clientes') + (p ? ' · ' + p + ' antes do dia 90' : '')) + '</small></h4>' + GV2.RISCO.tabela(G) + '</div>'; }).join('')
+    + GV2.RISCO.nota() + '</div>';
+};
+GV2.RISCO.contaProva = function () { const L = GV2.RISCO.lista(null); return L ? L.filter(function (c) { return c.prova; }).length : 0; };
 GV2.MH = { st: {}, MESES: 6, CACHE_MS: 600000, PREMIO: 250 };
 GV2.MH.semanasDe = function (bonus, eu) {
   const M = {};
@@ -53372,6 +53450,7 @@ GV2.MC = (function () {
     const cartao = function (k, t, s2) { return '<button type="button" class="mc-cartao" data-mc="gaveta:' + k + '"><b>' + t + '</b><span>' + e(s2) + '</span></button>'; };
     return '<div class="gv2-tokens mc">' + cab + '<section class="mc-principal"><div class="mc-painel">' + painel + '</div>' + perde + '</section>'
       + '<div class="mc-cartoes">' + cartao('comissao', 'Comissão', 'quanto vale a sua próxima venda') + cartao('carreira', 'Carreira', 'os critérios para líder de praça') + cartao('bonus', 'Bônus da semana', 'a disputa, a missão e os seus pontos') + '</div>'
+      + '<section class="mc-meses"><small class="mc-rot">Meus clientes em risco</small>' + GV2.RISCO.htmlDe(MC.meuId()) + '</section>'
       + '<section class="mc-meses"><small class="mc-rot">Meses anteriores</small>' + GV2.MH.html(MC.meuId(), 'funil') + '</section></div>';
   };
 

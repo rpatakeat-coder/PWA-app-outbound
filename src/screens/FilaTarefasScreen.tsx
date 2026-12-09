@@ -36,7 +36,8 @@ import { reais } from '../../supabase/functions/_compartilhado/desenvolvimentoV2
 import { useDesenvolvimentoQuadro } from '../hooks/useDesenvolvimento';
 import { useDemosDeHoje } from '../hooks/useDemosDeHoje';
 import { etapaIdxDe } from '../utils/diaV3';
-import { ASemana, FraseDoHoje, MetaEmAcao, MeuDinheiro, MissaoESequencia } from './hoje/BlocosDoCockpit';
+import { ASemana, ClientesEmRisco, FraseDoHoje, MetaEmAcao, MeuDinheiro, MissaoESequencia } from './hoje/BlocosDoCockpit';
+import { useCarteiraRisco } from '../hooks/useCarteiraRisco';
 import * as HC from '../utils/hojeComoCockpit';
 import { usePlacarDaSemana } from '../hooks/usePlacarDaSemana';
 import { missaoDaSemana, sequencias as sequenciasDoQuadro } from '../../supabase/functions/_compartilhado/desenvolvimentoV2';
@@ -402,6 +403,8 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
   /* O HOJE DO COCKPIT NO CELULAR (24/11/26): o placar da semana (a leitura do Cockpit, guardada 2 min), as demos
      do mês (a conta de portas e demos da meta) e a chave da hora, que troca na mão como lá */
   const placarDaSemana = usePlacarDaSemana(!!ownerId && !!dia);
+  /* os meus clientes em risco no pós-venda (09/12/26): leve, só os meus, cache de 10 min */
+  const carteiraRisco = useCarteiraRisco(!!ownerId && !!dia, hoje);
   const [horaManual, setHoraManual] = useState<{ dia: string; hora: HC.Hora } | null>(null);
   // a demo FEITA hoje: o livro de pontos (pontos_eventos demo_realizada), a régua do Cockpit e da Agenda
   const nDemoHoje = useDemosDeHoje(ownerId);
@@ -1176,6 +1179,8 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
           <MissaoESequencia linhas={linhasMissao} lendo={!Q && !quadro.isError} fora={!Q && quadro.isError} aoTocar={() => aoAbrirEu?.()} />
           <ASemana S={S} lendo={placarDaSemana.placar === undefined} acumulo={E && temParados ? HC.textoDoAcumulo(E, (idx) => ETAPA_COCKPIT[idx]) : null}
             aoBonus={() => aoAbrirEu?.()} aoAcumulo={verSemPasso} aoTentar={placarDaSemana.recarregar} />
+          <ClientesEmRisco carteira={carteiraRisco.data} lendo={carteiraRisco.isLoading}
+            aoAbrir={(id) => { void Linking.openURL('https://app.hubspot.com/contacts/24373118/record/0-3/' + encodeURIComponent(id)); }} />
         </>
       );
       // o rodapé do dia (vence hoje / para fechar) vai no pé do plano

@@ -180,6 +180,57 @@ export function ASemana({ S, lendo, acumulo, aoBonus, aoAcumulo, aoTentar }: {
   );
 }
 
+// ---- Clientes em risco (09/12/26) ---------------------------------------------------------------------------
+/* Os meus clientes em Risco ou Pré-cancelamento no pós-venda. Antes do dia 90 pesam no score da comissão:
+   vêm primeiro, em vermelho. Os outros ficam recolhidos num "ver mais". O toque abre o negócio no HubSpot. */
+const fdRisco = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+export function ClientesEmRisco({ carteira, lendo, aoAbrir }: {
+  carteira: { chegou: boolean; clientes: Array<{ id: string; nome: string; entrou: string; etapa: string; mrr: number; cancela: string | null; dia: number; antesDo90: boolean }> } | null | undefined;
+  lendo: boolean; aoAbrir: (id: string) => void;
+}) {
+  const [todos, setTodos] = React.useState(false);
+  if (lendo) return <View style={st.card}><Cab titulo="Clientes em risco" /><Lendo /></View>;
+  if (!carteira) return null;
+  const L = carteira.clientes;
+  const antes = L.filter((c) => c.antesDo90);
+  const depois = L.filter((c) => !c.antesDo90);
+  if (!carteira.chegou || !L.length) return (
+    <View style={st.card}>
+      <Cab titulo="Clientes em risco" />
+      <Text style={st.leg}>{carteira.chegou ? 'Nenhum cliente seu em Risco ou Pré-cancelamento no pós-venda agora.' : 'O pós-venda ainda não chegou. Volte daqui a pouco.'}</Text>
+    </View>
+  );
+  const linha = (c: (typeof L)[number], i: number) => (
+    <Pressable key={c.id} accessibilityRole="link" accessibilityLabel={'abrir ' + c.nome + ' no HubSpot'} onPress={() => aoAbrir(c.id)}
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: c.antesDo90 ? C.act : 'transparent' }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line2 },
+        ]}>
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <Text style={st.lnT} numberOfLines={1}>{c.nome}</Text>
+        <Text style={[st.lnS, c.etapa === 'Pré-cancelamento' && { color: C.red, fontWeight: '700' }]} numberOfLines={1}>
+          {c.etapa + (c.cancela ? ' · cancela ' + fdRisco(c.cancela) : '') + ' · vendido ' + fdRisco(c.entrou)}
+        </Text>
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 2, flexShrink: 0 }}>
+        <Text style={[st.lnS, { fontWeight: '800', color: c.antesDo90 ? C.red : C.ink3 }]}>{c.antesDo90 ? `dia ${c.dia} de 90` : `dia ${c.dia}`}</Text>
+        <Text style={st.lnS}>{c.mrr ? reais(c.mrr) : '—'}</Text>
+      </View>
+    </Pressable>
+  );
+  const vistos = todos || !antes.length ? [...antes, ...depois] : antes;
+  return (
+    <View style={st.card}>
+      <Cab titulo="Clientes em risco" sub={antes.length ? `${antes.length} antes do dia 90` : `${L.length} no total`} />
+      {antes.length > 0 && <Text style={st.leg}>Saída antes do dia 90 conta no score da comissão. Uma visita de relacionamento segura o cliente.</Text>}
+      {vistos.map(linha)}
+      {antes.length > 0 && depois.length > 0 && (
+        <Pressable accessibilityRole="button" onPress={() => setTodos(!todos)} hitSlop={8}>
+          <Text style={st.link}>{todos ? 'Mostrar só os de antes do dia 90' : `Ver os ${depois.length} que já passaram do dia 90`}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 const st = StyleSheet.create({
   card: { borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, padding: 12, gap: 8 },
   cab: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 28 },

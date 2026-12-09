@@ -461,6 +461,23 @@ Deno.serve(async (req) => {
     });
   }
 
+  /* ══ CLIENTES EM RISCO NO APP (09/12/2026) ═══════════════════════════════════════
+     O Julyan: "preciso ter todos em risco e pré churn no app deles, no cockpit deles e no
+     meu". O robô grava em hubspot.carteiraRisco quem está em Risco ou Pré-cancelamento no
+     pós-venda, pela propriedade "vendedor". Cada um recebe só os dele, gestor incluído
+     (o corte é aqui, no servidor). Leve: não monta o Cockpit. */
+  if (recurso === 'carteira-risco') {
+    await lerSnapshot();
+    const hub: any = (CACHE.fontes && (CACHE.fontes as any).hubspot) || {};
+    const C: any = hub.carteiraRisco;
+    if (!C || !Array.isArray(C.clientes)) return json(200, { ok: true, chegou: false, clientes: [] });
+    /* sempre só os de quem pediu, gestor incluído: o pós-venda tem 800+ clientes em risco (Inside e quem
+       saiu); a visão do time inteiro é a gaveta da Pessoas no Cockpit */
+    if (!usuario.ownerId) return json(200, { ok: true, chegou: true, semOwner: true, clientes: [] });
+    const clientes = C.clientes.filter((c: any) => c && String(c.dono) === String(usuario.ownerId));
+    return json(200, { ok: true, chegou: true, lidoEm: C.lidoEm || null, clientes });
+  }
+
   // ---- 3. snapshot (assinatura barata antes da leitura cara, como no original) ----
   async function lerSnapshot() {
     const { data: ass } = await svc.from('cockpit_snapshot').select('chave, atualizado_em');
