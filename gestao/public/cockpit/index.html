@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@d6951ef1.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@a679cc3b.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "d6951ef1";
+  var VERSAO = "a679cc3b";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -51832,7 +51832,8 @@ GV2.cvEstado = function () {
   if (!s.cv) s.cv = { recorte: 'time', conta: 'mes', pessoa: null, praca: null, mes: null, comparar: false, menu: false };
   return s.cv;
 };
-GV2.cvMesAtual = function () { return GV2.base.agora.iso.slice(0, 7); };
+
+GV2.cvMesAtual = function () { return ((GV2.base && GV2.base.agora) || GV2.agoraBR()).iso.slice(0, 7); };
 GV2.cvMesNome = function (m) { return GV2.MESES[Number(String(m).slice(5, 7)) - 1] || ''; };
 GV2.cvMesNomeM = function (m) { const n = GV2.cvMesNome(m); return n.charAt(0).toUpperCase() + n.slice(1); };
 GV2.cvMesAnterior = function (m, n) {
