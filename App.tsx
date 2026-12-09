@@ -8575,9 +8575,9 @@ function MainApp() {
   const sidebarWeb = (
     <View style={styles.sbContainer} {...ds({ sidebar: '1' })}>
       <View style={styles.sbTopo}>
-        <Image source={{ uri: '/marca/takeat-garfo.png' }} style={styles.sbMarcaIcone} />
+        <Image source={{ uri: '/marca/takeat-garfo.png' }} style={styles.sbMarcaIcone} {...ds({ marcaicone: '1' })} />
         <View style={styles.sbTopoTexto} {...ds({ rotulo: '1' })}>
-          <Image source={{ uri: '/marca/takeat-palavra.png' }} style={styles.sbMarcaPalavra} accessibilityLabel="takeat" />
+          <Image source={{ uri: '/marca/takeat-logo.png' }} style={styles.sbMarcaLogo} accessibilityLabel="takeat" />
           <Text style={styles.sbMarcaSub} numberOfLines={1}>Field Sales · Outbound</Text>
         </View>
       </View>
@@ -13388,8 +13388,10 @@ const styles = StyleSheet.create({
   // `contain` fica junto como garantia: se a arte mudar de proporcao, ela
   // encolhe pra caber em vez de vazar ou distorcer.
   sbMarcaIcone: { width: 22, height: 28, resizeMode: 'contain' },
-  sbMarcaPalavra: { width: 62, height: 16, resizeMode: 'contain', marginBottom: 2 },
-  sbTopoTexto: { minWidth: 0 },
+  // Aberta (hover), a barra mostra a logo oficial inteira no lugar do garfo, alinhada onde ele estava:
+  // o garfo some pelo CSS ([data-marcaicone] em public/index.html). 1000x210 -> 105x22.
+  sbMarcaLogo: { width: 105, height: 22, resizeMode: 'contain', marginBottom: 3 },
+  sbTopoTexto: { position: 'absolute', left: 20, top: 0, bottom: 0, justifyContent: 'center', minWidth: 0 },
   sbMarcaTitulo: { fontSize: 14, lineHeight: 20, letterSpacing: 0.1, fontWeight: '700', color: 'var(--text)' },
   sbMarcaSub: { fontSize: 11, lineHeight: 16, letterSpacing: 0.5, fontWeight: '500', color: 'var(--text-faint)' },
   sbItens: { flex: 1, paddingVertical: 12, paddingHorizontal: 8, gap: 2 },

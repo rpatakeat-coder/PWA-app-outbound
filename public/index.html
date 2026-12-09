@@ -461,6 +461,9 @@
         opacity: 0;
         transition: opacity 0.16s;
       }
+      [data-sidebar] [data-marcaicone] {
+        transition: opacity 0.16s;
+      }
       [data-badge-nav] {
         left: 34px;
         transition: left 0.16s;
@@ -473,6 +476,10 @@
         }
         [data-sidebar]:hover [data-rotulo] {
           opacity: 1;
+        }
+        /* aberta: a logo inteira entra no lugar do garfo (09/12/26) */
+        [data-sidebar]:hover [data-marcaicone] {
+          opacity: 0;
         }
         [data-sidebar]:hover [data-badge-nav] {
           left: 176px;
