@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@681a86f4.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@c2f38234.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "681a86f4";
+  var VERSAO = "c2f38234";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -16050,7 +16050,7 @@ function prcCartaoHTML() {
   const nParcelas = Number(per.parcelas || 1);
   return `
     <div style="padding:16px 18px 10px;text-align:center;">
-      <img src="/gestao/cockpit/assets/logo-takeat.png" alt="Takeat" width="103" height="30" style="height:30px;width:auto;">
+      <img src="/gestao/cockpit/assets/logo-takeat.png" alt="Takeat" width="143" height="30" style="height:30px;width:auto;">
       <span style="display:block;font:900 8.5px 'Archivo',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9AA3B2;margin-top:4px;">${esc(String(tipo.nome))} · ${esc(String(per.nome))}${per.desconto ? ' (−' + per.desconto + '%)' : ''}</span>
       <b style="display:block;font:900 21px 'Archivo',sans-serif;color:#FDFEFF;letter-spacing:-.01em;margin-top:1px;">${esc(plano.nome)}</b>
       <span style="display:block;font:700 9.5px 'Manrope',sans-serif;color:#9AA3B2;margin-top:2px;">para ${esc(cliente)}${executivo ? ' · preparada por ' + esc(executivo) : ''}</span>
