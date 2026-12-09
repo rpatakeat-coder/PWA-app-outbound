@@ -8577,8 +8577,8 @@ function MainApp() {
       <View style={styles.sbTopo}>
         <Image source={{ uri: '/marca/takeat-garfo.png' }} style={styles.sbMarcaIcone} />
         <View style={styles.sbTopoTexto} {...ds({ rotulo: '1' })}>
-          <Text style={styles.sbMarcaTitulo} numberOfLines={1}>Field Sales</Text>
-          <Text style={styles.sbMarcaSub} numberOfLines={1}>Outbound</Text>
+          <Image source={{ uri: '/marca/takeat-palavra.png' }} style={styles.sbMarcaPalavra} accessibilityLabel="takeat" />
+          <Text style={styles.sbMarcaSub} numberOfLines={1}>Field Sales · Outbound</Text>
         </View>
       </View>
       {/* 03/12/26 (auditoria visual): com a janela baixa os itens invadiam o rodapé (TakeatOS por cima de
@@ -13388,6 +13388,7 @@ const styles = StyleSheet.create({
   // `contain` fica junto como garantia: se a arte mudar de proporcao, ela
   // encolhe pra caber em vez de vazar ou distorcer.
   sbMarcaIcone: { width: 22, height: 28, resizeMode: 'contain' },
+  sbMarcaPalavra: { width: 62, height: 16, resizeMode: 'contain', marginBottom: 2 },
   sbTopoTexto: { minWidth: 0 },
   sbMarcaTitulo: { fontSize: 14, lineHeight: 20, letterSpacing: 0.1, fontWeight: '700', color: 'var(--text)' },
   sbMarcaSub: { fontSize: 11, lineHeight: 16, letterSpacing: 0.5, fontWeight: '500', color: 'var(--text-faint)' },
