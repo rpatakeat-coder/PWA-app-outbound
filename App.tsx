@@ -13390,8 +13390,9 @@ const styles = StyleSheet.create({
   sbMarcaIcone: { width: 22, height: 28, resizeMode: 'contain' },
   // Aberta (hover), a barra mostra a logo oficial inteira no lugar do garfo, alinhada onde ele estava:
   // o garfo some pelo CSS ([data-marcaicone] em public/index.html). 1000x210 -> 105x22.
-  sbMarcaLogo: { width: 105, height: 22, resizeMode: 'contain', marginBottom: 3 },
-  sbTopoTexto: { position: 'absolute', left: 20, top: 0, bottom: 0, justifyContent: 'center', minWidth: 0 },
+  sbMarcaLogo: { width: 114, height: 24, resizeMode: 'contain', marginBottom: 4 },
+  // centralizada na barra aberta (240 px), como no Cockpit
+  sbTopoTexto: { position: 'absolute', left: 0, width: 240, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center' },
   sbMarcaTitulo: { fontSize: 14, lineHeight: 20, letterSpacing: 0.1, fontWeight: '700', color: 'var(--text)' },
   sbMarcaSub: { fontSize: 11, lineHeight: 16, letterSpacing: 0.5, fontWeight: '500', color: 'var(--text-faint)' },
   sbItens: { flex: 1, paddingVertical: 12, paddingHorizontal: 8, gap: 2 },
