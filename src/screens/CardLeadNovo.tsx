@@ -31,6 +31,7 @@ import type { OndeEsta } from '../utils/planoDoPino';
 export { distanciaTexto };
 import { openWhatsapp, toWhatsappNumber } from '../utils/whatsapp';
 import { gravadoAgora } from '../utils/gravadoAgora';
+import { useCarteiraRisco } from '../hooks/useCarteiraRisco';
 
 export type AcoesCardNovo = {
   onMarkVisited?: () => void;
@@ -488,7 +489,13 @@ const TOM_CLIENTE = {
 } as const;
 function LinhaCliente({ d }: { d: DadosCardNovo }) {
   const hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
-  const sinais = sinaisDoCliente(d.client, d.pino, hoje);
+  const base = sinaisDoCliente(d.client, d.pino, hoje);
+  /* RISCO NA FICHA (10/12/26, Julyan: "na ficha também tem algo falando? nada chamativo, o foco é rua"): um selo
+     a mais na fileira do cliente, só para o dono; a mesma lista da aba Hoje (cache de 10 min, sem chamada nova) */
+  const ehMeuCliente = d.pino.dono === 'meu' && !!d.client.id_hubspot && d.pino.tipo === 'cliente';
+  const risco = useCarteiraRisco(ehMeuCliente, hoje);
+  const r = ehMeuCliente ? risco.data?.clientes.find((x) => x.id === String(d.client.id_hubspot)) : undefined;
+  const sinais = r ? [...base, { texto: `${r.etapa === 'Pré-cancelamento' ? 'Pré-cancelamento' : 'Em risco'} · dia ${r.dia}${r.antesDo90 ? ', conta no score' : ''}`, tom: 'aviso' as const }] : base;
   if (!sinais.length) return null;
   return (
     <View style={s.fatos}>
