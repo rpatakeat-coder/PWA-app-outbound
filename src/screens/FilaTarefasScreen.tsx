@@ -56,6 +56,7 @@ import {
   type BotaoDoCartao, type DadosCartaoTarefa, type DiaDaFileira,
 } from './tarefas/PecasDaTarefa';
 import { Aviso } from './agenda/PecasDaAgenda';
+import { ForaDaRuaSheet } from './ForaDaRuaSheet';
 import { estadoDosAvisos, ligarPush, type EstadoDoPush, type PedidoDaFila } from '../utils/pushDaFila';
 import { janelaAtual, janelasDoDia } from '../utils/horaDasLigacoes';
 import { porNoDia } from '../utils/paradaDoDia';
@@ -389,6 +390,8 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
   const [registroInicial, setRegistroInicial] = useState<Record<string, ComoFoiFila>>({});
   const [ajudas, setAjudas] = useState<Record<string, boolean>>({});
   const [recAberto, setRecAberto] = useState<string | null>(null);
+  /* fora da rua (10/12/26): reunião online, indicação, WhatsApp. Link miúdo no pé, nunca o foco */
+  const [foraDaRua, setForaDaRua] = useState(false);
   const [planoTodas, setPlanoTodas] = useState(false);
   const [spTodos, setSpTodos] = useState(false);
   /* "✓ Desfazer 5s" NA LINHA: a ação feita fica 5 s na linha com o Desfazer (o mesmo do toast) e só
@@ -1249,6 +1252,12 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
               <Text style={[s.ajudaMiuda, { fontWeight: '700' }]}>Como as tarefas funcionam ›</Text>
             </Pressable>
           )}
+          {/* FORA DA RUA (Julyan, 10/12/26): "nunca sendo o foco.. eles não podem perder a rua, mas tem que ter
+              essa contagem também". Por isso fica aqui embaixo, miúdo, e não perto do Cheguei. */}
+          <Pressable accessibilityRole="button" onPress={() => setForaDaRua(true)} style={{ minHeight: 40, justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={s.ajudaMiuda}>Fez algo fora da rua? Reunião online, indicação, WhatsApp ›</Text>
+          </Pressable>
+          {foraDaRua && <ForaDaRuaSheet aoFechar={() => setForaDaRua(false)} />}
         </View>
       </View>
     );
