@@ -495,7 +495,8 @@ function LinhaCliente({ d }: { d: DadosCardNovo }) {
   const ehMeuCliente = d.pino.dono === 'meu' && !!d.client.id_hubspot && d.pino.tipo === 'cliente';
   const risco = useCarteiraRisco(ehMeuCliente, hoje);
   const r = ehMeuCliente ? risco.data?.clientes.find((x) => x.id === String(d.client.id_hubspot)) : undefined;
-  const sinais = r ? [...base, { texto: `${r.etapa === 'Pré-cancelamento' ? 'Pré-cancelamento' : 'Em risco'} · dia ${r.dia}${r.antesDo90 ? ', conta no score' : ''}`, tom: 'aviso' as const }] : base;
+  const semRiscoVelho = r ? base.filter((x) => !/^Em risco/.test(x.texto)) : base;
+  const sinais = r ? [...semRiscoVelho, { texto: `${r.etapa === 'Pré-cancelamento' ? 'Pré-cancelamento' : 'Em risco'} · dia ${r.dia}${r.antesDo90 ? ', conta no score' : ''}`, tom: 'aviso' as const }] : base;
   if (!sinais.length) return null;
   return (
     <View style={s.fatos}>
@@ -509,6 +510,28 @@ function LinhaCliente({ d }: { d: DadosCardNovo }) {
       })}
     </View>
   );
+}
+
+/* ÚLTIMO CHECK DO PLANO (10/12/26, Julyan: "na ficha algo que dê o check-in, que fez a reunião online, algo
+   pequeno"): uma linha discreta com o último desfecho deste lugar no plano. Só o que o RLS deixa ver (o dono e o
+   gestor); uma leitura pelo índice de client_id, guardada 5 min. Sem desfecho, não mostra nada. */
+const DESFECHO: Record<string, string> = { feito_online: 'Reunião online', nao_aconteceu: 'Online não aconteceu', resolvido: 'Resolveu sem ir', fechado: 'Não vai: fechado', sem_tempo: 'Não vai: sem tempo', nao_vale: 'Não vai: não vale', perdido: 'Não vai: perdido', descartada: 'Descartada' };
+function UltimoCheck({ clientId }: { clientId: string | null | undefined }) {
+  const q = useQuery({
+    queryKey: ['ultimo_check', clientId], enabled: !!clientId, staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data } = await supabase.from('field_route_stops').select('status, motivo_remocao, created_at, updated_at, mandatory_reason, field_routes!inner(route_date)')
+        .eq('client_id', String(clientId)).in('status', ['done', 'removed']).order('updated_at', { ascending: false }).limit(8);
+      const l = ((data ?? []) as Array<{ status: string; motivo_remocao: string | null; created_at: string; updated_at: string; mandatory_reason: string | null; field_routes: { route_date: string } | { route_date: string }[] }>)
+        .find((x) => (x.status === 'done' && !(x.mandatory_reason == null && x.created_at === x.updated_at)) || (x.status === 'removed' && !!x.motivo_remocao && !!DESFECHO[x.motivo_remocao]));
+      if (!l) return null;
+      const rr = Array.isArray(l.field_routes) ? l.field_routes[0] : l.field_routes;
+      const dia = String(rr?.route_date ?? l.updated_at).slice(0, 10);
+      return { texto: l.status === 'done' ? 'Visita com check-in' : DESFECHO[l.motivo_remocao!], dia: `${dia.slice(8, 10)}/${dia.slice(5, 7)}` };
+    },
+  });
+  if (!q.data) return null;
+  return <Text style={s.ultimoCheck} numberOfLines={1}>{`✓ Último check: ${q.data.texto} · ${q.data.dia}`}</Text>;
 }
 
 function assumir(d: DadosCardNovo, a: AcoesCardNovo) {
@@ -826,7 +849,7 @@ export function PeekCardNovo({ d, a }: { d: DadosCardNovo; a: AcoesCardNovo }) {
         <Cabecalho d={d} a={a} compacto />
         <BlocosDaRua d={d} />
         <ArmaDoCartao d={d} a={a} compacto />
-        <LinhaCliente d={d} />
+        <LinhaCliente d={d} /><UltimoCheck clientId={d.client.id} />
         <BotoesDaRua d={d} a={a} />
         <ContatoDaRua d={d} a={a} />
       </View>
@@ -836,7 +859,7 @@ export function PeekCardNovo({ d, a }: { d: DadosCardNovo; a: AcoesCardNovo }) {
     <View style={s.peek}>
       <Cabecalho d={d} a={a} compacto />
       <ArmaDoCartao d={d} a={a} compacto />
-      <LinhaCliente d={d} />
+      <LinhaCliente d={d} /><UltimoCheck clientId={d.client.id} />
       <AcaoPrincipal d={d} a={a} />
       <GradeEspiada d={d} a={a} />
     </View>
@@ -861,7 +884,7 @@ export function TopoCardNovo({ d, a }: { d: DadosCardNovo; a: AcoesCardNovo }) {
       <Cabecalho d={d} a={a} compacto={false} />
       <ArmaDoCartao d={d} a={a} compacto={false} />
       <LinhasDaFamilia d={d} a={a} />
-      <LinhaCliente d={d} />
+      <LinhaCliente d={d} /><UltimoCheck clientId={d.client.id} />
       {/* Motor (prompt §7.4): a conta-alvo sumiu do Google ou está fechada. Descartar
           tira da rota antes de alguém perder a viagem até uma porta fechada. */}
       {(d.client.motor_status === 'sumiu_google' || d.client.motor_status === 'fechado_temporario' || d.client.motor_status === 'cnpj_baixado') && (
@@ -960,6 +983,7 @@ const s = StyleSheet.create({
   fatos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   fato: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: 'var(--surface-2)' },
   fatoTexto: { fontSize: 12, fontWeight: '700', color: 'var(--text)' },
+  ultimoCheck: { fontSize: 12, color: 'var(--text-muted)', marginTop: 2 },
   fatoAviso: { backgroundColor: 'var(--tint-amber)' },
   fatoAvisoTexto: { color: 'var(--tint-amber-text)' },
   cheguei: { minHeight: 56, borderRadius: 16, backgroundColor: 'var(--vermelho-acao)', alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
