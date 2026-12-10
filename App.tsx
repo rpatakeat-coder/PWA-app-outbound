@@ -9258,7 +9258,8 @@ function MainApp() {
           slaDays={routeSlaDays}
           aoIrPorta={(id) => { setTab('map'); void openClientById(id); }}
           aoChecarPorta={isViewer || isMonitoringRoute ? undefined : (id) => {
-            const parada = routeStops.find((s) => s.client_id === id && s.status === 'planned');
+            /* a mesma lista de onde sai o plano do Hoje (opsDeHojeV3): logo depois da meia-noite a rota da tela ainda é a de ontem */
+            const parada = opsDeHojeV3.stops.find((s) => s.client_id === id && s.status === 'planned');
             if (!parada?.client) { Toast.mostrar('Essa porta não está mais em aberto no plano de hoje.', 'fila'); return; }
             setChecando({ stopId: parada.id, client: parada.client as Client });
           }}

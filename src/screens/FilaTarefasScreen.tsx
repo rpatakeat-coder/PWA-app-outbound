@@ -1211,6 +1211,17 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
               ? { titulo: 'Sem plano para hoje', texto: dia?.sugestao ?? 'Monte o dia com as portas perto de você.', botao: aoMontarDia ? 'Montar o dia ›' : null, aoMontar: () => aoMontarDia?.() }
               : null}
           pe={rodapeDoDia} />
+        {/* FORA DA RUA À VISTA (Julyan, 10/12/26): no pé da página ninguém achava ("é melhor colocar isso em hoje? ...
+            no app está aonde?"). Fica logo abaixo do plano, onde ele olha o dia; contornado e cinza, nunca vermelho,
+            porque a rua continua sendo o foco ("eles não podem perder a rua, mas tem que ter essa contagem"). */}
+        <Pressable accessibilityRole="button" accessibilityLabel="Registrar algo que fez fora da rua: reunião online, ligação, WhatsApp ou indicação"
+          onPress={() => setForaDaRua(true)} style={s.botaoForaDaRua}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.botaoForaDaRuaT} numberOfLines={1}>Fez algo fora da rua?</Text>
+            <Text style={s.ajudaMiuda} numberOfLines={1}>Reunião online, ligação, WhatsApp, indicação</Text>
+          </View>
+          <Text style={s.botaoForaDaRuaT}>Registrar ›</Text>
+        </Pressable>
         {proxima}
         <View style={{ gap: 14, marginTop: 6 }}>
           <GrupoDoHoje id="g-atr" titulo="Atrasados" n={atrasadosRecentes.length} alerta regra={regraAtr} ajudaAberta={!!ajudas.atr} aoAjuda={alternarAjuda('atr')}
@@ -1255,11 +1266,6 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
               <Text style={[s.ajudaMiuda, { fontWeight: '700' }]}>Como as tarefas funcionam ›</Text>
             </Pressable>
           )}
-          {/* FORA DA RUA (Julyan, 10/12/26): "nunca sendo o foco.. eles não podem perder a rua, mas tem que ter
-              essa contagem também". Por isso fica aqui embaixo, miúdo, e não perto do Cheguei. */}
-          <Pressable accessibilityRole="button" onPress={() => setForaDaRua(true)} style={{ minHeight: 40, justifyContent: 'center', alignItems: 'center' }}>
-            <Text style={s.ajudaMiuda}>Fez algo fora da rua? Reunião online, indicação, WhatsApp ›</Text>
-          </Pressable>
           {foraDaRua && <ForaDaRuaSheet aoFechar={() => setForaDaRua(false)} />}
         </View>
       </View>
@@ -1440,6 +1446,8 @@ const s = StyleSheet.create({
   topoSub: { fontSize: 12, color: 'var(--text-muted)' },
   topoPlacar: { fontSize: 16, fontWeight: '700', color: 'var(--text)', flexShrink: 1 },
   topoSubPulso: { color: 'var(--vermelho-acao)', transform: [{ scale: 1.08 }] },
+  botaoForaDaRua: { minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: 'var(--border)', backgroundColor: 'var(--surface)', paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  botaoForaDaRuaT: { fontSize: 14, fontWeight: '600', color: 'var(--text)' },
   botaoFoco: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: 'var(--border)', justifyContent: 'center' },
   botaoFocoTexto: { fontSize: 14, fontWeight: '600', color: 'var(--text)' },
   topoB: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 22 },

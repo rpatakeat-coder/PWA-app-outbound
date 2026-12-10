@@ -6,7 +6,7 @@
 // Por isso a porta é um link miúdo no pé da aba Hoje, e não um botão perto do Cheguei. Não conta visita
 // nem mexe em placar, meta ou bônus: vai para atividades_fora_da_rua (0311), e o gestor vê a contagem na
 // página da pessoa no Cockpit. Grava pela registrar_fora_da_rua; o acao_id impede registro em dobro.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { KeyboardAvoidingView } from '../components/KeyboardAvoidingView';
 import { Toast } from '../components/Toast';
@@ -41,18 +41,23 @@ export function ForaDaRuaSheet({ aoFechar }: { aoFechar: () => void }) {
   const [nota, setNota] = useState('');
   const pronto = !!tipo && restaurante.trim().length >= 2;
 
+  /* fecha só depois de gravar: antes fechava na hora e, se as tentativas falhassem, o que ele escreveu se perdia */
+  const [gravando, setGravando] = useState(false);
+  const travado = useRef(false);
+  const acaoId = useRef(novoAcaoId());
   const salvar = () => {
-    if (!tipo || !pronto) return;
+    if (!tipo || !pronto || travado.current) return;
+    travado.current = true;
+    setGravando(true);
     const nome = restaurante.trim();
     const rotulo = TIPOS_FORA_DA_RUA.find((t) => t.valor === tipo)?.rotulo ?? '';
-    aoFechar();
     void gravar({
       p_tipo: tipo, p_restaurante: nome, p_client_id: null,
       p_telefone: tipo === 'indicacao' ? telefone.replace(/\D/g, '') || null : null,
-      p_nota: nota.trim() || null, p_acao_id: novoAcaoId(),
+      p_nota: nota.trim() || null, p_acao_id: acaoId.current,
     }).then(
-      () => Toast.mostrar(`${rotulo} registrada · ${nome}`, 'ok'),
-      (e) => Toast.mostrar(`Não gravei: ${(e as Error).message}. Tente de novo.`, 'erro'),
+      () => { aoFechar(); Toast.mostrar(`${rotulo} registrada · ${nome}`, 'ok'); },
+      (e) => { travado.current = false; setGravando(false); Toast.mostrar(`Não gravei: ${(e as Error).message}. O que você escreveu continua aqui.`, 'erro'); },
     );
   };
 
@@ -94,9 +99,9 @@ export function ForaDaRuaSheet({ aoFechar }: { aoFechar: () => void }) {
                 <Text style={[e.rotulo, { marginTop: 12 }]}>Como foi <Text style={e.opcional}>  opcional</Text></Text>
                 <TextInput style={[e.campo, { minHeight: 64, textAlignVertical: 'top' }]} placeholder="Uma linha basta"
                   placeholderTextColor="var(--text-subtle)" value={nota} onChangeText={setNota} multiline maxLength={500} />
-                <TouchableOpacity onPress={salvar} disabled={!pronto} accessibilityRole="button"
-                  style={[e.salvar, { minHeight: layout.alvo }, !pronto && { opacity: 0.4 }]}>
-                  <Text style={e.salvarTexto}>Registrar</Text>
+                <TouchableOpacity onPress={salvar} disabled={!pronto || gravando} accessibilityRole="button"
+                  style={[e.salvar, { minHeight: layout.alvo }, (!pronto || gravando) && { opacity: 0.4 }]}>
+                  <Text style={e.salvarTexto}>{gravando ? 'Gravando…' : 'Registrar'}</Text>
                 </TouchableOpacity>
               </View>
             ) : null}

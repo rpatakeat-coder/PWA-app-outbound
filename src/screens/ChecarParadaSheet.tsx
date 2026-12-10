@@ -9,7 +9,7 @@
 //   · Resolvi sem ir  → a nota vai ao negócio (client_notes → HubSpot) e a parada sai do plano pela
 //                       desfecho_da_parada (0312), contando em "fora da rua". Não conta visita.
 //   · Não vou fazer   → o motivo de sempre (pedirMotivoDeTirar), pelo caminho de tirar do plano.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { KeyboardAvoidingView } from '../components/KeyboardAvoidingView';
@@ -36,15 +36,20 @@ export function ChecarParadaSheet({ stopId, clientId, nome, aoIrLa, aoNaoVou, ao
   const [semIr, setSemIr] = useState(false);
   const [nota, setNota] = useState('');
   const [gravando, setGravando] = useState(false);
+  /* a trava do toque duplo é um ref: dois toques no mesmo instante passavam pelo estado e mandavam a nota duas vezes */
+  const travado = useRef(false);
   const pronta = nota.trim().length >= 3;
 
   const resolver = async () => {
-    if (!pronta || gravando) return;
+    if (!pronta || travado.current) return;
+    travado.current = true;
     setGravando(true);
     const texto = nota.trim();
     const { data, error } = await supabase.rpc('desfecho_da_parada' as never, { p_stop: stopId, p_desfecho: 'resolvido', p_nota: texto } as never);
     const erro = error?.message ?? (data as { erro?: string } | null)?.erro ?? null;
-    if (erro) { setGravando(false); Toast.mostrar(`Não gravei: ${erro}`, 'erro'); return; }
+    if (erro) { travado.current = false; setGravando(false); Toast.mostrar(`Não gravei: ${erro}`, 'erro'); return; }
+    /* já tinha desfecho (outro aparelho, outro toque): sai do plano sem mandar a nota de novo */
+    if ((data as { ja?: boolean } | null)?.ja) { aoFechar(); void queryClient.invalidateQueries({ queryKey: ['field_route_stops'] }); return; }
     aoFechar();
     Toast.mostrar(`${nome}: resolvido sem visita, saiu do plano`, 'ok');
     void queryClient.invalidateQueries({ queryKey: ['field_route_stops'] });
