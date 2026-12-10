@@ -186,6 +186,7 @@ import { buscarLeadsParecidos } from './src/utils/buscarLeadsParecidos';
 import { fraseDoAviso, type Parecido } from './src/utils/leadDuplicado';
 import { DesfechoVisitaSheet } from './src/screens/DesfechoVisitaSheet';
 import { RelacionamentoSheet } from './src/screens/RelacionamentoSheet';
+import { ChecarParadaSheet } from './src/screens/ChecarParadaSheet';
 import { ComunicadoSheet } from './src/screens/ComunicadoSheet';
 import { EditLocationModal } from './src/screens/EditLocationModal';
 import { useComunicadosNaoLidos } from './src/hooks/useComunicados';
@@ -5438,6 +5439,8 @@ function MainApp() {
   /* A VISITA DE RELACIONAMENTO (06/11/26): depois do Cheguei num cliente ativo, a folha com o plano,
      as comandas e "Pediu indicação?" (RelacionamentoSheet). O check-in já gravou; pular não desfaz. */
   const [relacionamentoPendente, setRelacionamentoPendente] = useState<{ client: Client; acaoId: string | null } | null>(null);
+  /* O CHECK DO PLANO (10/12/26): a porta do plano de hoje cujo desfecho está sendo dado */
+  const [checando, setChecando] = useState<{ stopId: string; client: Client } | null>(null);
 
   /** "O time na rua · hoje": a folha do gestor, aberta por uma linha do menu do perfil. */
   const [timeNaRua, setTimeNaRua] = useState(false);
@@ -9254,6 +9257,11 @@ function MainApp() {
           dia={ehRepV3 ? diaDoHoje : null}
           slaDays={routeSlaDays}
           aoIrPorta={(id) => { setTab('map'); void openClientById(id); }}
+          aoChecarPorta={isViewer || isMonitoringRoute ? undefined : (id) => {
+            const parada = routeStops.find((s) => s.client_id === id && s.status === 'planned');
+            if (!parada?.client) { Toast.mostrar('Essa porta não está mais em aberto no plano de hoje.', 'fila'); return; }
+            setChecando({ stopId: parada.id, client: parada.client as Client });
+          }}
           aoMontarDia={isViewer ? undefined : () => { setTab('map'); void montarDiaComMicrorrotas(); }}
           aoComoFunciona={() => setIsTaskRulesOpen(true)}
           aoAbrirEu={() => irParaEu('pilula')}
@@ -10791,6 +10799,16 @@ function MainApp() {
         <React.Suspense fallback={null}>
           <MeuFunilCelular visivel={funilAberto} aoFechar={() => setFunilAberto(false)} aoAbrirLead={(id) => { setTab('map'); void openClientById(id); }} />
         </React.Suspense>
+      )}
+      {checando && (
+        <ChecarParadaSheet
+          stopId={checando.stopId}
+          clientId={checando.client.id}
+          nome={getClientPrimaryName(checando.client)}
+          aoIrLa={() => { setTab('map'); void openClientById(checando.client.id); }}
+          aoNaoVou={() => tirarDoRoteiro(checando.client)}
+          aoFechar={() => setChecando(null)}
+        />
       )}
       {relacionamentoPendente && (
         <RelacionamentoSheet

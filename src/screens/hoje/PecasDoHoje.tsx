@@ -75,9 +75,11 @@ export function PlacarDoDia({ portas, meta, demo, selos, aoSelo }: {
 
 // ---- o plano do dia (3 portas + "ver as N") ------------------------------------------------------
 export type PortaDoPlano = { id: string; hora: string | null; nome: string; tipo: string; quente: boolean; recem: boolean; feita: boolean; /** visitada sem prova (fora do raio, sem foto): não é pendente nem conta */ semProva?: boolean; /** por que a visita não contou, em frase de gente */ porque?: string | null };
-export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotuloMais, aoIr, aoAbrir, vazio, pe }: {
+export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotuloMais, aoIr, aoAbrir, aoChecar, vazio, pe }: {
   titulo: string; portas: PortaDoPlano[]; verTodas: boolean; aoAlternar: () => void; temMais: boolean; rotuloMais: string;
   aoIr: (p: PortaDoPlano) => void;
+  /** O CHECK DO PLANO (10/12/26): o círculo abre "Como ficou?" (Fui lá · Resolvi sem ir · Não vou fazer) */
+  aoChecar?: (p: PortaDoPlano) => void;
   /** Tocar no nome abre a ficha do lead (06/11/26: só o "Ir" respondia, e a visita feita não abria nada). */
   aoAbrir?: (p: PortaDoPlano) => void;
   vazio: { titulo: string; texto: string; botao: string | null; aoMontar: () => void } | null;
@@ -106,6 +108,13 @@ export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotu
         const prim = p === primeira;
         return (
           <View key={p.id + i} style={[st.porta, i > 0 && { borderTopWidth: 1, borderTopColor: C.line2 }]}>
+            {!!aoChecar && !p.feita && !p.semProva && (
+              <Pressable accessibilityRole="button" accessibilityLabel={`${p.nome}: dar o desfecho`} onPress={() => aoChecar(p)} hitSlop={8}
+                style={st.checar}>
+                <View style={st.checarO} />
+              </Pressable>
+            )}
+            {!!aoChecar && p.feita && <View style={st.checar}><View style={[st.checarO, st.checarFeito]}><Text style={st.checarV}>✓</Text></View></View>}
             <Pressable accessibilityRole="button" disabled={!aoAbrir} onPress={aoAbrir ? () => aoAbrir(p) : undefined}
               accessibilityLabel={aoAbrir ? `${p.nome}: abrir a ficha` : p.nome}
               style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -284,6 +293,10 @@ const st = StyleSheet.create({
   portaHora: { width: 42, fontSize: 13, fontWeight: '800', color: C.ink2 },
   portaNome: { fontSize: 14.5, fontWeight: '800', color: C.ink },
   portaSub: { fontSize: 12, color: C.ink3 },
+  checar: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', marginLeft: -4 },
+  checarO: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: C.ink3, alignItems: 'center', justifyContent: 'center' },
+  checarFeito: { backgroundColor: C.grn, borderColor: C.grn },
+  checarV: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', lineHeight: 15 },
   ir: { height: 36, minWidth: 52, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.sub, alignItems: 'center', justifyContent: 'center' },
   irT: { fontSize: 14, fontWeight: '800', color: C.ink },
   vazioT: { fontSize: 15, fontWeight: '800', color: C.ink },

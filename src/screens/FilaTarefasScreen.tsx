@@ -346,6 +346,8 @@ type Props = {
   dia?: DiaDoHoje | null;
   /** "Ir": o Mapa já na porta. */
   aoIrPorta?: (clientId: string) => void;
+  /** O check do plano (10/12/26): o círculo da porta abre "Como ficou?". */
+  aoChecarPorta?: (clientId: string) => void;
   /** "Montar o dia ›" sem plano. */
   aoMontarDia?: () => void;
   /** Os selos do placar abrem a aba Eu. */
@@ -365,7 +367,7 @@ export type DiaDoHoje = {
   sugestao: string | null;
 };
 
-export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVisita, aoEditarTelefone, aoMarcarProximoPasso, sellerId, pedido, aoVoltarAgenda, aoAbrirAgendaNoDia, dia, aoIrPorta, aoMontarDia, aoAbrirEu, aoComoFunciona, slaDays }: Props) {
+export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVisita, aoEditarTelefone, aoMarcarProximoPasso, sellerId, pedido, aoVoltarAgenda, aoAbrirAgendaNoDia, dia, aoIrPorta, aoChecarPorta, aoMontarDia, aoAbrirEu, aoComoFunciona, slaDays }: Props) {
   const layout = useLayout();
   const queryClient = useQueryClient();
   const q = useFila();
@@ -1202,6 +1204,7 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
           temMais={!!portasPlano && (portasPlano.length > listaPlano.length || planoTodas)} rotuloMais={`ver as ${portasPlano?.length ?? 0} ›`}
           aoIr={(p) => aoIrPorta?.(p.id)}
           aoAbrir={aoIrPorta ? (p) => aoIrPorta(p.id) : undefined}
+          aoChecar={aoChecarPorta ? (p) => aoChecarPorta(p.id) : undefined}
           vazio={portasPlano == null
             ? { titulo: 'O plano de hoje não respondeu', texto: 'Abra o Mapa para ver as paradas.', botao: null, aoMontar: () => undefined }
             : !portasPlano.length
