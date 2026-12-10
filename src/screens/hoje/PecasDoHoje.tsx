@@ -234,8 +234,11 @@ export function GrupoDoHoje({ id, titulo, n, alerta, regra, ajudaAberta, aoAjuda
 
 // ---- a linha fechada (46+) e aberta -------------------------------------------------------------------
 export type AcaoDaLinha = { rotulo: string; onPress: () => void };
-export function LinhaDoHoje({ id, primeira, destaque = false, nome, sub, quente, verbo, aoVerbo, aberta, aoAbrir, combinado, acoes, saindo, children }: {
+export function LinhaDoHoje({ id, primeira, destaque = false, nome, sub, quente, verbo, aoVerbo, aoCheck, aberta, aoAbrir, combinado, acoes, saindo, children }: {
   id: string; primeira: boolean; destaque?: boolean; nome: string; sub: string; quente: boolean; verbo: string; aoVerbo: () => void;
+  /** CHECK DIRETO (10/12/26, Julyan: "tem que dar o check na tarefa, clicando no lead e etc… o executivo precisa de
+   *  velocidade"): já falou por fora (celular, WhatsApp do aparelho)? O ✓ abre o Como foi na hora, sem discar. */
+  aoCheck?: () => void;
   aberta: boolean; aoAbrir: () => void; combinado: string | null; acoes: AcaoDaLinha[];
   saindo: { segundos: number; aoDesfazer: () => void } | null; children?: React.ReactNode;
 }) {
@@ -255,9 +258,16 @@ export function LinhaDoHoje({ id, primeira, destaque = false, nome, sub, quente,
             <Text style={[st.verboT, { color: C.grnT }]} numberOfLines={1}>{`✓ Desfazer ${saindo.segundos}s`}</Text>
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="button" onPress={aoVerbo} style={[st.verbo, quente && { backgroundColor: C.act, borderColor: C.act }]}>
-            <Text style={[st.verboT, quente && { color: '#FFFFFF' }]} numberOfLines={1}>{verbo}</Text>
-          </Pressable>
+          <>
+            {aoCheck && (
+              <Pressable accessibilityRole="button" accessibilityLabel={`${nome}: já fiz, registrar como foi`} onPress={aoCheck} hitSlop={6} style={st.check}>
+                <Text style={st.checkT}>✓</Text>
+              </Pressable>
+            )}
+            <Pressable accessibilityRole="button" onPress={aoVerbo} style={[st.verbo, quente && { backgroundColor: C.act, borderColor: C.act }]}>
+              <Text style={[st.verboT, quente && { color: '#FFFFFF' }]} numberOfLines={1}>{verbo}</Text>
+            </Pressable>
+          </>
         )}
       </View>
       {aberta && !saindo && (
@@ -351,6 +361,8 @@ const st = StyleSheet.create({
   linhaSub: { fontSize: 12, color: C.ink3 },
   verbo: { minHeight: 36, minWidth: 64, maxWidth: 140, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.sub, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   verboT: { fontSize: 13.5, fontWeight: '800', color: C.ink },
+  check: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: C.grn, backgroundColor: C.sub, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  checkT: { fontSize: 16, fontWeight: '800', color: C.grnT },
   acao: { minHeight: 40, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.sub, justifyContent: 'center' },
   acaoT: { fontSize: 13, fontWeight: '700', color: C.ink },
   recolhido: { flex: 1, minWidth: 0, height: 42, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6 },

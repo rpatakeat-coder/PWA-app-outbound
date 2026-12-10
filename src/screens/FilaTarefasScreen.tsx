@@ -556,6 +556,15 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
   /** O desfazer pelo toast também tira o "✓ Desfazer" da linha. */
   const semSaida = (dealId: string) => setSaindo((s) => { if (!s[dealId]) return s; const n = { ...s }; delete n[dealId]; return n; });
 
+  /* ✓ da linha: já falou por fora, registra sem discar (o Como foi + o próximo passo de sempre) */
+  function jaFiz(i: CardDaFila) {
+    if (aberto === i.dealId) return;
+    if (aberto && !podeSair()) return;
+    pedidoDeSaidaAtual = null;
+    setSelecionado(i.dealId); setLinhaAberta(i.dealId);
+    setRegistroInicial((r) => { if (!r[i.dealId]) return r; const n = { ...r }; delete n[i.dealId]; return n; });
+    setAberto(i.dealId);
+  }
   function discar(i: CardDaFila, canal: 'ligacao' | 'whatsapp') {
     if (aberto && aberto !== i.dealId && !podeSair()) return;
     setSelecionado(i.dealId);
@@ -1044,6 +1053,7 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
       return (
         <LinhaDoHoje key={i.dealId} id={i.dealId} primeira={idx === 0} destaque={destaqueDe(i.dealId)} nome={i.negocio} sub={subDe(i, tipo)} quente={quenteDe(i, tipo)}
           verbo={verbo.rotulo} aoVerbo={verbo.onPress} aberta={linhaAbertaDe(i.dealId)}
+          aoCheck={(tipo === 'atr' || tipo === 'lig' || tipo === 'ant') && !i.presencial && i.motivo !== 'visita_sem_registro' ? () => jaFiz(i) : undefined}
           aoAbrir={() => {
             if (linhaAbertaDe(i.dealId)) {
               if (aberto === i.dealId && !podeSair()) return;
