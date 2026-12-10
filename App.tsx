@@ -8018,6 +8018,29 @@ function MainApp() {
   // de baixo: lentes, próxima porta com Cheguei, progresso do dia e a lista da área por
   // prioridade ou distância, com "É meu". Mesmo componente (FolhaDoMapa embutida), então
   // o que muda no celular muda aqui.
+  /* LENTES COM O PAINEL FECHADO (10/12/26, Allef: "parou de mostrar os clientes, ex-clientes, os potenciais"):
+     as lentes moravam só dentro do painel. Recolhido (e o recolhido fica guardado), o mapa ficava preso
+     no Meu dia, que é só o que é seu, sem botão para sair. Agora a fileira de lentes flutua no canto do
+     mapa quando o painel está fechado. */
+  const lentesFlutuantes = (
+    <View style={{ position: 'absolute', left: 12, top: 12, zIndex: 60, width: 352, maxWidth: '70%', backgroundColor: 'var(--surface)', borderWidth: 1, borderColor: 'var(--border)', borderRadius: 16, overflow: 'hidden' }}>
+      <View style={[styles.pmnLentes, { borderBottomWidth: 0, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 12 }]}>
+        <FileiraDeLentes
+          largo
+          lentes={LENTES.filter((l) => l.id !== 'calor' || canViewGestor)}
+          atual={lente}
+          aoEscolher={escolherLente}
+          contador={contadorDaSemana}
+          aoFiltros={() => setFiltrosNovosAbertos(true)}
+          filtrosAtivos={quantosFiltros(filtrosNovos)}
+          aoLimparFiltros={() => setFiltrosNovos(FILTROS_VAZIOS)}
+          aoVerLista={() => { setEstagioLista('peek'); setListaAberta(true); }}
+          naLista={linhasDaLista.length}
+          contagens={comFiltro ? undefined : contagensDasLentes}
+        />
+      </View>
+    </View>
+  );
   const painelMapaNovoWeb = (
     <View style={[styles.pmwContainer, { flexDirection: 'column' }]}>
       <View style={styles.pmnLentes}>
@@ -9093,7 +9116,7 @@ function MainApp() {
              e' o MESMO JSX do celular (conteudoMapa) — so' a composicao muda. */
           <View style={sharedStyles.mapaLinhaWeb}>
             {!painelRecolhido && painelMapaNovoWeb}
-            <View style={sharedStyles.mapaAreaWeb}>{conteudoMapa}{botaoRecolher}</View>
+            <View style={sharedStyles.mapaAreaWeb}>{conteudoMapa}{painelRecolhido && !creationMode && !planejarDia && lentesFlutuantes}{botaoRecolher}</View>
           </View>
         ) : (
           conteudoMapa
