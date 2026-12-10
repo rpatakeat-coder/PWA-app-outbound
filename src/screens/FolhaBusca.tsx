@@ -35,8 +35,19 @@ export default function FolhaBusca({ visivel, aoFechar, busca, aoBuscar, linhas,
   const campo = useRef<TextInput>(null);
   useEffect(() => {
     // Depois da animação de abrir: foco durante ela some no RNW.
+    // Também foca já: aberta pela busca do topo, o Painel pega o foco e as
+    // letras digitadas nesses 320 ms sumiam ("Misses" virava "M", 10/12).
     if (!visivel) return;
-    const id = setTimeout(() => campo.current?.focus(), 320);
+    const focar = () => {
+      const el = campo.current as unknown as (HTMLInputElement & { focus: () => void }) | null;
+      if (!el) return;
+      if (typeof document !== 'undefined' && document.activeElement === (el as unknown as Element)) return;
+      el.focus();
+      const n = typeof el.value === 'string' ? el.value.length : 0;
+      try { el.setSelectionRange?.(n, n); } catch { /* nativo não tem */ }
+    };
+    focar();
+    const id = setTimeout(focar, 320);
     return () => clearTimeout(id);
   }, [visivel]);
 
