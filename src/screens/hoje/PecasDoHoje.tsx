@@ -176,8 +176,10 @@ export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotu
 }
 
 // ---- a próxima ação · maior valor ------------------------------------------------------------------
-export function ProximaAcao({ nome, sub, combinado, verbo, aoVerbo, aoNome }: {
+export function ProximaAcao({ nome, sub, combinado, verbo, aoVerbo, aoNome, aoCheck }: {
   nome: string; sub: string; combinado: string | null; verbo: string; aoVerbo: () => void; aoNome: (() => void) | null;
+  /** o mesmo ✓ da linha (10/12/26): a 1ª tarefa do dia mora aqui e não tinha como dar o check sem discar */
+  aoCheck?: () => void;
 }) {
   return (
     <View style={[st.card, { borderColor: C.act, borderWidth: 1.5 }]}>
@@ -188,6 +190,11 @@ export function ProximaAcao({ nome, sub, combinado, verbo, aoVerbo, aoNome }: {
           <Text style={st.proxNome} numberOfLines={2}>{nome}</Text>
           <Text style={st.sub2} numberOfLines={2}>{sub}</Text>
         </Pressable>
+        {aoCheck && (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${nome}: já fiz, registrar como foi`} onPress={aoCheck} hitSlop={6} style={[st.check, { width: 44, height: 44, borderRadius: 22 }]}>
+            <Text style={st.checkT}>✓</Text>
+          </Pressable>
+        )}
         <Pressable accessibilityRole="button" onPress={aoVerbo} style={st.verboGrande}><Text style={st.botaoCheioT} numberOfLines={1}>{verbo}</Text></Pressable>
       </View>
       {!!combinado && <Text style={st.combinado} numberOfLines={2}>{`combinado: ${combinado}`}</Text>}

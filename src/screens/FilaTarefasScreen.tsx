@@ -1087,7 +1087,8 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
         <ProximaAcao nome={i.negocio} sub={juntar([etapaDe(i.etapaId).rotulo, mrrDe(i), tipo === 'atr' ? vencTexto(i) : subDe(i, 'lig').split(' · ')[0], quenteEsfriando(i, hoje) ? 'quente' : null])}
           combinado={tipo === 'atr' || tipo === 'lig' ? oQueFazer(i.assunto, i.negocio, i.titulo) || null : null}
           verbo={verbo.rotulo} aoVerbo={() => { setLinhaAberta(i.dealId); verbo.onPress(); setTimeout(() => rolarAte(`fila-${i.dealId}`), 200); }}
-          aoNome={() => { setLinhaAberta(i.dealId); setTimeout(() => rolarAte(grupo), 50); }} />
+          aoNome={() => { setLinhaAberta(i.dealId); setTimeout(() => rolarAte(grupo), 50); }}
+          aoCheck={!i.presencial && i.motivo !== 'visita_sem_registro' ? () => { jaFiz(i); setTimeout(() => rolarAte(`fila-${i.dealId}`), 200); } : undefined} />
       );
     } else if (pendentes[0]) {
       const p = pendentes[0];
