@@ -8023,7 +8023,7 @@ function MainApp() {
      no Meu dia, que é só o que é seu, sem botão para sair. Agora a fileira de lentes flutua no canto do
      mapa quando o painel está fechado. */
   const lentesFlutuantes = (
-    <View style={{ position: 'absolute', left: 12, top: 12, zIndex: 60, width: 352, maxWidth: '70%', backgroundColor: 'var(--surface)', borderWidth: 1, borderColor: 'var(--border)', borderRadius: 16, overflow: 'hidden' }}>
+    <View style={{ position: 'absolute', left: 12, top: 12, zIndex: 60, maxWidth: 'calc(100% - 170px)' as unknown as number /* só web; a Legenda mora à direita */, backgroundColor: 'var(--surface)', borderWidth: 1, borderColor: 'var(--border)', borderRadius: 16, overflow: 'hidden' }}>
       <View style={[styles.pmnLentes, { borderBottomWidth: 0, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 12 }]}>
         <FileiraDeLentes
           largo
