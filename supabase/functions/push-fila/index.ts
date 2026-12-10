@@ -351,12 +351,13 @@ async function rodarDia(svc: ReturnType<typeof createClient>, momento: 'manha080
     }
     const f = await filaDe(uid, segredo);
     const [rota, vis] = await Promise.all([
-      svc.from('field_routes').select('field_route_stops(client_id, status, position, horario_fixo, clients(empresa, nome, bairro, etapa))').eq('seller_id', uid).eq('route_date', hoje).limit(1),
+      svc.from('field_routes').select('field_route_stops(client_id, status, position, horario_fixo, acao, clients(empresa, nome, bairro, etapa))').eq('seller_id', uid).eq('route_date', hoje).limit(1),
       svc.rpc('_visitas_com_prova', { p_de: hoje, p_ate: hoje, p_pessoa: uid }),
     ]);
-    type Stop = { client_id: string; status: string; position: number | null; horario_fixo: string | null; clients: { empresa: string | null; nome: string | null; bairro: string | null; etapa: string | null } | null };
+    type Stop = { client_id: string; status: string; position: number | null; horario_fixo: string | null; acao?: string | null; clients: { empresa: string | null; nome: string | null; bairro: string | null; etapa: string | null } | null };
     const stops = (((rota.data ?? [])[0] as { field_route_stops?: Stop[] } | undefined)?.field_route_stops ?? [])
-      .filter((x) => x.status === 'planned' || x.status === 'done').sort((a, b) => (a.position ?? 999) - (b.position ?? 999));
+      /* a reunião online (0314) não é porta: fora do "N de 6" e do fecho das 18h */
+      .filter((x) => (x.status === 'planned' || x.status === 'done') && x.acao !== 'online').sort((a, b) => (a.position ?? 999) - (b.position ?? 999));
     const visitas = vis.error ? [] : (vis.data ?? []) as Array<{ client_id: string | null; provada: boolean }>;
     const provada = new Set(visitas.filter((v) => v.provada).map((v) => String(v.client_id)));
     const visitada = new Set(visitas.map((v) => String(v.client_id)));

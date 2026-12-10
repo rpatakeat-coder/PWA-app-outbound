@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { MotivoDeTirar } from '../utils/motivoDeTirar';
 import { supabase } from '../integrations/supabase/client';
@@ -119,7 +120,9 @@ export function useFieldOps(routeDate = todayKey(), enabled = true, sellerId?: s
       const { error: clearError } = await supabase
         .from('field_route_stops')
         .delete()
-        .eq('route_id', savedRoute.id);
+        .eq('route_id', savedRoute.id)
+        /* a reunião online não é parada de rua: o remontar não a apaga */
+        .or('acao.is.null,acao.neq.online');
       if (clearError) throw clearError;
 
       if (payload.stops.length > 0) {
@@ -215,17 +218,18 @@ export function useFieldOps(routeDate = todayKey(), enabled = true, sellerId?: s
       }
       const { data: atuais, error: erroAtuais } = await supabase
         .from('field_route_stops')
-        .select('client_id, position, status')
+        .select('client_id, position, status, acao')
         .eq('route_id', rotaId);
       if (erroAtuais) throw erroAtuais;
-      const linhas = (atuais ?? []) as Array<{ client_id: string; position: number; status: string }>;
+      const linhas = (atuais ?? []) as Array<{ client_id: string; position: number; status: string; acao?: string | null }>;
       if (linhas.some((l) => l.client_id === client.id && l.status !== 'removed' && l.status !== 'skipped')) return null;
       const posicao = linhas.reduce((m, l) => Math.max(m, l.position ?? 0), 0) + 1;
       // Já esteve na rota e foi tirado: a linha existe (índice único rota + lead), então
       // volta a planejada no fim da fila em vez de um INSERT que daria chave duplicada.
       if (linhas.some((l) => l.client_id === client.id)) {
         const { error: eVolta } = await supabase.from('field_route_stops')
-          .update({ status, position: posicao, planned_at: new Date().toISOString() })
+          /* a reunião online que saiu do plano volta como visita (revisão 10/12/26) */
+          .update({ status, position: posicao, planned_at: new Date().toISOString(), ...(linhas.some((l) => l.client_id === client.id && l.acao === 'online') ? { acao: null } : {}) })
           .eq('route_id', rotaId).eq('client_id', client.id);
         if (eVolta) throw eVolta;
         return posicao;
@@ -265,9 +269,9 @@ export function useFieldOps(routeDate = todayKey(), enabled = true, sellerId?: s
         rotaId = (rota as FieldRoute).id;
       }
       const { data: atuais, error: e1 } = await supabase
-        .from('field_route_stops').select('id, client_id, position, status').eq('route_id', rotaId);
+        .from('field_route_stops').select('id, client_id, position, status, acao').eq('route_id', rotaId);
       if (e1) throw e1;
-      const linhas = (atuais ?? []) as Array<{ id: string; client_id: string; position: number; status: string }>;
+      const linhas = (atuais ?? []) as Array<{ id: string; client_id: string; position: number; status: string; acao?: string | null }>;
       const porCliente = new Map(linhas.map((l) => [l.client_id, l]));
       const feitas = linhas.filter((l) => l.status === 'done').sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
       const naOrdem = ordem.filter((c) => porCliente.get(c.id)?.status !== 'done');
@@ -282,7 +286,7 @@ export function useFieldOps(routeDate = todayKey(), enabled = true, sellerId?: s
           porCliente.set(c.id, nova as { id: string; client_id: string; position: number; status: string });
           novas += 1;
         } else if (l.status === 'removed') {
-          const { error } = await supabase.from('field_route_stops').update({ status: 'planned' }).eq('id', l.id);
+          const { error } = await supabase.from('field_route_stops').update(l.acao === 'online' ? { status: 'planned', acao: null } : { status: 'planned' }).eq('id', l.id);
           if (error) throw error;
           novas += 1;
         }
@@ -316,9 +320,19 @@ export function useFieldOps(routeDate = todayKey(), enabled = true, sellerId?: s
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['field_route_stops'] }); },
   });
 
+  /* REUNIÃO ONLINE (0314, 10/12/26): mora na rota (é a parada que o Planejamento grava), mas não é porta.
+     Sai daqui de toda conta de rua (mapa, ordem, "N de 6", Cheguei) e vem à parte em `online`. */
+  const todas = stopsQuery.data;
+  const separadas = useMemo(() => {
+    const l = todas ?? [];
+    const on = (s: FieldRouteStopWithClient) => (s as { acao?: string | null }).acao === 'online';
+    return { stops: l.filter((s) => !on(s)), online: l.filter(on) };
+  }, [todas]);
+
   return {
     route,
-    stops: stopsQuery.data ?? [],
+    stops: separadas.stops,
+    online: separadas.online,
     isLoading: routesQuery.isLoading || stopsQuery.isLoading,
     // a leitura do plano falhou: a tela não pode tratar como "sem rota" (auditoria 16/10/26)
     erro: routesQuery.isError || stopsQuery.isError,

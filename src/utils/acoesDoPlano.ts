@@ -66,6 +66,8 @@ export function ehReativacao(p: { etapa: string | null; tipoPino: string | null;
 }
 /** O nome do chip para este lead: a visita de prospecção de um lead de reativação é "Visita de reativação". */
 export function rotuloDaAcao(id: string | null | undefined, reativacao: boolean): string | null {
+  /* a reunião online (0314) nasce no Planejamento do Cockpit e não é chip do mapa: só tem nome */
+  if (id === 'online') return 'Reunião online';
   const a = acaoPorId(id);
   if (!a) return null;
   return a.id === 'prosp' && reativacao ? 'Visita de reativação' : a.rotulo;

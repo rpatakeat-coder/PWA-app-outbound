@@ -75,7 +75,12 @@ export function PlacarDoDia({ portas, meta, demo, selos, aoSelo }: {
 
 // ---- o plano do dia (3 portas + "ver as N") ------------------------------------------------------
 export type PortaDoPlano = { id: string; hora: string | null; nome: string; tipo: string; quente: boolean; recem: boolean; feita: boolean; /** visitada sem prova (fora do raio, sem foto): não é pendente nem conta */ semProva?: boolean; /** por que a visita não contou, em frase de gente */ porque?: string | null };
-export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotuloMais, aoIr, aoAbrir, aoChecar, vazio, pe }: {
+/** A REUNIÃO ONLINE DO PLANO (0314, 10/12/26): fica no dia, sem "Ir" e fora do "N de 6". Julyan: "o processo é visita". */
+export type OnlineDoPlano = { stopId: string; clientId: string; nome: string; hora: string | null };
+export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotuloMais, aoIr, aoAbrir, aoChecar, vazio, pe, online, aoChecarOnline }: {
+  online?: OnlineDoPlano[];
+  /** o círculo da reunião abre "Como ficou?" com Fiz a reunião · Não aconteceu */
+  aoChecarOnline?: (o: OnlineDoPlano) => void;
   titulo: string; portas: PortaDoPlano[]; verTodas: boolean; aoAlternar: () => void; temMais: boolean; rotuloMais: string;
   aoIr: (p: PortaDoPlano) => void;
   /** O CHECK DO PLANO (10/12/26): o círculo abre "Como ficou?" (Fui lá · Resolvi sem ir · Não vou fazer) */
@@ -136,6 +141,28 @@ export function PlanoDoDia({ titulo, portas, verTodas, aoAlternar, temMais, rotu
           </View>
         );
       })}
+      {!!online && online.length > 0 && (
+        <View style={st.onBloco}>
+          <View style={st.cabGrupo}>
+            <Text style={[st.kicker, { color: C.blue }]} numberOfLines={1}>{online.length === 1 ? 'REUNIÃO ONLINE' : `${online.length} REUNIÕES ONLINE`}</Text>
+            <Text style={st.onNota} numberOfLines={1}>não conta como porta</Text>
+          </View>
+          {online.map((o) => (
+            <View key={o.stopId} style={st.porta}>
+              {!!aoChecarOnline && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Reunião online com ${o.nome}: dar o desfecho`} onPress={() => aoChecarOnline(o)} hitSlop={8} style={st.checar}>
+                  <View style={[st.checarO, { borderColor: C.blue }]} />
+                </Pressable>
+              )}
+              {algumaHora || o.hora ? <Text style={st.portaHora}>{o.hora ?? ''}</Text> : null}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={st.portaNome} numberOfLines={2}>{o.nome}</Text>
+                <Text style={[st.portaSub, { color: C.blue }]} numberOfLines={1}>Reunião online{o.hora ? '' : ' · sem hora'}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
       {!vazio && !!pe && (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderTopWidth: 1, borderTopColor: C.line2, paddingTop: 8 }}>
           <View style={[st.selo, pe.tom === 'av' && { backgroundColor: C.ambS, borderColor: C.ambB }]}>
@@ -295,6 +322,8 @@ const st = StyleSheet.create({
   portaSub: { fontSize: 12, color: C.ink3 },
   checar: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', marginLeft: -4 },
   checarO: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: C.ink3, alignItems: 'center', justifyContent: 'center' },
+  onBloco: { gap: 2, borderTopWidth: 1, borderTopColor: C.line2, paddingTop: 8, marginTop: 2 },
+  onNota: { fontSize: 11.5, color: C.ink3 },
   checarFeito: { backgroundColor: C.grn, borderColor: C.grn },
   checarV: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', lineHeight: 15 },
   ir: { height: 36, minWidth: 52, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.sub, alignItems: 'center', justifyContent: 'center' },

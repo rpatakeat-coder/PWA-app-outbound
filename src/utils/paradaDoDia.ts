@@ -30,16 +30,17 @@ async function rotaDoDia(sellerId: string, dia: string, criar: boolean): Promise
 export async function porNoDia(sellerId: string, dia: string, clientId: string): Promise<'entrou' | 'ja'> {
   const rota = (await rotaDoDia(sellerId, dia, true))!;
   const { data: atuais, error } = await supabase.from('field_route_stops')
-    .select('client_id, position, status').eq('route_id', rota);
+    .select('client_id, position, status, acao').eq('route_id', rota);
   if (error) throw error;
-  const linhas = (atuais ?? []) as Array<{ client_id: string; position: number | null; status: string }>;
+  const linhas = (atuais ?? []) as Array<{ client_id: string; position: number | null; status: string; acao?: string | null }>;
   const minha = linhas.find((l) => l.client_id === clientId);
   if (minha && (minha.status === 'planned' || minha.status === 'done')) return 'ja';
   const posicao = linhas.reduce((m, l) => Math.max(m, l.position ?? 0), 0) + 1;
   if (minha) {
     // tirada ou pulada antes: a linha existe (rota + lead é único), volta a planejada
     const { error: e } = await supabase.from('field_route_stops')
-      .update({ status: 'planned', position: posicao, planned_at: new Date().toISOString() })
+      /* a reunião online que saiu do plano volta como visita (revisão 10/12/26) */
+      .update({ status: 'planned', position: posicao, planned_at: new Date().toISOString(), ...(minha.acao === 'online' ? { acao: null } : {}) })
       .eq('route_id', rota).eq('client_id', clientId);
     if (e) throw e;
   } else {

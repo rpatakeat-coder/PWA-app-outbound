@@ -33,7 +33,7 @@ export function useDiaV3(ativo: boolean, uid: string | null, hoje: string, ontem
            dele (44 era o time). Para o executivo dava o mesmo; para quem vê o time, não. */
         supabase.rpc('visitas_com_prova', { p_de: de, p_ate: hoje, p_pessoa: uid }),
         supabase.from('fecho_do_dia').select('dia').eq('pessoa', uid!).in('dia', [ontem, hoje]),
-        supabase.from('field_routes').select('route_date, field_route_stops(status, clients(bairro))').eq('seller_id', uid!).in('route_date', dias),
+        supabase.from('field_routes').select('route_date, field_route_stops(status, acao, clients(bairro))').eq('seller_id', uid!).in('route_date', dias),
       ]);
       const visitas = vis.error ? null : ((vis.data ?? []) as Array<Record<string, unknown>>).map((v) => ({
         client_id: v.client_id == null ? null : String(v.client_id), dia: String(v.dia), provada: !!v.provada,
@@ -43,9 +43,10 @@ export function useDiaV3(ativo: boolean, uid: string | null, hoje: string, ontem
       const cont: Record<string, number> = {};
       const bairrosDoDia: Record<string, Array<string | null>> = {};
       dias.forEach((d) => { cont[d] = 0; bairrosDoDia[d] = []; });
-      type Linha = { route_date: string; field_route_stops: Array<{ status: string; clients: { bairro: string | null } | null }> | null };
+      type Linha = { route_date: string; field_route_stops: Array<{ status: string; acao?: string | null; clients: { bairro: string | null } | null }> | null };
       ((rotas.error ? [] : rotas.data ?? []) as unknown as Linha[]).forEach((r) => {
-        const vivas = (r.field_route_stops ?? []).filter((s) => s.status === 'planned' || s.status === 'done');
+        /* a reunião online (0314) não ocupa vaga de porta no dia */
+        const vivas = (r.field_route_stops ?? []).filter((s) => (s.status === 'planned' || s.status === 'done') && s.acao !== 'online');
         cont[r.route_date] = vivas.length;
         bairrosDoDia[r.route_date] = vivas.map((s) => s.clients?.bairro ?? null);
       });

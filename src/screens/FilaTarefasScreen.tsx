@@ -43,7 +43,7 @@ import { usePlacarDaSemana } from '../hooks/usePlacarDaSemana';
 import { missaoDaSemana, sequencias as sequenciasDoQuadro } from '../../supabase/functions/_compartilhado/desenvolvimentoV2';
 import { DEFAULT_SLA, slaForStage, type SlaDays } from '../utils/sla';
 import {
-  ContagemDoHoje, GrupoDoHoje, LinhaDoHoje, PlacarDoDia, PlanoDoDia, ProximaAcao, RecolhidosDoHoje, rolarAte,
+  ContagemDoHoje, GrupoDoHoje, LinhaDoHoje, PlacarDoDia, PlanoDoDia, ProximaAcao, RecolhidosDoHoje, rolarAte, type OnlineDoPlano,
   type AcaoDaLinha, type PortaDoPlano, type SeloDoPlacar,
 } from './hoje/PecasDoHoje';
 import { ehErroDeRede, ehSessaoVencida, enfileirar, novoAcaoId } from '../utils/filaOffline';
@@ -365,6 +365,8 @@ export type DiaDoHoje = {
   comProva: number | null; meta: number;
   /** "O app sugere 6 portas perto de Madureira." (sem plano) */
   sugestao: string | null;
+  /** as reuniões online de hoje ainda sem desfecho (0314): fora das portas */
+  online?: OnlineDoPlano[];
 };
 
 export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVisita, aoEditarTelefone, aoMarcarProximoPasso, sellerId, pedido, aoVoltarAgenda, aoAbrirAgendaNoDia, dia, aoIrPorta, aoChecarPorta, aoMontarDia, aoAbrirEu, aoComoFunciona, slaDays }: Props) {
@@ -1205,6 +1207,8 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
           aoIr={(p) => aoIrPorta?.(p.id)}
           aoAbrir={aoIrPorta ? (p) => aoIrPorta(p.id) : undefined}
           aoChecar={aoChecarPorta ? (p) => aoChecarPorta(p.id) : undefined}
+          online={dia?.online}
+          aoChecarOnline={aoChecarPorta ? (o) => aoChecarPorta(o.clientId) : undefined}
           vazio={portasPlano == null
             ? { titulo: 'O plano de hoje não respondeu', texto: 'Abra o Mapa para ver as paradas.', botao: null, aoMontar: () => undefined }
             : !portasPlano.length

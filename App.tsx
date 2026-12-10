@@ -5440,7 +5440,7 @@ function MainApp() {
      as comandas e "Pediu indicação?" (RelacionamentoSheet). O check-in já gravou; pular não desfaz. */
   const [relacionamentoPendente, setRelacionamentoPendente] = useState<{ client: Client; acaoId: string | null } | null>(null);
   /* O CHECK DO PLANO (10/12/26): a porta do plano de hoje cujo desfecho está sendo dado */
-  const [checando, setChecando] = useState<{ stopId: string; client: Client } | null>(null);
+  const [checando, setChecando] = useState<{ stopId: string; client: Client; online?: boolean } | null>(null);
 
   /** "O time na rua · hoje": a folha do gestor, aberta por uma linha do menu do perfil. */
   const [timeNaRua, setTimeNaRua] = useState(false);
@@ -5542,8 +5542,14 @@ function MainApp() {
     const vis = diaV3.data?.visitas ?? null;
     const comProva = vis ? new Set(vis.filter((v) => v.dia === hojeIsoV3 && v.provada).map((v) => String(v.client_id))).size : null;
     const n = Math.min(6, linhasDaLista.length);
-    return { portas, comProva, meta: metaDeHoje, sugestao: n ? `O app sugere ${n} ${n === 1 ? 'porta' : 'portas'} perto de você, na ordem do dinheiro.` : null };
-  }, [opsDeHojeV3.stops, opsDeHojeV3.erro, entradaV3.paradas, familiaNoMapa, diaV3.data, hojeIsoV3, linhasDaLista.length, metaDeHoje]);
+    const online = (opsDeHojeV3.online ?? []).filter((st) => st.status === 'planned' && !!st.client).map((st) => ({
+      stopId: st.id, clientId: st.client_id, nome: st.client ? getClientPrimaryName(st.client) : 'reunião',
+      /* a hora posta no Cockpit vai para planned_at (plano_para_rota); o horário fixo do app vale mais */
+      hora: (st as { horario_fixo?: string | null }).horario_fixo?.slice(0, 5)
+        ?? (st.planned_at ? new Date(st.planned_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }) : null),
+    })).sort((a, b) => (a.hora ?? '99').localeCompare(b.hora ?? '99'));
+    return { portas, comProva, meta: metaDeHoje, online, sugestao: n ? `O app sugere ${n} ${n === 1 ? 'porta' : 'portas'} perto de você, na ordem do dinheiro.` : null };
+  }, [opsDeHojeV3.stops, opsDeHojeV3.online, opsDeHojeV3.erro, entradaV3.paradas, familiaNoMapa, diaV3.data, hojeIsoV3, linhasDaLista.length, metaDeHoje]);
   /* o "demo N de 1" do placar do Hoje e do HOJE da aba Eu: o mesmo livro de pontos */
   const demosDeHoje = useDemosDeHoje(ehRepV3 ? myHubspotId : null);
   /* o "passo vence hoje · ligar 12:30" do cartão da próxima porta (README §4.3), da mesma fila */
@@ -9260,8 +9266,11 @@ function MainApp() {
           aoChecarPorta={isViewer || isMonitoringRoute ? undefined : (id) => {
             /* a mesma lista de onde sai o plano do Hoje (opsDeHojeV3): logo depois da meia-noite a rota da tela ainda é a de ontem */
             const parada = opsDeHojeV3.stops.find((s) => s.client_id === id && s.status === 'planned');
-            if (!parada?.client) { Toast.mostrar('Essa porta não está mais em aberto no plano de hoje.', 'fila'); return; }
-            setChecando({ stopId: parada.id, client: parada.client as Client });
+            /* a reunião online (0314) vem à parte e tem o check dela: Fiz a reunião · Não aconteceu */
+            const reuniao = parada ? null : (opsDeHojeV3.online ?? []).find((s) => s.client_id === id && s.status === 'planned');
+            const alvo = parada ?? reuniao;
+            if (!alvo?.client) { Toast.mostrar('Esse item não está mais em aberto no plano de hoje.', 'fila'); return; }
+            setChecando({ stopId: alvo.id, client: alvo.client as Client, online: !!reuniao });
           }}
           aoMontarDia={isViewer ? undefined : () => { setTab('map'); void montarDiaComMicrorrotas(); }}
           aoComoFunciona={() => setIsTaskRulesOpen(true)}
@@ -10806,6 +10815,7 @@ function MainApp() {
           stopId={checando.stopId}
           clientId={checando.client.id}
           nome={getClientPrimaryName(checando.client)}
+          online={!!checando.online}
           aoIrLa={() => { setTab('map'); void openClientById(checando.client.id); }}
           aoNaoVou={() => tirarDoRoteiro(checando.client)}
           aoFechar={() => setChecando(null)}

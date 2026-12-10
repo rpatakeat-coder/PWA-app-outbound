@@ -260,12 +260,13 @@ export default function AgendaPC(props: Props) {
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.from('field_routes')
-        .select('route_date, stops:field_route_stops(client_id, status)')
+        .select('route_date, stops:field_route_stops(client_id, status, acao)')
         .eq('seller_id', user!.id).gte('route_date', diasSemana[0]).lte('route_date', diasSemana[4]);
       if (error) throw error;
       const porDia = new Map<string, { vivas: number; feitas: number }>();
-      for (const r of (data ?? []) as unknown as Array<{ route_date: string; stops: Array<{ status: string }> }>) {
-        const vivas = (r.stops ?? []).filter((x) => x.status === 'planned' || x.status === 'done');
+      for (const r of (data ?? []) as unknown as Array<{ route_date: string; stops: Array<{ status: string; acao?: string | null }> }>) {
+        /* a reunião online (0314) não é porta: fora da contagem do dia */
+        const vivas = (r.stops ?? []).filter((x) => (x.status === 'planned' || x.status === 'done') && x.acao !== 'online');
         const atual = porDia.get(r.route_date) ?? { vivas: 0, feitas: 0 };
         porDia.set(r.route_date, { vivas: atual.vivas + vivas.length, feitas: atual.feitas + vivas.filter((x) => x.status === 'done').length });
       }
