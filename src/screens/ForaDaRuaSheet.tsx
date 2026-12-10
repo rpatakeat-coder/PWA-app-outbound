@@ -129,7 +129,7 @@ const e = StyleSheet.create({
   rotulo: { fontSize: 12, fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 8 },
   opcional: { fontWeight: '500', textTransform: 'none', color: 'var(--text-subtle)' },
   campo: { backgroundColor: 'var(--bg)', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, color: 'var(--text)', borderWidth: 1, borderColor: 'var(--border)' },
-  salvar: { backgroundColor: '#222222', borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginTop: 14 },
-  salvarTexto: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  salvar: { backgroundColor: 'var(--text)', borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginTop: 14 },
+  salvarTexto: { color: 'var(--surface)', fontSize: 15, fontWeight: '700' },
   nota: { fontSize: 12, color: 'var(--text-subtle)', textAlign: 'center', marginTop: 16 },
 });
