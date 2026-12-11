@@ -314,9 +314,15 @@ function TelefoneDoCnpj({ c, lp, cnpj }: { c: Client; lp: string; cnpj: string |
       if (!t) { setEstado('sem'); return; }
       const so = t.replace(/\D/g, '');
       /* grava nos dois lugares: o lead (a fonte do recém-aberto) e o pino (o que o mapa lê) */
-      await supabase.from('leads_prospeccao').update({ telefone: t, telefone_normalizado: so }).eq('id', lp);
-      await supabase.from('clients').update({ telefone: t }).eq('id', c.id);
+      /* auditoria 11/12/26: o update barrado pela regra de acesso não dá erro e não grava; o crédito já saiu.
+         Mostra o número mesmo assim e avisa que não ficou salvo, para ninguém pagar de novo sem saber. */
+      const [rLead, rPino] = await Promise.all([
+        supabase.from('leads_prospeccao').update({ telefone: t, telefone_normalizado: so }).eq('id', lp).select('id'),
+        supabase.from('clients').update({ telefone: t }).eq('id', c.id).select('id'),
+      ]);
       setTel(t); setEstado('livre');
+      const salvou = !rLead.error && !rPino.error && ((rLead.data?.length ?? 0) > 0 || (rPino.data?.length ?? 0) > 0);
+      if (!salvou) Toast.mostrar('O telefone apareceu, mas não ficou salvo no lead. Anote o número.', 'erro');
     } catch (e) {
       setErro(String((e as Error)?.message ?? e)); setEstado('erro');
     }

@@ -767,7 +767,16 @@ export function useClients(
       // baixo saía uma SEGUNDA tarefa COMPLETED no HubSpot, que o Cockpit conta como visita.
       // Visita nova é a que tem o nosso acao_id; sem ela, nada vai ao HubSpot.
       if (acaoId) {
-        const { data: gravou } = await supabase.from('client_visits').select('id').eq('acao_id', acaoId).limit(1);
+        // AUDITORIA 11/12/26: com sinal fraco esta leitura falhava, vinha vazia e o código saía como "repetição":
+        // a visita ficava no banco, mas a tarefa e a etapa Visita nunca iam ao HubSpot. Agora erro de leitura tenta de
+        // novo e, falhando outra vez, lança: a fila repete a chamada (o acaoId não duplica a visita).
+        let leitura = await supabase.from('client_visits').select('id').eq('acao_id', acaoId).limit(1);
+        if (leitura.error) {
+          await new Promise((r) => setTimeout(r, 1500));
+          leitura = await supabase.from('client_visits').select('id').eq('acao_id', acaoId).limit(1);
+          if (leitura.error) throw new TypeError('Failed to fetch (confirmação da visita: ' + leitura.error.message + ')');
+        }
+        const gravou = leitura.data;
         if (!gravou || gravou.length === 0) return client;
         // daqui para baixo vai ao HubSpot: marca antes, para a repetição pela fila não duplicar
         marcarHubspotRodou(acaoId);
@@ -1176,5 +1185,7 @@ export function useClients(
     markAsVisited,
     ensureHubspotDeal,
     dismissContaAlvo,
+    /** check-in na fila (sem sinal): o pino vira visitado na tela já, antes de subir (auditoria 11/12/26) */
+    marcarVisitadoNoCache: trocarNoCache,
   };
 }

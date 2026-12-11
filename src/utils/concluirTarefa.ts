@@ -10,7 +10,7 @@
 // a fila na hora — não se perde.
 import { supabase } from '../integrations/supabase/client';
 import { Toast } from '../components/Toast';
-import { ehErroDeRede, enfileirar, novoAcaoId } from './filaOffline';
+import { ehErroDeRede, enfileirar, novoAcaoId, type TipoAcao } from './filaOffline';
 import { negocioAcao, RecusaDoServidor } from './negocioAcao';
 import { gravarContato, type Contato } from './contatoDeCampo';
 import { marcarGravada } from './filaFeitas';
@@ -102,20 +102,24 @@ export async function enviarConclusao(p: PedidoConclusao): Promise<void> {
   await marcarGravada(p.contato?.acaoId, { notaId, proximoId, proximoJaExistia, concluiu: true });
 }
 
-type Pendente = { pedido: PedidoConclusao; rotulo: string; timer: ReturnType<typeof setTimeout> };
+/** O que a tela faz depois da conclusão (Perdido, remarcar a visita). Com sinal roda no aoGravar; sem sinal ou
+ *  com o app fechado na janela, vai para a fila junto com a conclusão (auditoria 11/12/26: antes se perdia). */
+export type ExtraDaFila = { tipo: TipoAcao; rotulo: string; payload: Record<string, unknown> };
+type Pendente = { pedido: PedidoConclusao; rotulo: string; timer: ReturnType<typeof setTimeout>; extras: ExtraDaFila[] };
 const pendentes = new Map<string, Pendente>();
 
-async function mandarParaFila(pedido: PedidoConclusao, rotulo: string) {
+async function mandarParaFila(pedido: PedidoConclusao, rotulo: string, extras: ExtraDaFila[] = []) {
   await enfileirar({ acaoId: `tarefa-${pedido.taskId}-${novoAcaoId()}`, tipo: 'tarefa', rotulo, payload: pedido as unknown as Record<string, unknown> });
+  for (const x of extras) await enfileirar({ acaoId: novoAcaoId(), tipo: x.tipo, rotulo: x.rotulo, payload: x.payload });
 }
 
-async function efetivar(pedido: PedidoConclusao, rotulo: string, aoVoltar: () => void, aoGravar: () => void) {
+async function efetivar(pedido: PedidoConclusao, rotulo: string, aoVoltar: () => void, aoGravar: () => void, extras: ExtraDaFila[] = []) {
   try {
     await enviarConclusao(pedido);
     aoGravar();
   } catch (e) {
     if (ehErroDeRede(e) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-      await mandarParaFila(pedido, rotulo);
+      await mandarParaFila(pedido, rotulo, extras);
       Toast.mostrar('Sem sinal · conclusão salva no celular, na fila', 'fila');
       return;
     }
@@ -134,14 +138,17 @@ export function concluirComDesfazer(opts: {
   textoToast: string;
   aoVoltar: () => void;
   aoGravar: () => void;
+  /** ver ExtraDaFila: o mesmo que o aoGravar faz, em forma de item da fila */
+  extrasNaFila?: ExtraDaFila[];
 }) {
   const { pedido, rotulo, textoToast, aoVoltar, aoGravar } = opts;
+  const extras = opts.extrasNaFila ?? [];
   if (pendentes.has(pedido.taskId)) return;
   const timer = setTimeout(() => {
     pendentes.delete(pedido.taskId);
-    void efetivar(pedido, rotulo, aoVoltar, aoGravar);
+    void efetivar(pedido, rotulo, aoVoltar, aoGravar, extras);
   }, JANELA_DESFAZER_MS);
-  pendentes.set(pedido.taskId, { pedido, rotulo, timer });
+  pendentes.set(pedido.taskId, { pedido, rotulo, timer, extras });
   Toast.mostrar(textoToast, 'ok', {
     rotulo: 'Desfazer',
     onPress: () => { desfazerConclusao(pedido.taskId, aoVoltar); },
@@ -166,7 +173,7 @@ if (typeof window !== 'undefined') {
     for (const [id, p] of pendentes) {
       clearTimeout(p.timer);
       pendentes.delete(id);
-      void mandarParaFila(p.pedido, p.rotulo);
+      void mandarParaFila(p.pedido, p.rotulo, p.extras);
     }
   });
 }

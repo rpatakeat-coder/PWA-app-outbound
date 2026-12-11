@@ -1076,7 +1076,7 @@ function MainApp() {
   const waitingForLocation = showOnlyMyArea && !userLocation && locationPermission === 'pending';
   const areaPermissionDenied = showOnlyMyArea && locationPermission === 'denied';
 
-  const { clients: clientsNaArea, statuses: dynamicStatuses, allowedStatuses, reenviarParaHubspot, isLoading, error, jaCarregouAlgumaVez: mapaBuscouAlgumaVez, deleteClient, addClient, updateClient, markAsVisited, ensureHubspotDeal, dismissContaAlvo } = useClients({
+  const { clients: clientsNaArea, statuses: dynamicStatuses, allowedStatuses, reenviarParaHubspot, isLoading, error, jaCarregouAlgumaVez: mapaBuscouAlgumaVez, deleteClient, addClient, updateClient, markAsVisited, ensureHubspotDeal, dismissContaAlvo, marcarVisitadoNoCache } = useClients({
     // Filtro ligado: só a área visível. Desligado: base inteira (é o modo do
     // gestor olhando o país todo — pesado por natureza, e agora é escolha
     // explícita em vez de padrão).
@@ -4764,13 +4764,14 @@ function MainApp() {
     if (!jaAvisei.current) {
       setProcurandoParecidos(true);
       try {
-        const achados = await buscarLeadsParecidos({
+        // auditoria 11/12/26: com 4G fraco a busca não tinha prazo e o cadastro girava sem fim; 5 s e segue
+        const achados = await Promise.race([buscarLeadsParecidos({
           empresa: newClient.empresa,
           nome: newClient.nome,
           telefone: newClient.telefone,
           latitude: lat,
           longitude: lng,
-        });
+        }), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('busca de parecidos passou de 5 s')), 5000))]);
         if (achados.length > 0) {
           setParecidosEncontrados(achados);
           jaAvisei.current = true;
@@ -6010,10 +6011,14 @@ function MainApp() {
              na porta"). A visita entra declarada, com a foto da fachada que o "Estou na porta" já tirou, e
              o pino vem para o GPS pelo update (o gatilho deixa 'coords' virar 'checkin'). */
           if (!corrigirPino || userLat == null || userLon == null || !/confirmado na porta/i.test(String((e as Error)?.message ?? ''))) throw e;
-          visitado = await markAsVisited.mutateAsync({
-            clientId: client.id, latitude: userLat, longitude: userLon,
-            accuracyM: fixAccuracy, acaoId, feitoEm, corrigirPino: false, declarada: true,
-          });
+          // mesmo prazo de 12 s da primeira chamada (auditoria 11/12/26: aqui o Cheguei podia girar sem fim)
+          visitado = await Promise.race([
+            markAsVisited.mutateAsync({
+              clientId: client.id, latitude: userLat, longitude: userLon,
+              accuracyM: fixAccuracy, acaoId, feitoEm, corrigirPino: false, declarada: true,
+            }),
+            new Promise<never>((_, rej) => setTimeout(() => rej(new TypeError('Failed to fetch (timeout do check-in)')), 12000)),
+          ]);
           declarada = true;
           try {
             await saveEditedLocation({ ...client, ...visitado, latitude: targetLat, longitude: targetLon } as Client, { latitude: userLat, longitude: userLon }, GRAVACAO_DO_CHEGUEI);
@@ -6040,6 +6045,8 @@ function MainApp() {
               dealId: client.id_hubspot ?? null, ...(fotoProva ? { foto: fotoProva } : {}) },
           });
           Toast.mostrar(`Sem sinal · check-in em ${nomeDoLead}${fotoProva ? ' com a foto' : ''} na fila, sobe sozinho`, 'fila');
+          // o pino já mostra a visita (auditoria 11/12/26: ficava "não visitado" e o Cheguei era tocado de novo)
+          marcarVisitadoNoCache({ ...client, visited_at: feitoEm, visit_count: (client.visit_count ?? 0) + 1 } as Client);
           marcarUltimoCheckin(client.id, userLat, userLon, corrigirPino ? userLat : targetLat, corrigirPino ? userLon : targetLon);
           /* A FICHA ABRE MESMO SEM SINAL (auditoria 14/10/26): antes o executivo tinha de lembrar de
              voltar depois. Tudo o que ela manda já sabe ir para a fila, atrás do check-in. */

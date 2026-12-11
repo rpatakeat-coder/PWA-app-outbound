@@ -671,6 +671,9 @@ export default function FilaTarefasScreen({ ownerId, aoPosicionar, aoRegistrarVi
       // o item de ligar ou WhatsApp de hoje também está na lista da Agenda (2.6): o toast diz que saiu de lá
       textoToast: online ? `Salvou · ${i.negocio} · volta ${diaCurto(volta)}${i.prazo === hoje && (i.verbo === 'Ligar' || i.verbo === 'WhatsApp') ? ' · saiu da Agenda também' : ''}` : 'Salvo no aparelho · sobe quando o sinal voltar',
       aoVoltar: voltarDaConclusao,
+      extrasNaFila: remarcarPresencial
+        ? [{ tipo: 'aba-tarefas', rotulo: `Remarcar · ${i.negocio}`, payload: { op: 'adiar', tarefaId: i.tarefaId!, amanha: volta, corpo: null } }]
+        : [],
       aoGravar: () => {
         if (remarcarPresencial) {
           const pedidoRemarcar: PedidoDaAba = { op: 'adiar', tarefaId: i.tarefaId!, amanha: volta, corpo: null };

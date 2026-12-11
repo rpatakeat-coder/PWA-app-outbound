@@ -101,6 +101,7 @@ export default function RegistrarTarefa({ tarefa, aoFechar, aoSumir, aoVoltar }:
         : perdido ? 'Registrado · o negócio vai para Perdido'
         : passo ? `Registrado · próximo em ${data!.split('-').reverse().slice(0, 2).join('/')}` : 'Registrado · HubSpot + Cockpit',
       aoVoltar: () => aoVoltar?.(t.id),
+      extrasNaFila: perdido ? [{ tipo: 'negocio', rotulo: `Perdido · ${t.nome ?? t.assunto}`, payload: { corpo: perdido } }] : [],
       // A conclusão, a nota e o próximo passo saem juntos (concluirTarefa), inclusive pela
       // fila quando não há sinal.
       aoGravar: () => {
