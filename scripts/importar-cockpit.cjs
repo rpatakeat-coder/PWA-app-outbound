@@ -46,6 +46,8 @@ const ROTAS = {
   'novidades-mercado': 'cockpit-api/novidades-mercado',
   'importar-leads': 'cockpit-api/importar-leads',
   'buscar-leads': 'cockpit-api/buscar-leads',
+  // área Inside em teste (11/12/26): só lê o HubSpot; a Edge recusa quem não está liberado
+  inside: 'cockpit-inside',
 };
 
 function morrer(msg) {
