@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@c4caf1e4.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@f45a3147.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "c4caf1e4";
+  var VERSAO = "f45a3147";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -2717,6 +2717,17 @@ html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:
   .pc9f .pc9-esq{flex:0 0 460px;display:flex;flex-direction:column;gap:16px;min-width:0;}
   .pc9f .pc9f-dir{flex:1;width:auto;min-width:0;position:static;display:flex;flex-direction:column;gap:12px;}
   .pc9f-par{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .pc9f-hoje>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0;}
+  .pc9f-hoje>summary::-webkit-details-marker{display:none;}
+  .pc9f-hoje>summary span{font:500 11px var(--font-body);text-transform:none;letter-spacing:0;color:var(--muted);}
+  .pc9f-hoje>summary::after{content:"\25BE";color:var(--muted);}
+  .pc9f-hoje[open]>summary{margin-bottom:12px;}
+  .pc9f-hoje[open]>summary::after{content:"\25B4";}
+  .pc9f-det{margin-top:12px;}
+  .pc9f-det>summary{cursor:pointer;font:600 12px var(--font-body);color:var(--ink);margin-bottom:10px;}
+  .pc9f-det>summary span{display:block;font:500 11px var(--font-body);color:var(--muted);margin-top:2px;}
+  .pc9f-campo input:disabled{opacity:.6;}
+  .pc9f-limpar{align-self:flex-start;margin-top:4px;background:none;border:0;padding:4px 0;font:600 12px var(--font-body);color:var(--muted);text-decoration:underline;cursor:pointer;}
   .pc9f-plano{display:flex;flex-direction:column;gap:16px;}
   .pc9f-dica b{color:var(--ink);font-weight:700;}
   .pc9f-campo{display:flex;flex-direction:column;gap:6px;}
@@ -16490,7 +16501,8 @@ function abrirPropostaDaConta(lead) {
     telefone: String(lead.celular || '').trim(),
     etapa: (typeof etapaDoLead === 'function') ? etapaDoLead(lead) : '',
     dor: String(lead.gargalo_operacional || '').trim(),
-    sistema: String(lead.nome_do_sistema || '').trim()
+    sistema: String(lead.nome_do_sistema || '').trim(),
+    cidade: String(lead.cidade || '').trim()
   };
   precificacaoEstado.cliente = precificacaoEstado.conta.nome;
   precificacaoEstado.whatsapp = precificacaoEstado.conta.telefone;
@@ -16991,11 +17003,43 @@ function pc9TelaHTML() {
 const PC9F_LOGO = '<svg role="img" aria-label="Takeat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 57"><path fill="currentColor" d="M14.01 55.26L22.68 55.26C23.80 55.26 24.70 54.33 24.64 53.20C24.50 50.63 24.37 45.94 24.30 44.37C29.99 42.73 36.29 39.83 36.29 32.28C36.29 31.74 36.34 31.27 36.28 30.90L35.15 1.94C35.11 1.12 34.70 0.28 33.90 0.28L28.38 0.21L28.32 0.23C27.83 0.39 27.49 0.85 27.51 1.37L28.03 26.81C28.03 26.99 27.96 27.16 27.83 27.29C27.71 27.41 27.58 27.51 27.37 27.48L22.96 27.45C22.61 27.45 22.31 27.16 22.31 26.80L22.15 5.72C22.15 5.34 21.97 5.00 21.66 4.78C21.38 4.57 21.03 4.50 20.69 4.59L15.36 4.43L15.29 4.45C14.81 4.61 14.48 5.05 14.48 5.56L14.33 26.79C14.32 27.15 14.03 27.44 13.67 27.44L9.27 27.44C9.09 27.44 8.93 27.38 8.80 27.25C8.68 27.12 8.61 26.95 8.61 26.78L8.98 9.95C8.99 9.57 8.82 9.21 8.51 8.98C8.23 8.77 7.86 8.70 7.53 8.79L2.29 8.66L2.23 8.69C1.76 8.83 1.44 9.26 1.42 9.75L0.38 30.75C0.31 31.22 0.27 31.72 0.27 32.29C0.27 32.37 0.27 32.46 0.28 32.54L0.29 32.66L0.27 33.15L0.32 33.38L0.34 33.40C0.90 40.15 6.69 42.76 12.38 44.39C12.32 45.95 12.19 50.63 12.05 53.20C11.99 54.33 12.89 55.26 14.01 55.26Z"/><path fill="currentColor" d="M72.36 46.29C71.92 46.33 71.55 46.36 71.39 46.36C69.63 46.36 68.32 45.93 67.44 45.05C66.56 44.17 66.12 42.83 66.12 41.01L66.12 37.70L66.12 20.29L72.32 20.29C73.68 20.29 74.79 19.19 74.79 17.83L74.79 14.60C74.79 13.24 73.68 12.14 72.32 12.14L66.12 12.14L66.12 2.69C66.12 1.32 65.01 0.21 63.64 0.21L57.14 0.21C55.77 0.21 54.66 1.32 54.66 2.69L54.66 12.14L50.34 12.14C49.58 12.14 48.97 12.75 48.97 13.51L48.97 18.92C48.97 19.67 49.58 20.29 50.34 20.29L54.66 20.29L54.66 38.72L54.66 43.39C54.66 47.64 55.75 50.82 57.93 52.94C60.11 55.07 63.29 56.13 67.48 56.13C68.84 56.13 70.16 56.04 71.43 55.88L71.47 55.87C73.47 55.60 74.96 53.90 74.96 51.88L74.96 48.62C74.96 47.23 73.75 46.14 72.36 46.29Z"/><path fill="currentColor" d="M102.14 36.64L94.76 37.70C92.77 37.93 91.33 38.48 90.42 39.36C89.52 40.23 89.07 41.41 89.07 42.88C89.07 44.47 89.53 45.70 90.47 46.57C91.40 47.45 92.69 47.89 94.33 47.89C95.86 47.89 97.19 47.58 98.32 46.96C99.45 46.34 100.37 45.44 101.08 44.28C101.79 43.12 102.14 41.72 102.14 40.08L102.14 36.64ZM109.19 15.45C112.08 18.11 113.53 22.10 113.53 27.42L113.53 52.31C113.53 54.00 112.16 55.37 110.47 55.37L107.92 55.37C106.23 55.37 104.86 54.00 104.86 52.31L105.05 50.55C105.21 49.77 103.95 49.42 103.59 50.02C102.51 51.77 100.96 53.23 98.92 54.39C96.88 55.55 94.27 56.13 91.10 56.13C88.33 56.13 85.95 55.63 83.97 54.64C81.99 53.65 80.50 52.27 79.51 50.48C78.52 48.70 78.02 46.62 78.02 44.24C78.02 40.56 79.18 37.61 81.51 35.41C83.83 33.20 87.39 31.73 92.21 30.99L99.75 29.93C101.12 29.74 102.14 28.56 102.14 27.17C102.14 24.68 101.62 22.84 100.57 21.65C99.52 20.46 97.98 19.87 95.94 19.87C93.85 19.87 92.28 20.45 91.23 21.61C90.51 22.41 90.02 23.49 89.77 24.85C89.56 25.99 88.56 26.83 87.40 26.83L81.27 26.83C79.82 26.83 78.69 25.56 78.87 24.12C79.34 20.40 80.83 17.48 83.33 15.36C86.42 12.76 90.74 11.46 96.28 11.46C102.00 11.46 106.31 12.79 109.19 15.45Z"/><path fill="currentColor" d="M128.08 0.21L121.42 0.21C120.09 0.21 119.02 1.28 119.02 2.61L119.02 51.94C119.02 53.77 120.50 55.26 122.34 55.26L127.16 55.26C128.99 55.26 130.48 53.77 130.48 51.94L130.48 36.24L130.48 30.04L130.48 2.61C130.48 1.28 129.41 0.21 128.08 0.21Z"/><path fill="currentColor" d="M143.35 33.67C142.95 33.07 142.96 32.27 143.39 31.68L153.85 17.02C155.28 14.90 155.59 12.03 153.03 12.03L146.74 12.03C145.04 12.03 143.44 12.86 142.46 14.24C142.46 14.24 138.68 19.57 135.15 24.55C131.56 29.64 131.47 36.41 134.94 41.58L142.55 52.94C143.53 54.39 145.16 55.26 146.91 55.26L153.51 55.26C156.03 55.26 155.70 52.47 154.32 50.37C150.14 43.99 143.35 33.67 143.35 33.67Z"/><path fill="currentColor" d="M180.58 28.70C180.47 27.12 180.27 25.73 179.96 24.58C179.48 22.79 178.77 21.51 177.84 20.71C176.91 19.92 175.67 19.53 174.15 19.53C172.50 19.53 171.19 20.01 170.20 20.97C169.20 21.93 168.46 23.43 167.95 25.47C167.71 26.41 167.53 27.49 167.41 28.70L180.58 28.70ZM189.26 35.58L167.22 35.58C167.30 38.03 167.54 40.04 167.95 41.61C168.46 43.59 169.23 45.05 170.28 45.98C171.33 46.91 172.67 47.38 174.32 47.38C176.18 47.38 177.66 46.82 178.73 45.68C179.57 44.80 180.15 43.65 180.47 42.22C180.64 41.47 181.30 40.93 182.07 40.93L190.10 40.93C191.12 40.93 191.91 41.85 191.73 42.85C191.06 46.60 189.41 49.65 186.76 52.01C183.67 54.76 179.44 56.13 174.06 56.13C169.93 56.13 166.50 55.30 163.78 53.62C161.07 51.95 159.00 49.46 157.58 46.15C156.17 42.84 155.46 38.75 155.46 33.88C155.46 29.01 156.23 24.89 157.75 21.52C159.28 18.15 161.48 15.63 164.34 13.96C167.19 12.29 170.63 11.46 174.65 11.46C178.50 11.46 181.73 12.26 184.34 13.88C186.94 15.49 188.88 17.88 190.15 21.05C191.43 24.23 192.07 28.15 192.06 32.81C192.06 34.34 190.80 35.58 189.26 35.58Z"/><path fill="currentColor" d="M219.79 36.64L212.40 37.70C210.42 37.93 208.97 38.48 208.07 39.36C207.16 40.23 206.71 41.41 206.71 42.88C206.71 44.47 207.18 45.70 208.11 46.57C209.05 47.45 210.33 47.89 211.97 47.89C213.50 47.89 214.83 47.58 215.97 46.96C217.10 46.34 218.02 45.44 218.73 44.28C219.43 43.12 219.79 41.72 219.79 40.08L219.79 36.64ZM226.84 15.45C229.73 18.11 231.17 22.10 231.17 27.42L231.17 53.05C231.17 54.33 230.13 55.37 228.85 55.37L224.82 55.37C223.54 55.37 222.51 54.33 222.51 53.05L222.51 52.31L222.69 50.55C222.86 49.77 221.60 49.42 221.23 50.02C220.16 51.77 218.60 53.23 216.56 54.39C214.52 55.55 211.92 56.13 208.75 56.13C205.97 56.13 203.60 55.63 201.61 54.64C199.63 53.65 198.15 52.27 197.15 50.48C196.16 48.70 195.67 46.62 195.67 44.24C195.67 40.56 196.83 37.61 199.15 35.41C201.47 33.20 205.04 31.73 209.85 30.99L217.39 29.93C218.77 29.74 219.79 28.56 219.79 27.17C219.79 24.68 219.26 22.84 218.22 21.65C217.17 20.46 215.63 19.87 213.59 19.87C211.49 19.87 209.92 20.45 208.88 21.61C208.20 22.36 207.72 23.36 207.46 24.60C207.19 25.88 206.10 26.83 204.78 26.83L199.27 26.83C197.63 26.83 196.32 25.39 196.56 23.78C197.07 20.22 198.55 17.41 200.98 15.36C204.06 12.76 208.38 11.46 213.93 11.46C219.65 11.46 223.95 12.79 226.84 15.45Z"/><path fill="currentColor" d="M259.05 51.88C259.05 53.90 257.56 55.60 255.56 55.87L255.52 55.88C254.25 56.05 252.93 56.13 251.57 56.13C247.38 56.13 244.20 55.07 242.02 52.95C239.84 50.82 238.75 47.64 238.75 43.39L238.75 38.72L238.75 21.38C238.75 20.78 238.26 20.29 237.66 20.29L235.32 20.29C234.07 20.29 233.06 19.28 233.06 18.02L233.06 14.40C233.06 13.15 234.07 12.14 235.32 12.14L237.66 12.14C238.26 12.14 238.75 11.65 238.75 11.05L238.75 2.66C238.75 1.30 239.85 0.21 241.20 0.21L247.76 0.21C249.12 0.21 250.21 1.30 250.21 2.66L250.21 11.05C250.21 11.65 250.70 12.14 251.30 12.14L256.61 12.14C257.86 12.14 258.88 13.15 258.88 14.40L258.88 18.02C258.88 19.28 257.86 20.29 256.61 20.29L251.30 20.29C250.70 20.29 250.21 20.78 250.21 21.38L250.21 37.70L250.21 41.01C250.21 42.83 250.65 44.17 251.53 45.05C252.41 45.93 253.72 46.36 255.48 46.36C255.64 46.36 256.01 46.33 256.45 46.29C257.84 46.14 259.05 47.23 259.05 48.62L259.05 51.88Z"/></svg>';
 
 const PC9F_LOGO_TAG = '<svg role="img" aria-label="Takeat, faz do seu jeito" xmlns="http://www.w3.org/2000/svg" viewBox="10.65 10.65 626.22 243.99"><g fill="currentColor"><g><path d="M286.51,128.71c0-9.64-.03-34.1-.01-43.41,0-14.45,1.36-29.6-10.22-40.45-7.13-6.57-17.08-8.87-26.54-9.34-9.52-.43-19.43.46-28.06,4.75-8.78,4.21-15,12.33-16.76,21.9-.32,2.23-1.23,4.74-.18,6.87.77,1.54,2.4,2.49,4.12,2.43,0,0,1.81,0,1.81,0h7.24s3.62,0,3.62,0c1.05-.04,2.54.07,3.56-.07,2.27-.31,4.2-2.17,4.66-4.4.78-4.83,3.7-9.63,8.58-11.17,4.66-1.48,9.94-1.48,14.4.68,6.38,3.25,7.66,11.31,7.2,17.8-.59,3.43-3.59,5.27-6.87,5.41,0,0-7.16,1.01-7.16,1.01-15.95,2.01-35.86,4.69-41.88,22.17-2.18,6.77-2.19,14.36.04,21.11,3.96,12.16,16.41,17.49,28.44,17.45,9.75.26,19.24-2.23,26.25-9.3,1.26-1.27,2.51-2.57,3.6-4,.27-.3.51-.67.78-.97.25-.28.58-.47.95-.5.67-.05,1.59.14,2.14.73.26.28.38.67.38,1.05,0,1.05-.09,1.96-.13,3.03-.07,2.19-.56,5.08,1.27,6.82,1.54,1.64,4.36,1.26,6.63,1.34,0,0,7.24,0,7.24,0,3.23.09,5.31-2.48,4.93-5.53.02-1.06-.02-4.3,0-5.43ZM257.39,113.68c-3.36,5.82-9.93,9-16.55,8.79-3.27,0-6.71-.82-9.18-3.09-3.78-3.39-4.39-9.21-2.9-13.84,1.07-3.2,3.83-5.6,6.94-6.72,1.54-.58,3.14-.96,4.75-1.21,6.54-.9,13.04-1.74,19.55-2.77v.42c-.14,6.12.85,12.98-2.62,18.42Z"/><path d="M570.18,128.71c0-9.64-.03-34.1-.01-43.41,0-14.45,1.36-29.6-10.22-40.45-7.13-6.57-17.08-8.87-26.54-9.34-9.52-.43-19.43.46-28.06,4.75-8.78,4.21-15,12.33-16.76,21.9-.32,2.23-1.23,4.74-.18,6.87.77,1.54,2.4,2.49,4.12,2.43,0,0,1.81,0,1.81,0h7.24s3.62,0,3.62,0c1.05-.04,2.54.07,3.56-.07,2.27-.31,4.2-2.17,4.66-4.4.78-4.83,3.7-9.63,8.58-11.17,4.66-1.48,9.94-1.48,14.4.68,6.38,3.25,7.66,11.31,7.2,17.8-.59,3.43-3.59,5.27-6.87,5.41,0,0-7.16,1.01-7.16,1.01-15.95,2.01-35.86,4.69-41.88,22.17-2.18,6.77-2.19,14.36.04,21.11,3.96,12.16,16.41,17.49,28.44,17.45,9.75.26,19.24-2.23,26.25-9.3,1.26-1.27,2.51-2.57,3.6-4,.27-.3.51-.67.78-.97.25-.28.58-.47.95-.5.67-.05,1.59.14,2.14.73.26.28.38.67.38,1.05,0,1.05-.09,1.96-.13,3.03-.07,2.19-.56,5.08,1.27,6.82,1.54,1.64,4.36,1.26,6.63,1.34,0,0,7.24,0,7.24,0,3.23.09,5.31-2.48,4.93-5.53.02-1.06-.02-4.3,0-5.43ZM541.07,113.68c-3.36,5.82-9.93,9-16.55,8.79-3.27,0-6.71-.82-9.18-3.09-3.78-3.39-4.39-9.21-2.9-13.84,1.07-3.2,3.83-5.6,6.94-6.72,1.54-.58,3.14-.96,4.75-1.21,6.54-.9,13.04-1.74,19.55-2.77v.42c-.14,6.12.85,12.98-2.62,18.42Z"/><path d="M188.28,118.62c-.9.09-2.07.21-2.56.21-4.27,0-7.53-1.09-9.68-3.25-2.15-2.15-3.24-5.47-3.24-9.88v-49.85h16.25c2.45,0,4.45-1.99,4.45-4.45v-9.9c0-2.45-1.99-4.45-4.45-4.45h-16.25V15.11c0-2.45-1.99-4.45-4.45-4.45h-17.82c-2.45,0-4.45,1.99-4.45,4.45v21.93h-9.15c-2.45,0-4.45,1.99-4.45,4.45v9.9c0,2.45,1.99,4.45,4.45,4.45h9.15v55.54c0,10,2.59,17.6,7.71,22.58,5.12,4.99,12.72,7.51,22.59,7.51,3.21,0,6.37-.2,9.39-.61l.28-.04c4.47-.6,7.85-4.46,7.85-8.98v-8.18c0-1.44-.61-2.82-1.68-3.78-1.07-.96-2.5-1.43-3.93-1.28Z"/><path d="M635.18,119.9c-1.07-.96-2.5-1.43-3.93-1.28-.9.09-2.07.21-2.56.21-4.27,0-7.53-1.09-9.68-3.25-2.15-2.15-3.25-5.47-3.25-9.88v-49.85h16.25c2.45,0,4.45-1.99,4.45-4.45v-9.9c0-2.45-1.99-4.45-4.45-4.45h-16.25V15.11c0-2.45-1.99-4.45-4.45-4.45h-17.82c-2.45,0-4.45,1.99-4.45,4.45v21.93h-9.15c-2.45,0-4.45,1.99-4.45,4.45v9.9c0,2.45,1.99,4.45,4.45,4.45h9.15v55.54c0,10,2.59,17.6,7.71,22.58,5.12,4.99,12.72,7.51,22.59,7.51,3.21,0,6.37-.2,9.39-.61l.28-.04c4.47-.6,7.85-4.46,7.85-8.98v-8.18c0-1.44-.61-2.82-1.68-3.78Z"/><path d="M476.14,86.01c0-11-1.53-20.37-4.54-27.88-3-7.47-7.63-13.19-13.76-16.98-6.14-3.8-13.86-5.73-22.95-5.73s-17.73,2-24.48,5.94c-6.74,3.93-11.98,9.96-15.59,17.91-3.61,7.96-5.45,17.85-5.45,29.38s1.7,21.36,5.05,29.19c3.34,7.81,8.27,13.77,14.68,17.7,6.41,3.94,14.61,5.94,24.37,5.94,12.71,0,22.84-3.28,30.11-9.76,5.93-5.28,9.81-12.15,11.52-20.41.28-1.36-.05-2.76-.93-3.83-.85-1.04-2.11-1.64-3.45-1.64h-16.49c-2.53,0-4.75,1.65-5.41,4-.82,2.92-2.15,5.36-3.94,7.25-2.62,2.76-6.26,4.16-10.8,4.16-3.99,0-7.31-1.16-9.87-3.43-2.54-2.27-4.45-5.84-5.68-10.62-.96-3.73-1.54-8.6-1.75-14.48v-.35s53.01,0,53.01,0c3.5,0,6.35-2.85,6.35-6.35ZM417.19,76.62l.04-.38c.31-2.94.74-5.55,1.29-7.76,1.23-4.91,3.07-8.58,5.47-10.92,2.42-2.35,5.68-3.55,9.67-3.55,3.72,0,6.76.98,9.05,2.92,2.27,1.93,4.02,5.09,5.18,9.4.71,2.65,1.22,5.99,1.49,9.91l.03.37h-32.22Z"/><rect x="300.35" y="10.67" width="26.81" height="129.02" rx="4.46" ry="4.46"/><path d="M359.8,88.56c-1.08-1.65-1.04-3.83.11-5.43l28.03-39.07c1-1.39,1.13-3.14.35-4.67s-2.28-2.44-3.99-2.44h-17.5c-3.18,0-6.17,1.54-8.02,4.13l-18.21,25.5c-8.38,11.73-8.69,27.71-.77,39.76l18.97,28.89c1.83,2.78,4.91,4.44,8.24,4.44h18.05c1.68,0,3.15-.88,3.95-2.36.8-1.48.72-3.19-.2-4.6l-29.01-44.17Z"/><path d="M96.11,13.24c-.06-1.45-1.23-2.58-2.68-2.58h-12.68c-.73,0-1.4.29-1.91.8-.51.52-.78,1.2-.77,1.93l1.19,60.09h-15.47V21.6c0-1.48-1.2-2.68-2.68-2.68h-12.63c-1.48,0-2.68,1.2-2.68,2.68v51.88h-15.42l1.04-41.49c.02-.73-.25-1.41-.76-1.94-.51-.52-1.19-.81-1.92-.81h-12.71c-1.43,0-2.61,1.12-2.68,2.55-.01.27-1.45,27.35-2.66,52.29-1.19,24.65,29.19,30.55,29.5,30.61l.29.05-.78,20.17c-.04,1.2.39,2.33,1.23,3.19.83.86,1.95,1.34,3.15,1.34h21.59c1.2,0,2.32-.48,3.15-1.34.83-.86,1.27-2,1.22-3.2l-.8-20.16.29-.05c.3-.06,30.34-5.95,29.37-30.61-.99-25.25-2.8-70.84-2.8-70.84Z"/></g><g><path d="M132.37,209.69v6.7h-21.36v-6.7h21.36ZM116.77,242.41v-35.23c0-2.32.46-4.25,1.39-5.79.93-1.54,2.19-2.7,3.79-3.47,1.6-.77,3.41-1.16,5.44-1.16,1.38,0,2.65.11,3.79.34,1.14.22,1.97.42,2.5.57l-1.58,6.61c-.37-.1-.8-.19-1.3-.29s-1.04-.15-1.62-.15c-1.33,0-2.27.32-2.82.95s-.83,1.53-.83,2.68v34.94h-8.75Z"/><path d="M145.37,243.05c-2.07,0-3.93-.37-5.57-1.1s-2.95-1.82-3.89-3.28-1.42-3.26-1.42-5.43c0-1.81.34-3.33,1.01-4.56.67-1.23,1.59-2.21,2.75-2.96,1.16-.74,2.48-1.31,3.95-1.7,1.47-.39,3.02-.66,4.64-.82,1.89-.19,3.42-.38,4.58-.54,1.16-.17,2.01-.43,2.55-.79.54-.36.8-.89.8-1.59v-.15c0-.94-.2-1.73-.59-2.37-.39-.64-.97-1.14-1.74-1.48-.77-.34-1.7-.51-2.79-.51s-2.12.17-2.96.51c-.84.34-1.52.79-2.05,1.36s-.92,1.2-1.17,1.9l-8.05-1.32c.57-1.91,1.5-3.53,2.81-4.86,1.31-1.33,2.93-2.34,4.87-3.04,1.94-.7,4.13-1.05,6.57-1.05,1.76,0,3.46.21,5.12.63,1.66.42,3.15,1.07,4.46,1.95,1.32.88,2.36,2.02,3.13,3.44s1.16,3.11,1.16,5.08v22.03h-8.31v-4.54h-.29c-.53,1.01-1.23,1.91-2.11,2.68-.88.77-1.94,1.38-3.17,1.83s-2.67.67-4.29.67ZM147.86,236.88c1.38,0,2.6-.27,3.64-.82,1.04-.55,1.86-1.29,2.44-2.22.58-.94.88-1.98.88-3.13v-3.54c-.25.2-.64.37-1.17.53-.53.16-1.11.29-1.76.41s-1.28.22-1.9.32c-.62.1-1.18.17-1.67.23-1.07.16-2.02.41-2.84.76-.82.35-1.45.81-1.9,1.39-.45.58-.67,1.31-.67,2.21,0,.84.21,1.55.64,2.12s1.01,1.01,1.76,1.3,1.59.44,2.55.44Z"/><path d="M170.2,242.41v-5.33l16.12-20.07v-.23h-15.62v-7.08h26.25v5.82l-15.21,19.57v.23h15.77v7.08h-27.3Z"/><path d="M229.68,242.96c-2.5,0-4.75-.65-6.77-1.95-2.02-1.3-3.61-3.2-4.78-5.71-1.17-2.51-1.76-5.57-1.76-9.2s.6-6.84,1.81-9.33c1.21-2.5,2.82-4.37,4.83-5.62,2.01-1.25,4.22-1.87,6.64-1.87,1.85,0,3.39.31,4.62.94,1.23.62,2.22,1.39,2.98,2.31s1.33,1.8,1.7,2.66h.29v-16.38h8.78v43.6h-8.63v-5.24h-.44c-.39.88-.97,1.76-1.74,2.65-.77.89-1.77,1.63-3,2.24-1.23.6-2.74.91-4.54.91ZM232.41,235.91c1.48,0,2.75-.41,3.8-1.23,1.05-.82,1.85-1.96,2.4-3.44s.82-3.19.82-5.16-.27-3.71-.8-5.17c-.54-1.45-1.33-2.58-2.38-3.39-1.05-.81-2.33-1.21-3.83-1.21s-2.83.42-3.88,1.26c-1.04.84-1.83,1.99-2.36,3.45s-.79,3.15-.79,5.06.27,3.61.8,5.09c.54,1.48,1.33,2.64,2.37,3.48,1.04.84,2.33,1.26,3.85,1.26Z"/><path d="M269.55,243.05c-3.28,0-6.12-.71-8.51-2.12s-4.25-3.38-5.54-5.91-1.95-5.47-1.95-8.82.65-6.35,1.95-8.88c1.3-2.53,3.15-4.5,5.54-5.91s5.24-2.12,8.51-2.12,6.14.71,8.53,2.12,4.23,3.38,5.53,5.91c1.3,2.53,1.95,5.49,1.95,8.88s-.65,6.3-1.95,8.82c-1.3,2.53-3.14,4.5-5.53,5.91s-5.23,2.12-8.53,2.12ZM269.55,236.14c1.56,0,2.87-.43,3.92-1.3,1.05-.87,1.84-2.06,2.37-3.57.53-1.51.79-3.21.79-5.11s-.26-3.65-.79-5.15c-.53-1.5-1.32-2.68-2.37-3.54-1.05-.86-2.36-1.29-3.92-1.29s-2.86.43-3.91,1.29c-1.04.86-1.83,2.04-2.36,3.54-.53,1.5-.79,3.22-.79,5.15s.26,3.59.79,5.11,1.31,2.7,2.36,3.57c1.04.87,2.34,1.3,3.91,1.3Z"/><path d="M317.65,243.05c-2.63,0-4.96-.38-6.99-1.13-2.03-.75-3.69-1.84-4.97-3.28-1.29-1.43-2.12-3.17-2.49-5.19l8.16-1.4c.43,1.52,1.18,2.66,2.25,3.42,1.07.76,2.51,1.14,4.3,1.14,1.68,0,3-.32,3.96-.95.97-.63,1.45-1.44,1.45-2.41,0-.86-.35-1.56-1.04-2.11-.69-.55-1.75-.97-3.17-1.26l-5.65-1.17c-3.16-.64-5.52-1.74-7.08-3.29-1.56-1.55-2.34-3.54-2.34-5.98,0-2.11.58-3.92,1.73-5.43,1.15-1.51,2.75-2.68,4.8-3.5s4.46-1.23,7.23-1.23c2.57,0,4.81.36,6.7,1.07,1.89.71,3.42,1.72,4.59,3.03,1.17,1.31,1.95,2.85,2.34,4.62l-7.78,1.38c-.33-1.11-.97-2.02-1.92-2.74s-2.22-1.07-3.82-1.07c-1.44,0-2.65.3-3.63.91-.98.61-1.46,1.42-1.46,2.43,0,.82.32,1.51.95,2.08.63.57,1.72,1,3.26,1.32l5.88,1.17c3.16.64,5.51,1.69,7.05,3.15,1.54,1.45,2.31,3.35,2.31,5.69,0,2.15-.62,4.02-1.87,5.63-1.25,1.61-2.97,2.86-5.16,3.76-2.19.9-4.73,1.35-7.59,1.35Z"/><path d="M352.4,243.05c-3.33,0-6.21-.68-8.63-2.05-2.42-1.37-4.28-3.31-5.57-5.82-1.3-2.52-1.95-5.5-1.95-8.95s.64-6.33,1.93-8.87c1.29-2.54,3.11-4.52,5.47-5.94s5.13-2.14,8.31-2.14c2.15,0,4.14.34,6,1.02,1.85.68,3.48,1.71,4.89,3.09,1.4,1.38,2.5,3.1,3.29,5.17s1.19,4.51,1.19,7.31v2.46h-27.47v-5.5h23.17l-4.1,1.46c0-1.7-.26-3.17-.78-4.43-.52-1.26-1.29-2.23-2.31-2.93s-2.29-1.04-3.79-1.04-2.81.35-3.88,1.05-1.87,1.65-2.41,2.85-.82,2.57-.82,4.11v3.89c0,1.89.32,3.48.95,4.77s1.52,2.25,2.66,2.9c1.14.64,2.47.97,3.99.97,1.03,0,1.97-.15,2.81-.44.84-.29,1.55-.73,2.15-1.3.59-.58,1.05-1.28,1.36-2.12l7.96,1.49c-.53,1.79-1.44,3.37-2.75,4.73s-2.94,2.4-4.9,3.15c-1.96.74-4.22,1.11-6.77,1.11Z"/><path d="M383.98,242.82c-2.26,0-4.24-.49-5.94-1.48-1.7-.98-3.01-2.4-3.94-4.24s-1.39-4.04-1.39-6.6v-20.8h8.78v19.28c0,2.03.53,3.62,1.58,4.77,1.05,1.15,2.5,1.73,4.33,1.73,1.25,0,2.35-.27,3.31-.8.96-.54,1.7-1.32,2.24-2.34.54-1.02.8-2.26.8-3.7v-18.93h8.81v32.71h-8.31l-.12-8.16h.5c-.86,2.75-2.17,4.87-3.94,6.35-1.77,1.48-4,2.22-6.71,2.22Z"/><path d="M422.99,209.69h8.81v34.38c0,2.5-.49,4.52-1.46,6.07s-2.38,2.69-4.2,3.41c-1.82.72-4,1.08-6.54,1.08h-1.79v-6.91h1.17c1.48,0,2.52-.32,3.12-.95s.89-1.58.89-2.82v-34.26ZM427.41,205.42c-1.33,0-2.46-.44-3.39-1.32-.94-.88-1.4-1.94-1.4-3.19s.47-2.31,1.4-3.19c.94-.88,2.07-1.32,3.39-1.32s2.46.44,3.41,1.32c.95.88,1.42,1.94,1.42,3.19s-.47,2.31-1.42,3.19c-.95.88-2.08,1.32-3.41,1.32Z"/><path d="M453.43,243.05c-3.33,0-6.21-.68-8.63-2.05-2.42-1.37-4.28-3.31-5.57-5.82-1.3-2.52-1.95-5.5-1.95-8.95s.64-6.33,1.93-8.87c1.29-2.54,3.11-4.52,5.47-5.94s5.13-2.14,8.31-2.14c2.15,0,4.14.34,6,1.02,1.85.68,3.48,1.71,4.89,3.09,1.4,1.38,2.5,3.1,3.29,5.17s1.19,4.51,1.19,7.31v2.46h-27.47v-5.5h23.17l-4.1,1.46c0-1.7-.26-3.17-.78-4.43-.52-1.26-1.29-2.23-2.31-2.93s-2.29-1.04-3.79-1.04-2.81.35-3.88,1.05-1.87,1.65-2.41,2.85-.82,2.57-.82,4.11v3.89c0,1.89.32,3.48.95,4.77s1.52,2.25,2.66,2.9c1.14.64,2.47.97,3.99.97,1.03,0,1.97-.15,2.81-.44.84-.29,1.55-.73,2.15-1.3.59-.58,1.05-1.28,1.36-2.12l7.96,1.49c-.53,1.79-1.44,3.37-2.75,4.73s-2.94,2.4-4.9,3.15c-1.96.74-4.22,1.11-6.77,1.11Z"/><path d="M478.14,205.42c-1.33,0-2.46-.44-3.39-1.32-.94-.88-1.4-1.94-1.4-3.19s.47-2.31,1.4-3.19c.94-.88,2.07-1.32,3.39-1.32s2.46.44,3.41,1.32c.95.88,1.42,1.94,1.42,3.19s-.47,2.31-1.42,3.19c-.95.88-2.08,1.32-3.41,1.32ZM473.75,242.41v-32.71h8.78v32.71h-8.78Z"/><path d="M505.63,209.69v6.7h-19.4v-6.7h19.4ZM490.74,201.91h8.78v30.93c0,1.03.23,1.8.69,2.3.46.5,1.22.75,2.3.75.33,0,.8-.04,1.4-.13.6-.09,1.06-.17,1.38-.25l1.26,6.58c-.98.29-1.95.5-2.91.62-.97.12-1.89.17-2.76.17-3.28,0-5.78-.8-7.52-2.4-1.74-1.6-2.6-3.89-2.6-6.88v-31.69Z"/><path d="M524.78,243.05c-3.28,0-6.12-.71-8.51-2.12s-4.25-3.38-5.54-5.91-1.95-5.47-1.95-8.82.65-6.35,1.95-8.88c1.3-2.53,3.15-4.5,5.54-5.91s5.24-2.12,8.51-2.12,6.14.71,8.53,2.12,4.23,3.38,5.53,5.91c1.3,2.53,1.95,5.49,1.95,8.88s-.65,6.3-1.95,8.82c-1.3,2.53-3.14,4.5-5.53,5.91s-5.23,2.12-8.53,2.12ZM524.78,236.14c1.56,0,2.87-.43,3.92-1.3,1.05-.87,1.84-2.06,2.37-3.57.53-1.51.79-3.21.79-5.11s-.26-3.65-.79-5.15c-.53-1.5-1.32-2.68-2.37-3.54-1.05-.86-2.36-1.29-3.92-1.29s-2.86.43-3.91,1.29c-1.04.86-1.83,2.04-2.36,3.54-.53,1.5-.79,3.22-.79,5.15s.26,3.59.79,5.11,1.31,2.7,2.36,3.57c1.04.87,2.34,1.3,3.91,1.3Z"/></g></g></svg>';
+
+const PC9F_CHAVE = 'pc9f-rascunho';
+function pc9fNovo(conta) {
+  return {
+    contaId: conta && conta.id ? conta.id : null,
+    restaurante: conta ? conta.nome || '' : ((typeof precificacaoEstado !== 'undefined' && precificacaoEstado.cliente) || ''),
+    razao: '', cnpj: '', responsavel: '', cidade: conta ? conta.cidade || '' : '', validade: 7, obs: '', hojeTotal: 0, hoje: {}
+  };
+}
 function pc9fEstado() {
-  if (!PC9.formal) PC9.formal = { restaurante: '', razao: '', cnpj: '', responsavel: '', cidade: '', validade: 7, obs: '' };
+  const conta = (typeof precificacaoEstado !== 'undefined' && precificacaoEstado.conta) || null;
+  if (!PC9.formal) {
+    try {
+      const s = JSON.parse(localStorage.getItem(PC9F_CHAVE) || 'null');
+      if (s && typeof s === 'object') PC9.formal = Object.assign(pc9fNovo(null), s);
+    } catch (e) {}
+  }
+  if (conta && conta.id && (!PC9.formal || PC9.formal.contaId !== conta.id)) PC9.formal = pc9fNovo(conta);
+  if (!PC9.formal) PC9.formal = pc9fNovo(null);
   const f = PC9.formal;
-  if (!f.restaurante && precificacaoEstado && precificacaoEstado.cliente) f.restaurante = precificacaoEstado.cliente;
+  if (!f.hoje || typeof f.hoje !== 'object') f.hoje = {};
+  if (typeof precificacaoEstado !== 'undefined') {
+    if (!f.restaurante && precificacaoEstado.cliente) f.restaurante = precificacaoEstado.cliente;
+    if (f.restaurante && !precificacaoEstado.cliente) precificacaoEstado.cliente = f.restaurante;
+  }
   return f;
+}
+function pc9fGuardar() {
+  try { localStorage.setItem(PC9F_CHAVE, JSON.stringify(PC9.formal || {})); } catch (e) {}
+}
+
+function pc9fPagoHoje(f) {
+  let soma = 0, n = 0;
+  PC9F_SISTEMAS.forEach(function (s) { const v = Math.max(0, Number(f.hoje && f.hoje[s.id]) || 0); if (v > 0) { soma += v; n++; } });
+  if (soma > 0) return { total: soma, sistemas: n, detalhe: true };
+  const t = Math.max(0, Number(f.hojeTotal) || 0);
+  return { total: t, sistemas: 0, detalhe: false };
 }
 function pc9fDataLonga(d) {
   return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: 'long', year: 'numeric' });
@@ -17013,6 +17057,32 @@ function pc9fVistasHTML() {
   return '<div class="pc9-vistas" role="tablist" aria-label="Tipo de proposta">' + b('calc', 'Calculadora') + b('formal', 'Proposta formal') + '</div>';
 }
 
+const PC9F_SISTEMAS = [
+  { id: 'pdv', nome: 'Frente de caixa (PDV)', re: /pdv|frente de caixa/i },
+  { id: 'cardapio', nome: 'Cardápio digital e QR Code', re: /card[aá]pio/i },
+  { id: 'delivery', nome: 'Delivery próprio e marketplaces', re: /delivery/i },
+  { id: 'garcom', nome: 'Comanda e app do garçom', re: /gar[cç]om|comanda/i },
+  { id: 'kds', nome: 'Tela da cozinha (KDS)', re: /kds/i },
+  { id: 'financeiro', nome: 'Gestão financeira e DRE', re: /financeir|\bdre\b/i },
+  { id: 'estoque', nome: 'Estoque e CMV', re: /estoque|cmv/i },
+  { id: 'fidelidade', nome: 'Fidelidade, cashback e CRM', re: /cashback|crm|fidelid/i },
+  { id: 'whatsapp', nome: 'Atendimento no WhatsApp com IA', re: /teka/i },
+  { id: 'fiscal', nome: 'Emissor de nota fiscal', re: /fiscal|nfc/i },
+  { id: 'totem', nome: 'Totem de autoatendimento', re: /totem|autoatend/i }
+];
+
+function pc9fBeneficio(titulo) {
+  const t = String(titulo || '').toLowerCase();
+  if (/intelig|\bia\b|\bai\b/.test(t)) return 'Inteligência artificial que atende o seu cliente e explica os seus números.';
+  if (/fiscal/.test(t)) return 'Nota fiscal emitida sem sair do caixa, em dia com a Receita.';
+  if (/suporte|atendimento ao/.test(t)) return 'Gente de verdade para ajudar, 7 dias por semana.';
+  if (/gest|financ/.test(t)) return 'Financeiro, estoque e CMV atualizados sozinhos, com a DRE pronta.';
+  if (/dados|fideli|market|relacion|crm|client/.test(t)) return 'Conheça os seus clientes e faça eles voltarem, com cashback e campanhas.';
+  if (/autoatend|totem|tablet/.test(t)) return 'O cliente pede e paga sozinho, pelo QR Code ou no totem.';
+  if (/deliver/.test(t)) return 'O seu delivery próprio e os aplicativos num lugar só.';
+  if (/operac|sal[aã]o|pdv|balc/.test(t)) return 'Salão, balcão e delivery rodando juntos, com o pedido indo direto para a cozinha.';
+  return '';
+}
 function pc9fCorDaFamilia(titulo) {
   const t = String(titulo || '').toLowerCase();
   if (/intelig|\bia\b|\bai\b/.test(t)) return '#0E9F9A';
@@ -17038,7 +17108,7 @@ function pc9fDocumentoHTML() {
   const extras = c.adicionaisDetail.filter(function (a) { return !a.included; });
   const inclusos = c.adicionaisDetail.filter(function (a) { return a.included; });
   const numero = pc9fNumero(f);
-  const TOTAL = 5;
+  const TOTAL = 6;
   const rodape = function (n) {
     return '<footer class="rp"><span>Takeat Tecnologia LTDA · takeat.app</span><span>Proposta ' + esc(numero) + ' · ' + n + ' de ' + TOTAL + '</span></footer>';
   };
@@ -17059,48 +17129,95 @@ function pc9fDocumentoHTML() {
     + meta('Consultor Takeat', consultor)
     + '</div></section>';
 
+  const nomesNoPlano = [];
+  secoes.forEach(function (s) { s.items.forEach(function (n) { nomesNoPlano.push(String(n)); }); });
+  const adicionaisNoPlano = c.adicionaisDetail.map(function (a) { return String(a.name); });
+  const temNoPlano = function (re) {
+    if (nomesNoPlano.some(function (n) { return re.test(n); })) return 'incluido';
+    if (adicionaisNoPlano.some(function (n) { return re.test(n); })) return 'adicional';
+    return '';
+  };
+  const ia = function (nome, d, re) {
+    const st = temNoPlano(re);
+    return '<div class="ia"><div class="ia-t"><b>' + nome + '</b>' + (st ? '<em>No seu plano</em>' : '') + '</div><p>' + d + '</p></div>';
+  };
+
   const numeroGrande = function (v, r) { return '<div class="nm"><b>' + v + '</b><span>' + r + '</span></div>'; };
-  const pilar = function (n, t, d) { return '<div class="pl"><i>' + n + '</i><h3>' + t + '</h3><p>' + d + '</p></div>'; };
   const sobre = '<section class="pg">' + cab('01', 'Quem somos')
-    + '<p class="k">Quem somos</p><h2>Menos sistemas, mais lucro</h2>'
+    + '<p class="k">Quem somos</p><h2>Feita por quem vive restaurante</h2>'
     + '<p class="lead">A Takeat nasceu da frustração de um dono de restaurante que não aguentava mais gerenciar quatro sistemas que não conversavam entre si. '
-    + 'Hoje é o ecossistema que mais de 4.500 restaurantes, em mais de 1.400 cidades, usam para crescer com menos esforço: PDV, delivery, cardápio digital, CRM e financeiro num sistema só, '
-    + 'deixando mais tempo para cuidar da comida e do cliente.</p>'
+    + 'Hoje mais de 4.500 restaurantes, em mais de 1.400 cidades, usam a Takeat para crescer com menos esforço e ter mais tempo para cuidar da comida e do cliente.</p>'
     + '<div class="nums">' + numeroGrande('+4.500', 'restaurantes ativos') + numeroGrande('+1.400', 'cidades atendidas')
     + numeroGrande('4,9', 'de 5 em +130 mil avaliações') + numeroGrande('7 dias', 'por semana de suporte humano') + '</div>'
     + (dor ? '<div class="dor"><span>O que você nos contou</span><b>' + esc(dor.nome) + '</b><p>Esta proposta foi montada para resolver esse ponto da sua operação, com os recursos descritos a seguir.</p></div>' : '')
-    + '<p class="k sec">Por que a Takeat</p><div class="pls">'
-    + pilar('01', 'Tudo em um só sistema', 'Salão, balcão, delivery próprio e marketplaces (iFood, 99Food e Keeta), cozinha, estoque e financeiro conversando entre si, sem retrabalho.')
-    + pilar('02', 'Inteligência artificial no dia a dia', 'A TEKA atende seus clientes no WhatsApp 24 horas e o Agente Financeiro explica os seus números em português, com insights direto na DRE.')
-    + pilar('03', 'Implantação assistida', 'Um especialista configura a Takeat e treina a sua equipe. A implantação acontece em 7 a 14 dias, no ritmo da sua operação.')
-    + pilar('04', 'Suporte 100% humanizado', 'Atendimento 7 dias por semana, no chat e no WhatsApp, com gente que entende de restaurante.')
-    + pilar('05', 'Integrado ao que você já usa', 'Maquininhas Stone, Getnet, Rede, PagBank e Cielo, nota fiscal NFC-e e NF-e e os principais marketplaces de delivery.')
-    + pilar('06', 'Cresce junto com você', 'Totem, tablet de mesa, fiscal ou mais lojas entram no plano quando chegar a hora, sem trocar de sistema.')
+    + '<p class="k sec">IA e automação trabalhando por você</p><p class="ia-lead">A Takeat já coloca IA no dia a dia do restaurante, para você decidir rápido e atender melhor.</p><div class="ias">'
+    + ia('TEKA no WhatsApp', 'Atende os seus clientes no WhatsApp 24 horas por dia, inclusive quando a equipe está ocupada.', /teka/i)
+    + ia('Gerente Financeiro com IA', 'Explica os seus números em português e aponta o que olhar, com insights direto na DRE.', /gerente financeiro|agente financeiro/i)
+    + ia('Resumo do caixa no WhatsApp', 'O fechamento e as movimentações do caixa chegam no seu WhatsApp, sem abrir o sistema.', /relat[oó]rio de caixa/i)
     + '</div>' + rodape(2) + '</section>';
 
-  const colunas = pc9DividirEmColunas(secoes);
-  const lista = function (s) {
-    return '<div class="fs"><h4><i style="background:' + pc9fCorDaFamilia(s.title) + '"></i>' + esc(s.title) + '</h4><ul>'
-      + s.items.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>';
+  const hojeInfo = pc9fPagoHoje(f);
+  const pagoHoje = f.hoje || {};
+  const linhasPagas = PC9F_SISTEMAS.map(function (s) {
+    return { nome: s.nome, valor: Math.max(0, Number(pagoHoje[s.id]) || 0), st: temNoPlano(s.re) };
+  }).filter(function (l) { return l.valor > 0; });
+  const celTakeat = function (st) {
+    return st === 'incluido' ? '<td class="ok">Incluído</td>' : st === 'adicional' ? '<td class="ok">Nesta proposta</td>' : '<td class="nao">Não está no plano</td>';
   };
-  const solucao = '<section class="pg">' + cab('02', 'Solução proposta')
+  const substitui = PC9F_SISTEMAS.filter(function (s) { return temNoPlano(s.re); });
+  const blocoHoje = linhasPagas.length
+    ? '<table class="sis"><thead><tr><th>O que você paga hoje</th><th>Por mês</th><th>Na Takeat</th></tr></thead><tbody>'
+      + linhasPagas.map(function (l) { return '<tr><td>' + esc(l.nome) + '</td><td>' + pc9BRL(l.valor) + '</td>' + celTakeat(l.st) + '</tr>'; }).join('')
+      + '</tbody></table>'
+    : (substitui.length ? '<p class="k sec sub-k">Substitui</p><ul class="subs">' + substitui.map(function (s) { return '<li>' + esc(s.nome) + '</li>'; }).join('') + '</ul>' : '');
+  const familia = function (s) {
+    const ben = pc9fBeneficio(s.title);
+    return '<div class="fam"><h4><i style="background:' + pc9fCorDaFamilia(s.title) + '"></i>' + esc(s.title) + '</h4>'
+      + (ben ? '<p class="fam-b">' + ben + '</p>' : '')
+      + '<p class="fam-i">' + s.items.map(function (n) { return esc(n); }).join(' · ') + '</p></div>';
+  };
+  const plano = '<section class="pg pg-plano">' + cab('02', 'O seu plano')
     + '<p class="k">Solução proposta</p><h2>Plano ' + esc(c.tierData.name) + '</h2>'
     + '<ul class="chips"><li>' + esc(c.plano.label) + '</li><li>' + esc(c.periodo.label) + '</li><li>Usuários ilimitados</li></ul>'
-    + '<p class="lead">Tudo o que está incluído para ' + esc(cliente) + ':</p>'
-    + '<div class="fcols"><div>' + colunas[0].map(lista).join('') + '</div><div>' + colunas[1].map(lista).join('') + '</div></div>'
-    + (inclusos.length ? '<p class="k sec">Já incluído no plano</p><ul class="tags">' + inclusos.map(function (a) { return '<li>' + esc(a.name) + '</li>'; }).join('') + '</ul>' : '')
-    + (extras.length ? '<p class="k sec">Recursos adicionais contratados</p><ul class="tags is-ad">' + extras.map(function (a) { return '<li>' + esc(a.name) + (a.perUnit && a.qty > 1 ? ' (' + a.qty + 'x)' : '') + '</li>'; }).join('') + '</ul>' : '')
+    + '<p class="lead">Um sistema no lugar de vários: caixa, cardápio, delivery, financeiro e atendimento conversam entre si, numa mensalidade só e com um suporte só.</p>'
+    + blocoHoje
+    + '<p class="k sec">O que vem no plano</p><div class="fams">' + secoes.map(familia).join('') + '</div>'
+    + (extras.length ? '<p class="k sec">Adicionais desta proposta</p><ul class="tags is-ad">' + extras.map(function (a) { return '<li>' + esc(a.name) + (a.perUnit && a.qty > 1 ? ' (' + a.qty + 'x)' : '') + '</li>'; }).join('') + '</ul>' : '')
     + rodape(3) + '</section>';
 
+  const temGrupo = !!temNoPlano(/grupo exclusivo/i), temGerente = !!temNoPlano(/gerente de contas/i);
+  const etapa = function (n, t, d) { return '<li><i>' + n + '</i><div><b>' + t + '</b><span>' + d + '</span></div></li>'; };
+  const canal = function (t, d) { return '<div class="cn"><b>' + t + '</b><p>' + d + '</p></div>'; };
+  const posVenda = '<section class="pg">' + cab('03', 'Depois da assinatura')
+    + '<p class="k">Depois da assinatura</p><h2>Você não fica sozinho</h2>'
+    + '<p class="lead">A venda é o começo. Do primeiro dia aos 90 dias, um time da Takeat acompanha ' + esc(cliente) + ' até a operação rodar redonda, e continua por perto depois.</p>'
+    + '<ol class="trilha">'
+    + etapa(1, 'Boas-vindas', 'O time de implantação recebe a sua conta e combina com você o início.')
+    + etapa(2, 'Implantação assistida por 30 dias', 'Um especialista configura a Takeat para a sua operação, treina a sua equipe e acompanha os primeiros 30 dias de uso.')
+    + etapa(3, 'Acompanhamento de 90 dias', 'O time de Sucesso do Cliente acompanha o uso nos primeiros 90 dias e ajusta o que for preciso.')
+    + etapa(4, 'Sempre por perto', 'Depois disso, seguimos com você para tirar mais do sistema à medida que o restaurante cresce.')
+    + '</ol>'
+    + '<p class="k sec">Atendimento de gente de verdade</p><div class="cns">'
+    + canal('Suporte 7 dias por semana', 'No chat e no WhatsApp, com gente que entende de restaurante. 100% humanizado.')
+    + (temGrupo ? canal('Grupo exclusivo no WhatsApp', 'Um grupo com a sua equipe e o time Takeat, para resolver rápido o que aparecer.') : '')
+    + (temGerente ? canal('Gerente de contas dedicado', 'Uma pessoa da Takeat que conhece o seu restaurante e acompanha a sua conta.') : '')
+    + '</div>' + rodape(4) + '</section>';
+
+  const dif = hojeInfo.total - c.totalMonthly;
+
+  const contaHoje = !(hojeInfo.total > 0 && dif > 0) ? '' : '<div class="conta"><div><span>Hoje</span><b>' + pc9BRL(hojeInfo.total) + '</b><small>por mês'
+    + (hojeInfo.sistemas ? ', em ' + hojeInfo.sistemas + (hojeInfo.sistemas === 1 ? ' sistema' : ' sistemas') : ', somando os sistemas') + '</small></div>'
+    + '<div><span>Com a Takeat</span><b>' + pc9BRL(c.totalMonthly) + '</b><small>por mês, tudo num lugar só</small></div>'
+    + '<div class="conta-eco"><span>Sua economia</span><b>' + pc9BRL(dif) + '</b><small>por mês · ' + pc9BRL(dif * 12) + ' por ano</small></div>'
+    + '</div>';
   const linha = function (nome, det, valor) { return '<tr><td><b>' + esc(nome) + '</b>' + (det ? '<span>' + esc(det) + '</span>' : '') + '</td><td>' + valor + '</td></tr>'; };
   const comDesconto = c.planMonthly < c.basePrice;
   let pagamento;
-  if (c.periodo.creditCard) pagamento = c.periodo.months + 'x de ' + pc9BRL(c.totalMonthly) + ' no cartão de crédito, total de ' + pc9BRL(c.totalContract) + ' em ' + c.periodo.months + ' meses.';
-  else if (c.periodo.months > 1) pagamento = pc9BRL(c.totalMonthly) + ' por mês, total de ' + pc9BRL(c.totalContract) + ' em ' + c.periodo.months + ' meses.';
-  else pagamento = 'Mensalidade de ' + pc9BRL(c.totalMonthly) + '.';
-  const passo = function (n, t, d) { return '<li><i>' + n + '</i><b>' + t + '</b><span>' + d + '</span></li>'; };
+  if (c.periodo.creditCard) pagamento = c.periodo.months + 'x no cartão de crédito, total de ' + pc9BRL(c.totalContract) + ' em ' + c.periodo.months + ' meses.';
+  else if (c.periodo.months > 1) pagamento = 'Total de ' + pc9BRL(c.totalContract) + ' em ' + c.periodo.months + ' meses.';
+  else pagamento = 'Pagamento mensal.';
   const obs = String(f.obs || '').trim();
-  const investimento = '<section class="pg">' + cab('03', 'Investimento')
+  const investimento = '<section class="pg">' + cab('04', 'Investimento')
     + '<p class="k">Investimento</p><h2>O que você investe</h2>'
     + (c.periodo.promo ? '<p class="promo">' + esc(c.periodo.selo || 'Condição promocional') + '</p>' : '')
     + '<table class="inv"><thead><tr><th>Item</th><th>Valor mensal</th></tr></thead><tbody>'
@@ -17110,18 +17227,16 @@ function pc9fDocumentoHTML() {
     + '<div class="total"><div><span>Total mensal</span><b>' + pc9BRL(c.totalMonthly) + '</b></div>'
     + '<div class="total-pg"><span>Forma de pagamento</span><p>' + esc(pagamento) + '</p>'
     + (c.economia > 0 ? '<p class="eco">Você economiza ' + pc9BRL(c.economia) + ' no período.</p>' : '') + '</div></div>'
-    + '<div class="dois"><div><p class="k sec">Condições</p><ul class="cond">'
+    + (contaHoje ? '<p class="k sec">Comparado ao que você paga hoje</p>' + contaHoje : '')
+    + '<p class="k sec">Condições</p><ul class="cond">'
     + '<li>Valores em reais. Proposta válida até ' + esc(pc9fDataLonga(validade)) + '.</li>'
-    + '<li>Implantação assistida por um especialista Takeat, com configuração do sistema e treinamento da equipe.</li>'
-    + '<li>Suporte humanizado 7 dias por semana, no chat e no WhatsApp.</li>'
+    + '<li>Implantação assistida e suporte humanizado incluídos, como descrito em Depois da assinatura.</li>'
     + '<li>Novos recursos e lojas podem entrar a qualquer momento, com o valor revisto na mesma proporção.</li>'
     + (obs ? '<li>' + esc(obs) + '</li>' : '')
-    + '</ul></div><div><p class="k sec">Próximos passos</p><ol class="passos">'
-    + passo(1, 'Aceite', 'Assinatura desta proposta.') + passo(2, 'Cadastro', 'Dados do restaurante e da cobrança.')
-    + passo(3, 'Implantação', 'Configuração e treinamento com o especialista.') + passo(4, 'No ar', 'Sua operação rodando na Takeat.') + '</ol></div></div>'
+    + '</ul>'
     + '<div class="aceite"><div><i></i><b>' + esc(razao || cliente) + '</b><span>' + esc(responsavel || 'Contratante') + '</span></div>'
     + '<div><i></i><b>Takeat Tecnologia LTDA</b><span>' + esc(consultor || 'Consultor Takeat') + '</span></div></div>'
-    + rodape(4) + '</section>';
+    + rodape(5) + '</section>';
 
   const fecho = '<section class="pg capa fecho">'
     + '<div class="fecho-meio"><div class="logo-tag">' + PC9F_LOGO_TAG + '</div>'
@@ -17132,7 +17247,7 @@ function pc9fDocumentoHTML() {
   const V = '#D40000', TX = '#191919', OFF = '#F2F1EB', CINZA = '#6F6C66', LINHA = '#E6E4DC';
   const css = '@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;background:#E9E7E4}'
     + 'body{font:400 10.5pt/1.55 Inter,system-ui,sans-serif;color:' + TX + ';-webkit-print-color-adjust:exact;print-color-adjust:exact;font-feature-settings:"tnum" 1}'
-    + '.pg{width:210mm;min-height:297mm;margin:0 auto 8mm;background:#fff;padding:20mm 20mm 26mm;position:relative;break-after:page;box-shadow:0 2px 14px rgba(0,0,0,.08)}'
+    + '.pg{width:210mm;height:297mm;overflow:hidden;margin:0 auto 8mm;background:#fff;padding:20mm 20mm 26mm;position:relative;break-after:page;box-shadow:0 2px 14px rgba(0,0,0,.08)}'
     + '.pg:last-child{break-after:auto}'
     + 'h1,h2,h3,h4{margin:0;font-weight:700;letter-spacing:-.02em}'
     + '.k{margin:0 0 2mm;font:600 8.5pt Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:' + V + '}'
@@ -17154,8 +17269,8 @@ function pc9fDocumentoHTML() {
     + '.cab span{font:600 8pt Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:' + CINZA + '}'
     + 'h2{font-size:26pt;line-height:1.1;margin-bottom:5mm}'
     + '.lead{font-size:11pt;color:#3A3835;margin:0 0 7mm}'
-    + '.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;background:' + OFF + ';border-radius:16px;padding:6mm}'
-    + '.nm b{display:block;font:700 20pt/1.1 Inter,sans-serif;letter-spacing:-.02em;color:' + V + '}.nm span{font-size:8.5pt;color:' + CINZA + '}'
+    + '.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;background:' + OFF + ';border-radius:16px;padding:8mm 7mm;margin-bottom:2mm}'
+    + '.nm b{display:block;font:700 24pt/1.1 Inter,sans-serif;letter-spacing:-.02em;color:' + V + '}.nm span{font-size:8.5pt;color:' + CINZA + '}'
     + '.dor{background:' + V + ';color:' + OFF + ';border-radius:16px;padding:6mm 7mm;margin:6mm 0 0}'
     + '.dor span{font:600 7.5pt Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.8}.dor b{display:block;font:700 14pt Inter,sans-serif;margin:1mm 0}.dor p{margin:0;opacity:.9}'
     + '.pls{display:grid;grid-template-columns:1fr 1fr;gap:4mm}'
@@ -17164,10 +17279,10 @@ function pc9fDocumentoHTML() {
     + '.chips,.tags{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2mm}'
     + '.chips{margin:0 0 6mm}.chips li{background:' + OFF + ';border-radius:99px;padding:1.2mm 4mm;font:600 9pt Inter,sans-serif}'
     + '.fcols{display:grid;grid-template-columns:1fr 1fr;gap:0 10mm}'
-    + '.fs{break-inside:avoid;margin-bottom:5mm}'
+    + '.fs{break-inside:avoid;margin-bottom:4mm}'
     + '.fs h4{display:flex;align-items:center;gap:2mm;font:600 8pt Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:' + TX + ';margin-bottom:2mm}'
     + '.fs h4 i{width:2.4mm;height:2.4mm;border-radius:50%;flex:none}'
-    + '.fs ul{list-style:none;margin:0;padding:0}.fs li{position:relative;padding-left:5mm;font-size:9.5pt;margin:.7mm 0}'
+    + '.fs ul{list-style:none;margin:0;padding:0}.fs li{position:relative;padding-left:5mm;font-size:9.5pt;margin:.45mm 0}'
     + '.fs li:before{content:"";position:absolute;left:.3mm;top:1.7mm;width:2.2mm;height:1.1mm;border-left:1.6px solid ' + V + ';border-bottom:1.6px solid ' + V + ';transform:rotate(-45deg)}'
     + '.tags li{border:1px solid ' + LINHA + ';border-radius:99px;padding:1.2mm 4mm;font-size:9pt}'
     + '.tags.is-ad li{border-color:' + V + ';background:' + V + ';color:' + OFF + ';font-weight:600}'
@@ -17186,15 +17301,48 @@ function pc9fDocumentoHTML() {
     + '.passos li{display:grid;grid-template-columns:7mm 1fr;column-gap:3mm;align-items:center}'
     + '.passos i{grid-row:span 2;width:7mm;height:7mm;border-radius:50%;background:' + V + ';color:' + OFF + ';font:700 9pt/7mm Inter,sans-serif;text-align:center;font-style:normal}'
     + '.passos b{font-size:9.5pt;line-height:1.2}.passos span{font-size:8.5pt;color:' + CINZA + ';line-height:1.3}'
-    + '.aceite{display:grid;grid-template-columns:1fr 1fr;gap:14mm;margin-top:18mm;break-inside:avoid}'
+    + '.aceite{display:grid;grid-template-columns:1fr 1fr;gap:14mm;margin-top:16mm;break-inside:avoid}'
     + '.aceite i{display:block;border-top:1px solid ' + TX + ';margin-bottom:2mm}.aceite b{display:block;font-size:10pt}.aceite span{font-size:9pt;color:' + CINZA + '}'
     + '.rp{position:absolute;left:20mm;right:20mm;bottom:11mm;display:flex;justify-content:space-between;font-size:7.5pt;color:#A8A59E}'
+    + '.conta{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:3mm;margin:0 0 2mm}'
+    + '.conta>div{border-radius:16px;padding:5mm;background:' + OFF + '}.conta span{display:block;font:600 7.5pt Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:' + CINZA + '}'
+    + '.conta b{display:block;font:700 17pt/1.15 Inter,sans-serif;letter-spacing:-.02em;margin:1mm 0;white-space:nowrap}.conta small{font-size:8.5pt;color:' + CINZA + '}'
+    + '.conta .conta-eco{background:#fff;box-shadow:inset 0 0 0 2px ' + V + '}.conta .conta-eco b{color:' + V + '}.conta .conta-eco span{color:' + V + '}'
+    + '.sis{width:100%;border-collapse:collapse;font-size:10pt}.sis th{text-align:left;font:600 7.5pt Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:' + CINZA + ';padding:0 0 2mm;border-bottom:1px solid ' + LINHA + '}'
+    + '.sis td{padding:2.8mm 0;border-bottom:1px solid ' + LINHA + '}.sis th:not(:first-child),.sis td:not(:first-child){text-align:right;white-space:nowrap}'
+    + '.sis td.ok{font-weight:600;color:' + V + '}.sis td.nao{color:#A8A59E}'
+    + '.ganhos{list-style:none;margin:9mm 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.ganhos li{background:' + OFF + ';border-radius:16px;padding:5mm}'
+    + '.ganhos b{display:block;font-size:10.5pt;margin-bottom:1mm}.ganhos span{font-size:9pt;color:' + CINZA + '}'
+    + '.ia-lead{margin:-1mm 0 5mm;font-size:10.5pt;color:#3A3835}.ias{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.ia{border:1px solid ' + LINHA + ';border-radius:16px;padding:6mm 6mm 6.5mm;break-inside:avoid;border-top:3px solid ' + V + '}'
+    + '.ia-t{display:flex;flex-direction:column;align-items:flex-start;gap:2mm}.ia-t em{order:-1}.ia-t b{font-size:12pt;letter-spacing:-.01em}'
+    + '.ia-t em{font:600 7pt Inter,sans-serif;font-style:normal;letter-spacing:.1em;text-transform:uppercase;background:' + V + ';color:' + OFF + ';border-radius:99px;padding:.8mm 2.5mm}.ia p{margin:2.5mm 0 0;font-size:10pt;line-height:1.5;color:' + CINZA + '}'
+    + '.trilha{list-style:none;margin:0;padding:0}.trilha li{display:grid;grid-template-columns:9mm 1fr;gap:4mm;padding:0 0 5mm;position:relative}'
+    + '.trilha li:not(:last-child):after{content:"";position:absolute;left:4.5mm;top:10mm;bottom:1mm;width:1px;background:' + LINHA + '}'
+    + '.trilha i{width:9mm;height:9mm;border-radius:50%;background:' + V + ';color:' + OFF + ';font:700 10pt/9mm Inter,sans-serif;text-align:center;font-style:normal}'
+    + '.trilha b{display:block;font-size:11pt;padding-top:1.6mm}.trilha span{font-size:9.5pt;color:' + CINZA + '}'
+    + '.cns{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.cn:last-child:nth-child(odd){grid-column:span 2}.cn{background:' + OFF + ';border-radius:16px;padding:5mm}.cn b{font-size:10.5pt}.cn p{margin:1.5mm 0 0;font-size:9pt;color:' + CINZA + '}'
+    + '.fams{display:grid;grid-template-columns:1fr 1fr;gap:3mm}.fam{border:1px solid ' + LINHA + ';border-radius:16px;padding:3.5mm 4.5mm;break-inside:avoid}'
+    + '.fam h4{display:flex;align-items:center;gap:2mm;font:600 8pt Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1.5mm}.fam h4 i{width:2.4mm;height:2.4mm;border-radius:50%;flex:none}'
+    + '.fam-b{margin:0 0 1mm;font-size:9.5pt;font-weight:600;line-height:1.35}.fam-i{margin:0;font-size:7.8pt;line-height:1.4;color:' + CINZA + '}'
+    + '.pg-plano .cab{margin-bottom:7mm}.pg-plano h2{margin-bottom:3mm}.pg-plano .chips{margin-bottom:4mm}.pg-plano .lead{margin-bottom:5mm}.pg-plano .k.sec{margin:6mm 0 3mm}.pg-plano .sis td{padding:2.2mm 0}'
+    + '.sub-k{margin-top:0}.subs{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2mm}'
+    + '.subs li{background:' + OFF + ';border-radius:99px;padding:1.2mm 4mm 1.2mm 7mm;font:500 9pt Inter,sans-serif;position:relative}'
+    + '.subs li:before{content:"";position:absolute;left:3mm;top:2.3mm;width:2.2mm;height:1.1mm;border-left:1.6px solid ' + V + ';border-bottom:1.6px solid ' + V + ';transform:rotate(-45deg)}'
     + '@media print{html,body{background:#fff}.pg{margin:0;box-shadow:none}}';
+
+  const caber = 'function caber(){document.querySelectorAll(".pg:not(.capa)").forEach(function(p){var i=p.querySelector(".in");if(!i)return;i.style.zoom="";'
+    + 'var cs=getComputedStyle(p),livre=p.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),alto=i.getBoundingClientRect().height;'
+    + 'if(alto>livre)i.style.zoom=String(Math.max(0.72,Math.floor(livre/alto*1000)/1000));});}'
+    + 'caber();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(caber);';
+  const scr = 'scr' + 'ipt';
+  const paginas = (capa + sobre + plano + posVenda + investimento + fecho)
+    .replace(/<section class="pg( pg-[a-z]+)?">/g, function (m) { return m + '<div class="in">'; })
+    .split('<footer class="rp">').join('</div><footer class="rp">');
   const sty = 'sty' + 'le';
   return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Proposta Takeat · ' + esc(cliente) + '</title>'
     + '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
     + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">'
-    + '<' + sty + '>' + css + '</' + sty + '></head><body>' + capa + sobre + solucao + investimento + fecho + '</body></html>';
+    + '<' + sty + '>' + css + '</' + sty + '></head><body>' + paginas + '<' + scr + '>' + caber + '</' + scr + '></body></html>';
 }
 
 function pc9FormalHTML() {
@@ -17205,13 +17353,21 @@ function pc9FormalHTML() {
   };
   return '<div class="pc9-grade pc9f"><div class="pc9-esq">'
     + '<section class="pc9-card"><h2 class="pc9-h2">Para quem é a proposta</h2>'
-    + '<p class="pc9-envio-sub">Só o nome do restaurante é obrigatório. O que ficar em branco não aparece no documento.</p>'
+    + '<p class="pc9-envio-sub">Só o nome do restaurante é obrigatório. O que ficar em branco não aparece no documento. O que você preenche fica guardado neste aparelho.</p>'
     + campo('restaurante', 'Restaurante', f.restaurante, 'Nome do restaurante')
     + '<div class="pc9f-par">' + campo('razao', 'Razão social', f.razao, 'Como está no CNPJ') + campo('cnpj', 'CNPJ', f.cnpj, '00.000.000/0000-00') + '</div>'
     + campo('responsavel', 'Aos cuidados de', f.responsavel, 'Nome e cargo de quem decide')
     + '<div class="pc9f-par">' + campo('cidade', 'Cidade', f.cidade, 'Cidade / UF') + campo('validade', 'Validade (dias)', f.validade, '7', 'number') + '</div>'
     + '<label class="pc9f-campo"><span>Condição específica</span><textarea data-pc9f="obs" rows="2" placeholder="Ex.: implantação em duas lojas na mesma semana">' + esc(f.obs || '') + '</textarea></label>'
+    + '<button type="button" class="pc9f-limpar" id="pc9fLimpar">Limpar e começar outra proposta</button>'
     + '</section>'
+    + '<details class="pc9-card pc9f-hoje"' + (pc9fPagoHoje(f).total > 0 ? ' open' : '') + '><summary class="pc9-h2">Quanto ele paga hoje <span>opcional · mostra a economia</span></summary>'
+    + '<p class="pc9-envio-sub">Quanto o restaurante paga por mês, somando os sistemas que usa hoje. A proposta mostra a economia quando a Takeat sai mais barata.</p>'
+    + '<label class="pc9f-campo"><span>Total por mês em sistemas</span><input type="number" min="0" step="1" inputmode="decimal" data-pc9f-total value="' + esc(f.hojeTotal > 0 ? f.hojeTotal : '') + '" placeholder="R$ por mês"' + (pc9fPagoHoje(f).detalhe ? ' disabled' : '') + '></label>'
+    + '<details class="pc9f-det"' + (pc9fPagoHoje(f).detalhe ? ' open' : '') + '><summary>Detalhar por sistema <span>a tabela aparece na proposta e a soma vira o total</span></summary><div class="pc9f-par">' + PC9F_SISTEMAS.map(function (s) {
+      const v = f.hoje && f.hoje[s.id] ? f.hoje[s.id] : '';
+      return '<label class="pc9f-campo"><span>' + esc(s.nome) + '</span><input type="number" min="0" step="1" inputmode="decimal" data-pc9f-hoje="' + s.id + '" value="' + esc(v) + '" placeholder="R$ por mês"></label>';
+    }).join('') + '</div></details></details>'
     + '<div class="pc9f-plano">' + pc9ConfigHTML() + '</div>'
     + '</div><div class="pc9-dir pc9f-dir">'
     + '<div class="pc9f-acoes"><button type="button" class="pc9f-pdf prc5-toque" id="pc9fPdf">Baixar PDF</button>'
@@ -17252,8 +17408,37 @@ function pc9fLigar(slot) {
       const f = pc9fEstado(), k = el.getAttribute('data-pc9f');
       f[k] = k === 'validade' ? Math.max(1, Math.min(90, Number(el.value) || 7)) : el.value;
       if (k === 'restaurante' && precificacaoEstado) precificacaoEstado.cliente = el.value;
+      pc9fGuardar();
       clearTimeout(pc9fLigar.t); pc9fLigar.t = setTimeout(pc9fPintarPrevia, 250);
     });
+  });
+  slot.querySelectorAll('[data-pc9f-hoje]').forEach(function (el) {
+    el.addEventListener('input', function () {
+      const f = pc9fEstado();
+      if (!f.hoje) f.hoje = {};
+      f.hoje[el.getAttribute('data-pc9f-hoje')] = Math.max(0, Number(el.value) || 0);
+      pc9fGuardar();
+      const tot = slot.querySelector('[data-pc9f-total]'), info = pc9fPagoHoje(f);
+      if (tot) { tot.disabled = info.detalhe; if (info.detalhe) tot.value = info.total; }
+      clearTimeout(pc9fLigar.t); pc9fLigar.t = setTimeout(pc9fPintarPrevia, 250);
+    });
+  });
+  const tot = slot.querySelector('[data-pc9f-total]');
+  if (tot) {
+    if (pc9fPagoHoje(pc9fEstado()).detalhe) tot.value = pc9fPagoHoje(pc9fEstado()).total;
+    tot.addEventListener('input', function () {
+      pc9fEstado().hojeTotal = Math.max(0, Number(tot.value) || 0);
+      pc9fGuardar();
+      clearTimeout(pc9fLigar.t); pc9fLigar.t = setTimeout(pc9fPintarPrevia, 250);
+    });
+  }
+  const limpar = document.getElementById('pc9fLimpar');
+  if (limpar) limpar.addEventListener('click', function () {
+    if (!window.confirm('Limpar os dados desta proposta e começar outra?')) return;
+    try { localStorage.removeItem(PC9F_CHAVE); } catch (e) {}
+    if (typeof precificacaoEstado !== 'undefined') { precificacaoEstado.cliente = ''; precificacaoEstado.conta = null; }
+    PC9.formal = pc9fNovo(null);
+    renderPrecificacaoConfigurador();
   });
   const pdf = document.getElementById('pc9fPdf');
   if (pdf) pdf.addEventListener('click', pc9fBaixar);
@@ -34507,6 +34692,8 @@ GV2.navHTML = function () {
       + '<button type="button" class="gv2-nav-it" data-gv2="menu:prova" data-dica="Prova dos números" title="Prova dos números"><span class="gv2-nav-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3zM9 12l2 2 4-4"/></svg></span><span class="gv2-nav-rot">Prova dos números</span></button>'
       + '<button type="button" class="gv2-nav-it' + (GV2.estado.aba === 'acessos' ? ' is-ativo' : '') + '" data-gv2="menu:acessos" data-dica="Acessos" title="Acessos"><span class="gv2-nav-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0113-6.2M18 15v6M15 18h6"/></svg></span><span class="gv2-nav-rot">Acessos</span></button>'
 
+      + (typeof INS !== 'undefined' && INS.liberado() ? '<button type="button" class="gv2-nav-it" data-gv2="menu:inside" data-dica="Inside" title="Área Inside · em teste"><span class="gv2-nav-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0118 0v2M2 14h5v7H4a2 2 0 01-2-2zM22 14h-5v7h3a2 2 0 002-2z"/></svg></span><span class="gv2-nav-rot">Inside</span></button>' : '')
+
       + (temDono ? '<button type="button" class="gv2-nav-it" data-gv2="menu:executivo" data-dica="Ver como executivo" title="Ver como executivo"><span class="gv2-nav-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z"/></svg></span><span class="gv2-nav-rot">Ver como executivo</span></button>' : '') + '</div>'
 
     + '<div class="gv2-nav-dir gv2-nav-atalhos"><small class="gv2-nav-rot">Atalhos</small>'
@@ -35924,6 +36111,7 @@ GV2.ligar = function () {
   document.documentElement.classList.toggle('gv2-on', on);
   if (!on) return;
   if (/^#\/?(acessos|desativar-acesso)$/.test(location.hash)) GV2.estado.aba = 'acessos';
+  if (location.hash === '#/inside' && typeof INS !== 'undefined') setTimeout(INS.tentarPeloEndereco, 0);
   if (!GV2.base && !GV2.carregando) GV2.carregar();
   else GV2.pintar();
 };
@@ -36544,6 +36732,7 @@ GV2.clique = function (ev) {
     GV2.estado.menu = false;
     if (o === 'prova') return GV2.ir('prova');
     if (o === 'acessos') return GV2.ir('acessos');
+    if (o === 'inside') { if (typeof INS !== 'undefined') INS.abrir(); return GV2.pintar(); }
 
     if (o === 'sair') { const bt = document.getElementById('perfilSairBtn'); if (bt) bt.click(); return; }
     if (o === 'tema') { if (typeof window.v5SetTema === 'function') window.v5SetTema(document.documentElement.getAttribute('data-tema') === 'escuro' ? 'sol' : 'escuro'); return GV2.pintar(); }
@@ -60384,5 +60573,395 @@ if (typeof GV2 !== 'undefined' && GV2.pintar && GV2.ABAS && GV2.render) {
 }
 </script>
 <!-- td:fim -->
+<!-- ══ ÁREA INSIDE (11/12/26) — INS-INICIO ══════════════════════════════════════════════
+     O "Meu dia" do closer do Inside, na marca Takeat 2026 (Inter, #D40000, #191919,
+     off-white #F2F1EB). EM TESTE: o botão só aparece para quem está em INS.LIBERADOS, e o
+     servidor (api/dados.js, recurso=inside) recusa qualquer outro login. Lê o HubSpot ao
+     vivo e não escreve nada. Referência: o dia do Caio Caiado (owner 92669210).
+     Protótipo aprovado: inside-2027/automacao/area-inside-prototipo.html. -->
+<style id="ins-css">
+#insRaiz{position:fixed;inset:0;z-index:2147483000;display:none;grid-template-columns:240px 1fr;background:#F2F1EB;color:#191919;font:500 14px/1.45 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+#insRaiz.is-aberta{display:grid}
+#insRaiz *{box-sizing:border-box}
+#insRaiz button{font:inherit;color:inherit;cursor:pointer}
+#insRaiz a{color:inherit}
+#insRaiz .ins-i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ins-nav{background:#191919;color:#fff;padding:24px 14px 18px;display:flex;flex-direction:column;gap:4px;min-height:0}
+.ins-logo{display:block;color:#fff;padding:0 10px 4px}
+.ins-logo svg{width:112px;height:auto;display:block}
+.ins-sub{padding:0 10px 22px;font:600 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#FF5C5C}
+.ins-it{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#BDBDBD!important;font-weight:500;text-align:left;width:100%}
+.ins-it:hover{background:#262626;color:#fff!important}
+.ins-it.is-on{background:#2B2B2B;color:#fff!important;font-weight:600;box-shadow:inset 3px 0 0 #D40000}
+.ins-pe{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.ins-cartao-nav{background:#262626;border-radius:14px;padding:14px}
+.ins-cartao-nav small{display:block;color:#9E9E9E;font-size:12px}
+.ins-cartao-nav b{display:block;font:700 20px/1.2 Inter,system-ui,sans-serif;margin:2px 0 8px}
+.ins-voltar{height:40px;border:1px solid #3A3A3A!important;border-radius:10px;background:transparent;color:#E0E0E0!important;display:flex;align-items:center;justify-content:center;gap:8px}
+.ins-main{padding:28px 32px;display:flex;flex-direction:column;gap:18px;min-width:0;overflow:auto}
+.ins-topo{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.ins-oi{color:#6B6B6B;font-size:13px}
+.ins-h1{font:700 28px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:2px 0 0}
+.ins-h1 em{font-style:normal;color:#D40000}
+.ins-quem{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E4E1D8;border-radius:999px;padding:6px 14px 6px 6px;font-size:13px}
+.ins-av{width:32px;height:32px;border-radius:50%;background:#D40000;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:700 12px Inter,system-ui,sans-serif;flex:none}
+.ins-card{background:#fff;border:1px solid #E4E1D8;border-radius:18px;padding:20px 22px;min-width:0;box-shadow:0 1px 2px rgba(25,25,25,.04),0 14px 32px -22px rgba(25,25,25,.18)}
+.ins-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.ins-cab h2{font:700 16px/1.25 Inter,system-ui,sans-serif;margin:0;display:flex;align-items:center;gap:8px}
+.ins-cab h2 .ins-i{color:#8A8A8A}
+.ins-tag{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:999px;font:600 12px Inter,system-ui,sans-serif;background:#EFEDE6;color:#5C5C5C;white-space:nowrap;flex:none}
+.ins-tag.is-ok{background:#E3F4EA;color:#17703F}.ins-tag.is-al{background:#FCE8E8;color:#B00000}.ins-tag.is-ouro{background:#FDF3D7;color:#8A5A00}
+.ins-mini{font-size:12.5px;color:#6B6B6B}
+.ins-hero{background:radial-gradient(130% 200% at 88% -40%,#2E2E2E 0%,#151515 58%);color:#fff;border-radius:20px;padding:22px 26px;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:34px;box-shadow:0 20px 44px -22px rgba(25,25,25,.6)}
+.ins-kick{display:flex;align-items:center;gap:10px;font:700 12px Inter,system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#FF6B6B}
+.ins-pulso{width:10px;height:10px;border-radius:50%;background:#FF3B3B;box-shadow:0 0 0 6px rgba(255,59,59,.18);animation:ins-p 1.4s ease-in-out infinite}
+@keyframes ins-p{50%{box-shadow:0 0 0 10px rgba(255,59,59,.05)}}
+.ins-hero h3{font:700 24px/1.2 Inter,system-ui,sans-serif;margin:8px 0 4px}
+.ins-hero .ins-mini{color:#BDBDBD;font-size:13.5px}
+.ins-hero.is-calmo{grid-template-columns:1fr auto}
+.ins-hero.is-calmo .ins-kick{color:#7DD3A7}
+.ins-hero.is-calmo .ins-pulso{background:#34C47C;box-shadow:0 0 0 6px rgba(52,196,124,.18);animation:none}
+.ins-relogio{text-align:center}
+.ins-arco{position:relative;width:88px;height:88px;margin:0 auto 4px}
+.ins-arco svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ins-arco b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 22px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ins-relogio small{color:#9E9E9E;font-size:12px}
+.ins-bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;border:1px solid #D6D2C7;background:#fff;font-weight:600;text-decoration:none;white-space:nowrap}
+.ins-bt.is-v{background:#D40000;border-color:#D40000;color:#fff!important;box-shadow:0 10px 22px -12px rgba(212,0,0,.8)}
+.ins-bt.is-g{height:54px;padding:0 24px;font-size:15px;border-radius:14px}
+.ins-g3{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:18px;min-height:0}
+.ins-passo{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:10px;min-height:56px;border-top:1px solid #EFEDE6;padding:6px 0;text-decoration:none}
+.ins-passo:first-of-type{border-top:0}
+.ins-passo .h{font:600 13px Inter,system-ui,sans-serif;color:#6B6B6B;font-variant-numeric:tabular-nums}
+.ins-passo b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ins-passo>div{min-width:0}
+.ins-passo.is-feito b{color:#8A8A8A}
+.ins-passo.is-agora{background:#FCE8E8;border-radius:12px;padding:6px 10px;margin:0 -10px;border-top-color:transparent}
+.ins-passo.is-agora .h{color:#B00000}
+.ins-passo.is-agora+.ins-passo{border-top-color:transparent}
+.ins-ok{width:24px;height:24px;border-radius:50%;background:#E3F4EA;color:#17703F;display:inline-flex;align-items:center;justify-content:center}
+.ins-ok .ins-i{width:13px;height:13px;stroke-width:3}
+.ins-vazio{padding:18px 0;color:#6B6B6B}
+.ins-fl{display:grid;grid-template-columns:96px 1fr 70px;align-items:center;gap:12px}
+.ins-fl span{font-weight:600}
+.ins-fl .v{text-align:right;font:700 19px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ins-fl .v small{font:600 12px Inter,system-ui,sans-serif;color:#9E9E9E}
+.ins-barra{height:12px;border-radius:6px;background:#EFEDE6;overflow:hidden}
+.ins-barra u{display:block;height:100%;border-radius:6px;background:#D40000;text-decoration:none}
+.ins-barra.is-fina{height:8px}
+.ins-taxa{font-size:12px;color:#9E9E9E;padding-left:108px;margin:-6px 0 -2px}
+.ins-fun{display:flex;flex-direction:column;gap:14px}
+.ins-mes{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px 0 0;border-top:1px solid #EFEDE6;margin-top:16px}
+.ins-anel{position:relative;width:96px;height:96px}
+.ins-anel svg{transform:rotate(-90deg)}
+.ins-anel b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 24px/1 Inter,system-ui,sans-serif}
+.ins-anel b small{font:600 11px Inter,system-ui,sans-serif;color:#9E9E9E;margin-top:3px}
+.ins-diz{display:flex;gap:12px;align-items:flex-start;background:#F7F6F1;border-radius:12px;padding:12px 14px;margin-top:16px;font-weight:600}
+.ins-diz .ins-i{color:#17703F;margin-top:1px}
+.ins-pd{display:grid;grid-template-columns:22px 34px 1fr auto;align-items:center;gap:10px;height:46px;padding:0 8px;border-radius:10px}
+.ins-pd.is-eu{background:#FCE8E8}
+.ins-pd .pos{font:800 14px Inter,system-ui,sans-serif;color:#9E9E9E;text-align:center}
+.ins-pd b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ins-pd em{font:700 15px Inter,system-ui,sans-serif;font-style:normal;font-variant-numeric:tabular-nums}
+.ins-total{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.ins-total b{font:800 40px/1 Inter,system-ui,sans-serif;letter-spacing:-.03em}
+.ins-festa{background:radial-gradient(130% 200% at 88% -40%,#2E2E2E 0%,#151515 58%);color:#fff;border-radius:22px;padding:30px 34px;display:grid;grid-template-columns:1fr 260px;gap:20px;position:relative;overflow:hidden;min-height:290px}
+.ins-festa h3{font:800 42px/1.08 Inter,system-ui,sans-serif;letter-spacing:-.03em;margin:12px 0 10px}
+.ins-festa h3 em{font-style:normal;color:#FFC94D}
+.ins-festa .ins-mini{color:#BDBDBD;font-size:14px;max-width:620px}
+.ins-nums{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
+.ins-nums div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 16px;color:#BDBDBD;font-size:12px}
+.ins-nums b{display:block;color:#fff;font:700 22px/1.15 Inter,system-ui,sans-serif}
+.ins-trofeu{display:flex;align-items:center;justify-content:center}
+.ins-trofeu span{width:200px;height:200px;border-radius:50%;background:radial-gradient(circle at 50% 40%,rgba(255,201,77,.35),rgba(255,201,77,0) 68%);display:flex;align-items:center;justify-content:center;color:#FFC94D}
+#insRaiz .ins-trofeu .ins-i{width:116px;height:116px;stroke-width:1.4}
+.ins-conf{position:absolute;inset:0;pointer-events:none}
+.ins-conf i{position:absolute;width:10px;height:5px;border-radius:2px;opacity:.9}
+.ins-g2{display:grid;grid-template-columns:1fr 1.25fr;gap:18px}
+.ins-comb{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
+.ins-comb div{background:#fff;border:1px solid #E4E1D8;border-radius:14px;padding:14px}
+.ins-comb b{display:block;font:700 13px/1.3 Inter,system-ui,sans-serif;margin:6px 0 4px}
+.ins-comb .n{font:800 13px Inter,system-ui,sans-serif;color:#D40000}
+.ins-erro{background:#fff;border:1px solid #F3C2C2;border-radius:14px;padding:16px 18px;color:#B00000}
+.ins-esq{height:14px;border-radius:7px;background:#EFEDE6;margin:12px 0}
+@media (max-width:1240px){.ins-g3{grid-template-columns:1fr 1fr}.ins-g2{grid-template-columns:1fr}.ins-comb{grid-template-columns:repeat(4,1fr)}}
+@media (max-width:760px){#insRaiz{grid-template-columns:1fr}.ins-nav{display:none}.ins-g3{grid-template-columns:1fr}.ins-hero{grid-template-columns:1fr}.ins-festa{grid-template-columns:1fr}.ins-comb{grid-template-columns:1fr 1fr}.ins-main{padding:18px}}
+</style>
+<div id="insRaiz" role="dialog" aria-label="Área Inside" aria-modal="true"></div>
+<script id="ins-js">
+const INS = {
+  LIBERADOS: ['julyan.takeat@gmail.com'],
+  aba: 'dia',
+  dados: null,
+  erro: null,
+  carregando: false,
+  timer: null,
+  META_DIA: { leads: 17, conversas: 8, demos: 4, clientes: 1.5 },
+  META_MES_CLIENTES: 30,
+  META_SQUAD_MES: 134
+};
+INS.liberado = function () {
+  const e = typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.email ? String(sessaoAtual.email).toLowerCase() : '';
+  return INS.LIBERADOS.indexOf(e) >= 0;
+};
+INS.e = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+INS.ic = function (d) { return '<svg class="ins-i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
+INS.IC = {
+  sol: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  trofeu: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM17 5h3v2a3 3 0 01-3 3M7 5H4v2a3 3 0 003 3',
+  relogio: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',
+  funil: 'M3 4h18l-7 8v6l-4 2v-8z',
+  pessoas: 'M9 4a4 4 0 100 8 4 4 0 000-8zM2 21v-1a6 6 0 0112 0v1M16 4a4 4 0 010 8M22 21v-1a6 6 0 00-4-5.7',
+  check: 'M20 6L9 17l-5-5',
+  graf: 'M3 3v18h18M7 15l4-4 3 3 6-6',
+  seta: 'M19 12H5M11 6l-6 6 6 6',
+  abrir: 'M14 3h7v7M10 14L21 3M21 14v5a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h5',
+  recarregar: 'M21 12a9 9 0 01-15.5 6.3M3 12A9 9 0 0118.5 5.7M21 4v5h-5M3 20v-5h5'
+};
+INS.HS = 'https://app.hubspot.com/contacts/24373118/record/0-3/';
+INS.hora = function (t) { const d = new Date(t); return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(':00', 'h').replace(':', 'h'); };
+INS.num = function (n) { return n == null ? '—' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
+INS.reais = function (n) { return n == null ? null : 'R$ ' + Math.round(n).toLocaleString('pt-BR'); };
+INS.pct = function (a, b) { return b ? Math.max(0, Math.min(100, Math.round(100 * a / b))) : 0; };
+INS.ini = function (nome) { return String(nome || '?').split(' ').filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); };
+INS.primeiro = function (nome) { return nome ? String(nome).split(' ')[0] : null; };
+
+INS.abrir = function () {
+  if (!INS.liberado()) return;
+  if (!document.getElementById('ins-fonte')) {
+    const l = document.createElement('link'); l.id = 'ins-fonte'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap';
+    document.head.appendChild(l);
+  }
+  const r = document.getElementById('insRaiz');
+  r.classList.add('is-aberta');
+  document.documentElement.style.overflow = 'hidden';
+  if (location.hash !== '#/inside') history.replaceState(null, '', '#/inside');
+  INS.pintar();
+  INS.carregar(false);
+  clearInterval(INS.timer);
+  INS.timer = setInterval(function () { INS.carregar(false); }, 90000);
+  clearInterval(INS.tic);
+  INS.tic = setInterval(function () { if (INS.aba === 'dia' && INS.dados && INS.dados.leadNovo) INS.pintar(); }, 1000);
+};
+INS.fechar = function () {
+  document.getElementById('insRaiz').classList.remove('is-aberta');
+  document.documentElement.style.overflow = '';
+  clearInterval(INS.timer); clearInterval(INS.tic);
+  if (location.hash === '#/inside') history.replaceState(null, '', location.pathname + location.search);
+};
+INS.carregar = async function (fresco) {
+  if (INS.carregando) return;
+  INS.carregando = true;
+  try {
+    const { data } = await supa.auth.getSession();
+    const token = data && data.session ? data.session.access_token : null;
+    if (!token) throw new Error('Sem sessão. Entre de novo.');
+    const resp = await fetch('/api/dados?recurso=inside' + (fresco ? '&fresco=1' : ''), { headers: { Authorization: 'Bearer ' + token } });
+    const corpo = await resp.json().catch(function () { return null; });
+    if (!resp.ok || !corpo || !corpo.ok) throw new Error((corpo && corpo.erro) || ('Resposta ' + resp.status));
+    INS.dados = corpo; INS.erro = null;
+  } catch (e) {
+
+    INS.erro = e.message || String(e);
+  } finally {
+    INS.carregando = false;
+    INS.pintar();
+  }
+};
+
+INS.navHTML = function () {
+  const d = INS.dados;
+  const sq = d ? d.squad.clientesMes : null;
+  return '<nav class="ins-nav" aria-label="Área Inside">'
+    + '<span class="ins-logo">' + (typeof PC9F_LOGO !== 'undefined' ? PC9F_LOGO : '<b>Takeat</b>') + '</span>'
+    + '<span class="ins-sub">Inside Sales</span>'
+    + '<button type="button" class="ins-it' + (INS.aba === 'dia' ? ' is-on' : '') + '" data-ins="aba:dia">' + INS.ic(INS.IC.sol) + 'Meu dia</button>'
+    + '<button type="button" class="ins-it' + (INS.aba === 'vitorias' ? ' is-on' : '') + '" data-ins="aba:vitorias">' + INS.ic(INS.IC.trofeu) + 'Vitórias</button>'
+    + '<div class="ins-pe">'
+    + '<div class="ins-cartao-nav"><small>Squad no mês</small><b>' + (sq == null ? '—' : sq + ' de ' + INS.META_SQUAD_MES) + '</b><div class="ins-barra is-fina" style="background:#3A3A3A"><u style="width:' + INS.pct(sq || 0, INS.META_SQUAD_MES) + '%;background:#34C47C"></u></div></div>'
+    + '<button type="button" class="ins-voltar" data-ins="fechar">' + INS.ic(INS.IC.seta) + 'Voltar ao Cockpit</button>'
+    + '</div></nav>';
+};
+
+INS.topoHTML = function (frase) {
+  const d = INS.dados;
+  const nome = (d && d.nome) || 'Caio Caiado';
+  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' });
+  const medido = d && d.medidoEm ? ' · lido do HubSpot às ' + INS.hora(d.medidoEm) : '';
+  return '<div class="ins-topo"><div><div class="ins-oi">' + INS.e(hoje.charAt(0).toUpperCase() + hoje.slice(1)) + INS.e(medido) + '</div><h1 class="ins-h1">' + frase + '</h1></div>'
+    + '<div style="display:flex;gap:10px;align-items:center">'
+    + '<button type="button" class="ins-bt" data-ins="recarregar" title="Ler o HubSpot de novo">' + INS.ic(INS.IC.recarregar) + (INS.carregando ? 'Lendo…' : 'Atualizar') + '</button>'
+    + '<span class="ins-quem"><span class="ins-av">' + INS.e(INS.ini(nome)) + '</span><span><b>' + INS.e(nome) + '</b><br><span class="ins-mini">closer · referência</span></span></span></div></div>';
+};
+
+INS.heroHTML = function (d) {
+  const n = d.leadNovo;
+  if (!n) {
+    return '<div class="ins-hero is-calmo"><div><div class="ins-kick"><span class="ins-pulso"></span>Nenhum lead novo esperando</div>'
+      + '<h3>A fila de leads novos está zerada.</h3><div class="ins-mini">Quando um lead do site cair para você, ele aparece aqui com o relógio dos 5 minutos.</div></div>'
+      + '<span class="ins-tag is-ok">em dia</span></div>';
+  }
+  const passou = Math.max(0, Date.now() - n.criadoEm);
+  const resta = 5 * 60000 - passou;
+  const estourou = resta <= 0;
+  const mm = Math.floor(Math.abs(resta) / 60000), ss = Math.floor((Math.abs(resta) % 60000) / 1000);
+  const rel = mm + ':' + String(ss).padStart(2, '0');
+  const C = 238.8, frac = estourou ? 1 : passou / 300000;
+  return '<div class="ins-hero"><div><div class="ins-kick"><span class="ins-pulso"></span>Lead novo · é seu</div>'
+    + '<h3>' + INS.e(n.nome) + '</h3>'
+    + '<div class="ins-mini">Chegou às ' + INS.hora(n.criadoEm) + (n.valor ? ' · ' + INS.reais(n.valor) + ' no negócio' : '') + '</div></div>'
+    + '<div class="ins-relogio"><div class="ins-arco"><svg viewBox="0 0 88 88"><circle cx="44" cy="44" r="38" stroke="rgba(255,255,255,.12)" stroke-width="6" fill="none"/><circle cx="44" cy="44" r="38" stroke="#FF3B3B" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C * frac).toFixed(1) + '"/></svg><b>' + (estourou ? '+' : '') + rel + '</b></div>'
+    + '<small>' + (estourou ? 'passou dos 5 minutos' : 'para ligar em 5 minutos') + '</small></div>'
+    + '<a class="ins-bt is-v is-g" href="' + INS.HS + encodeURIComponent(n.id) + '" target="_blank" rel="noopener">' + INS.ic(INS.IC.abrir) + 'Abrir no HubSpot</a></div>';
+};
+
+INS.diaHTML = function (d) {
+
+  const agora = Date.now();
+  const feitas = d.tarefas.filter(function (t) { return t.feita; }).length;
+  const abertas = d.tarefas.filter(function (t) { return !t.feita && t.hora; })
+    .map(function (t) { return { t: t.hora, titulo: t.titulo, tipo: 'tarefa' }; })
+    .concat(d.agenda.filter(function (m) { return m.hora + 3600000 >= agora; }).map(function (m) { return { t: m.hora, titulo: m.titulo, tipo: 'reuniao' }; }))
+    .sort(function (a, b) { return a.t - b.t; });
+  const atras = abertas.filter(function (x) { return x.t < agora; }).length;
+  let marcou = false;
+  const linhas = abertas.slice(0, 8).map(function (x) {
+    let cls = '';
+    if (!marcou && x.t >= agora - 3600000) { marcou = true; cls = ' is-agora'; }
+    const tag = x.tipo === 'reuniao' ? '<span class="ins-tag is-al">reunião</span>' : (x.t < agora ? '<span class="ins-tag is-al">atrasada</span>' : '<span class="ins-tag">tarefa</span>');
+    return '<div class="ins-passo' + cls + '"><span class="h">' + INS.hora(x.t) + '</span><div><b>' + INS.e(x.titulo) + '</b></div>' + tag + '</div>';
+  }).join('');
+  const mais = abertas.length > 8 ? '<div class="ins-mini" style="padding-top:8px">+ ' + (abertas.length - 8) + ' abertas no HubSpot</div>' : '';
+  const pct = d.tarefas.length ? Math.round(100 * feitas / d.tarefas.length) : 0;
+  return '<div class="ins-card" style="display:flex;flex-direction:column"><div class="ins-cab"><h2>' + INS.ic(INS.IC.relogio) + 'Próximos passos de hoje</h2><span class="ins-tag' + (abertas.length ? '' : ' is-ok') + '">' + feitas + ' de ' + d.tarefas.length + ' feitas</span></div>'
+    + '<div class="ins-barra is-fina" style="margin-bottom:10px"><u style="width:' + pct + '%;background:#17703F"></u></div>'
+    + (linhas || '<div class="ins-vazio">' + (d.tarefas.length ? 'Todas as tarefas de hoje saíram. Todo negócio tem próximo passo?' : 'Nenhuma tarefa com hora para hoje no HubSpot.') + '</div>') + mais
+    + (atras ? '<div class="ins-diz" style="margin-top:auto">' + INS.ic(INS.IC.relogio) + '<span>' + (atras === 1 ? '1 tarefa passou da hora' : atras + ' tarefas passaram da hora') + '. Sem registro, não aconteceu.</span></div>' : '')
+    + '</div>';
+};
+
+INS.funilHTML = function (d) {
+  const M = INS.META_DIA, h = d.hoje;
+  const linha = function (rot, v, meta, cor) {
+    return '<div class="ins-fl"><span>' + rot + '</span><div class="ins-barra"><u style="width:' + INS.pct(v, meta) + '%;background:' + cor + '"></u></div><span class="v">' + INS.num(v) + '<small> /' + INS.num(meta) + '</small></span></div>';
+  };
+  const J = d.janelas;
+  const ritmo = Math.round(INS.META_MES_CLIENTES * J.uteisAteHoje / J.uteis);
+  const proj = J.uteisAteHoje ? Math.round(d.mes.clientes / J.uteisAteHoje * J.uteis) : 0;
+  const C = 2 * Math.PI * 42;
+  const fr = Math.min(1, d.mes.clientes / INS.META_MES_CLIENTES);
+  const noRitmo = d.mes.clientes >= ritmo;
+  return '<div class="ins-card" style="display:flex;flex-direction:column"><div class="ins-cab"><h2>' + INS.ic(INS.IC.funil) + 'O funil de hoje</h2><span class="ins-tag">da meta ao dia</span></div>'
+    + '<div class="ins-fun">'
+    + linha('Leads', h.leads, M.leads, '#191919')
+    + '<div class="ins-taxa">metade vira conversa</div>'
+    + linha('Conversas', h.conversas, M.conversas, '#5C5C5C')
+    + '<div class="ins-taxa">metade vira demo</div>'
+    + linha('Demos', h.demos, M.demos, '#D40000')
+    + '<div class="ins-taxa">1 em cada 3 fecha</div>'
+    + linha('Clientes', h.clientes, M.clientes, '#E0A100')
+    + '</div>'
+    + '<div class="ins-mes"><div class="ins-anel"><svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="42" stroke="#EFEDE6" stroke-width="9" fill="none"/><circle cx="48" cy="48" r="42" stroke="' + (noRitmo ? '#17703F' : '#D40000') + '" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - fr)).toFixed(1) + '"/></svg><b>' + d.mes.clientes + '<small>de ' + INS.META_MES_CLIENTES + '</small></b></div>'
+    + '<div><b>Clientes no mês</b><div class="ins-mini" style="margin-top:2px">dia útil ' + J.uteisAteHoje + ' de ' + J.uteis + ' · o ritmo pede ' + ritmo + '</div>'
+    + '<div class="ins-mini" style="margin-top:6px">' + d.mes.leads + ' leads · ' + d.mes.conversas + ' conversas · ' + d.mes.demos + ' demos' + (d.taxaFecha != null ? ' · <b style="color:#17703F">' + d.taxaFecha + '%</b> das demos fecham' : '') + '</div></div></div>'
+    + '<div class="ins-diz">' + INS.ic(INS.IC.graf) + '<span>' + (J.uteisAteHoje ? 'No ritmo de hoje, o mês fecha com ~' + proj + ' clientes.' : 'O mês começa hoje.') + '</span></div>'
+    + '</div>';
+};
+
+INS.squadHTML = function (d) {
+  const r = d.squad.ranking;
+  const eu = r.findIndex(function (x) { return x.eu; });
+  const mostrar = r.slice(0, 3);
+  if (eu >= 3) mostrar.push(r[eu]);
+  const cores = ['#B7791F', '#8A8A8A', '#9A5B13'];
+  const lin = mostrar.map(function (x) {
+    const pos = r.indexOf(x) + 1;
+    const nome = x.eu ? 'Você' : (INS.primeiro(x.nome) || 'Closer');
+    return '<div class="ins-pd' + (x.eu ? ' is-eu' : '') + '"><span class="pos" style="color:' + (cores[pos - 1] || '#9E9E9E') + '">' + pos + '</span><span class="ins-av" style="background:' + (x.eu ? '#D40000' : '#191919') + '">' + INS.e(INS.ini(x.eu ? d.nome : x.nome)) + '</span><b>' + INS.e(nome) + '</b><em>' + x.clientes + '</em></div>';
+  }).join('');
+  const meu = eu >= 0 ? r[eu].clientes : 0;
+  return '<div class="ins-card" style="display:flex;flex-direction:column"><div class="ins-cab"><h2>' + INS.ic(INS.IC.pessoas) + 'A squad no mês</h2>' + (eu >= 0 ? '<span class="ins-tag is-ouro">' + (eu + 1) + 'º lugar</span>' : '') + '</div>'
+    + '<div class="ins-total"><b>' + d.squad.clientesMes + '</b><span class="ins-mini">clientes do Inside · meta ' + INS.META_SQUAD_MES + '</span></div>'
+    + '<div class="ins-barra"><u style="width:' + INS.pct(d.squad.clientesMes, INS.META_SQUAD_MES) + '%;background:#17703F"></u></div>'
+    + '<div class="ins-mini" style="margin:14px 0 6px">Quem mais trouxe cliente · só o total de cada um</div>'
+    + (lin || '<div class="ins-vazio">Nenhuma venda no mês ainda.</div>')
+    + '<div class="ins-diz" style="margin-top:auto">' + INS.ic(INS.IC.trofeu) + '<span>Você fez ' + meu + ' de ' + d.squad.clientesMes + ' clientes da squad no mês.</span></div>'
+    + '</div>';
+};
+
+INS.vitoriasHTML = function (d) {
+  const u = d.squad.ultimaVenda;
+  const conf = [[44, 9, '#FFC94D', 25], [62, 6, '#34C47C', 0], [70, 90, '#60A5FA', 60], [58, 18, '#FFC94D', -15], [66, 72, '#FF5C5C', 40], [74, 10, '#60A5FA', 0], [92, 30, '#34C47C', 70], [88, 84, '#FFC94D', -50], [96, 62, '#FF5C5C', -35], [80, 50, '#FFC94D', 80]]
+    .map(function (c) { return '<i style="left:' + c[0] + '%;top:' + c[1] + '%;background:' + c[2] + ';transform:rotate(' + c[3] + 'deg)"></i>'; }).join('');
+  const quem = u ? (u.ownerId === d.ownerId ? 'sua' : 'do ' + (INS.primeiro(u.dono) || 'closer')) : '';
+  const festa = u ? '<div class="ins-festa"><div class="ins-conf">' + conf + '</div><div style="position:relative">'
+    + '<div class="ins-kick" style="color:#FFC94D">' + INS.ic(INS.IC.trofeu) + 'A última venda da squad</div>'
+    + '<h3>Venda <em>' + INS.e(quem) + '</em>!</h3>'
+    + '<div class="ins-mini">' + INS.e(u.nome) + ' virou cliente ' + INS.e(new Date(u.quando).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })) + ', às ' + INS.hora(u.quando) + '.</div>'
+    + '<div class="ins-nums">' + (u.valor ? '<div><b>' + INS.reais(u.valor) + '</b>no negócio</div>' : '') + '<div><b>' + d.squad.clientesMes + '</b>da squad no mês</div><div><b>' + d.mes.clientes + '</b>suas no mês</div></div>'
+    + '</div><div class="ins-trofeu"><span>' + INS.ic(INS.IC.trofeu) + '</span></div></div>'
+    : '<div class="ins-festa"><div><div class="ins-kick" style="color:#FFC94D">' + INS.ic(INS.IC.trofeu) + 'Vitórias</div><h3>A primeira venda do mês <em>vem aí</em>.</h3></div></div>';
+
+  const r = d.squad.ranking;
+  const euI = r.findIndex(function (x) { return x.eu; });
+  const visiveis = r.slice(0, 3).concat(euI >= 3 ? [r[euI]] : []);
+  const lista = visiveis.map(function (x) {
+    const i = r.indexOf(x);
+    return '<div class="ins-pd' + (x.eu ? ' is-eu' : '') + '"><span class="pos">' + (i + 1) + '</span><span class="ins-av" style="background:' + (x.eu ? '#D40000' : '#191919') + '">' + INS.e(INS.ini(x.eu ? d.nome : x.nome)) + '</span><b>' + INS.e(x.eu ? 'Você' : (x.nome || 'Closer')) + '</b><em>' + x.clientes + '</em></div>';
+  }).join('');
+  const C7 = [
+    ['O lead nunca espera', 'Lead novo em 5 minutos; fila da noite zerada às 11h.'],
+    ['Sem registro, não aconteceu', 'Ligação, WhatsApp e demo no HubSpot na hora.'],
+    ['Todo negócio tem próximo passo', 'Nenhum negócio aberto sem tarefa futura.'],
+    ['Toda demo pede o fechamento', 'Demo nos horários travados, com a proposta na mesa.'],
+    ['Ninguém joga lead fora', 'Perdido só depois do dia 14, com o motivo real.'],
+    ['Quem acerta ensina', 'O que mais converte vira roteiro da squad.'],
+    ['O número é de todos', d.squad.clientesMes + ' de ' + INS.META_SQUAD_MES + ' clientes da squad no mês.']
+  ];
+  return '<div style="display:flex;flex-direction:column;gap:18px">' + festa
+    + '<div class="ins-g2"><div class="ins-card"><div class="ins-cab"><h2>' + INS.ic(INS.IC.pessoas) + 'Pódio do mês</h2><span class="ins-mini">o pódio e você · só o total</span></div>' + (lista || '<div class="ins-vazio">Nenhuma venda no mês ainda.</div>') + '</div>'
+    + '<div class="ins-card"><div class="ins-cab"><h2>' + INS.ic(INS.IC.trofeu) + 'Suas vitórias no mês</h2></div>'
+    + '<div class="ins-total"><b>' + d.mes.clientes + '</b><span class="ins-mini">clientes · meta ' + INS.META_MES_CLIENTES + '</span></div>'
+    + '<div class="ins-barra"><u style="width:' + INS.pct(d.mes.clientes, INS.META_MES_CLIENTES) + '%;background:#17703F"></u></div>'
+    + '<div class="ins-mini" style="margin-top:12px">' + d.mes.demos + ' demos no mês' + (d.taxaFecha != null ? ' · ' + d.taxaFecha + '% fecharam' : '') + ' · ' + d.mes.conversas + ' conversas · ' + d.mes.leads + ' leads</div></div></div>'
+    + '<div><div class="ins-cab"><h2>' + INS.ic(INS.IC.pessoas) + 'Os 7 combinados</h2><span class="ins-mini">cultura é o que se faz todo dia</span></div>'
+    + '<div class="ins-comb">' + C7.map(function (c, i) { return '<div><span class="n">' + (i + 1) + '</span><b>' + INS.e(c[0]) + '</b><span class="ins-mini">' + INS.e(c[1]) + '</span></div>'; }).join('') + '</div></div>'
+    + '</div>';
+};
+
+INS.pintar = function () {
+  const raiz = document.getElementById('insRaiz');
+  if (!raiz || !raiz.classList.contains('is-aberta')) return;
+  const d = INS.dados;
+  let corpo;
+  if (!d) {
+    corpo = INS.topoHTML(INS.erro ? 'Não consegui ler o HubSpot.' : 'Lendo o dia no HubSpot…')
+      + (INS.erro ? '<div class="ins-erro">' + INS.e(INS.erro) + '</div>' : '<div class="ins-card"><div class="ins-esq" style="width:60%"></div><div class="ins-esq"></div><div class="ins-esq" style="width:80%"></div></div>');
+  } else if (INS.aba === 'vitorias') {
+    corpo = INS.topoHTML('Vitórias da <em>squad</em>') + (INS.erro ? '<div class="ins-erro">Não consegui atualizar agora: ' + INS.e(INS.erro) + '. Os números são da última leitura.</div>' : '') + INS.vitoriasHTML(d);
+  } else {
+    const falta = Math.max(0, INS.META_DIA.demos - d.hoje.demos);
+    const frase = falta ? 'Falta' + (falta > 1 ? 'm' : '') + ' <em>' + falta + ' demo' + (falta > 1 ? 's' : '') + '</em> para o dia.' : 'As <em>' + INS.META_DIA.demos + ' demos</em> do dia estão na agenda.';
+    corpo = INS.topoHTML(frase) + (INS.erro ? '<div class="ins-erro">Não consegui atualizar agora: ' + INS.e(INS.erro) + '. Os números são da última leitura.</div>' : '')
+      + INS.heroHTML(d) + '<div class="ins-g3">' + INS.diaHTML(d) + INS.funilHTML(d) + INS.squadHTML(d) + '</div>';
+  }
+  raiz.innerHTML = INS.navHTML() + '<main class="ins-main">' + corpo + '</main>';
+};
+
+document.getElementById('insRaiz').addEventListener('click', function (ev) {
+  const alvo = ev.target.closest('[data-ins]');
+  if (!alvo) return;
+  const p = alvo.getAttribute('data-ins').split(':');
+  if (p[0] === 'aba') { INS.aba = p[1]; return INS.pintar(); }
+  if (p[0] === 'fechar') return INS.fechar();
+  if (p[0] === 'recarregar') return INS.carregar(true);
+});
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && document.getElementById('insRaiz').classList.contains('is-aberta')) INS.fechar(); });
+
+INS.tentarPeloEndereco = function () { if (location.hash === '#/inside' && INS.liberado()) INS.abrir(); };
+window.addEventListener('hashchange', INS.tentarPeloEndereco);
+</script>
+<!-- INS-FIM -->
 </body>
 </html>
