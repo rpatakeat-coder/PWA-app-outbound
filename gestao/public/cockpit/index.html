@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@e96cdafd.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@14307944.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "e96cdafd";
+  var VERSAO = "14307944";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -5556,6 +5556,8 @@ button.gv2-v4-chip-av:hover{filter:brightness(1.1);}
 .lb-pes{border:1px solid var(--gv2-line);background:var(--gv2-chip);border-radius:999px;padding:2px 10px;font:600 12px/1.6 var(--gv2-font);color:var(--gv2-ink);cursor:pointer;}
 .lb-pes small{font:500 11.5px/1 var(--gv2-font);color:var(--gv2-mute);}
 .lb-bt{flex:none;align-self:center;}
+
+@media (max-width:640px){.lb-l{flex-wrap:wrap;}.lb-tx{flex:1 1 calc(100% - 24px);}.lb-bt{margin-left:20px;}}
 .rel-1a1 > .pl-online{font:500 12px/1.45 var(--gv2-font);color:var(--gv2-rota);}
 .rel-1a1 details{font:500 12px/1.45 var(--gv2-font);color:var(--gv2-mute);}
 .rel-1a1 summary{cursor:pointer;font-weight:600;color:var(--gv2-ink);}
@@ -9878,6 +9880,9 @@ button.h5-p:hover{background:var(--gv2-hov);}
   .h5-chave{width:100%;}
   .h5-cab > div{flex-direction:column;align-items:flex-start;gap:0;}
   .h5-cab span{white-space:normal;}
+
+  .h5-cab b{white-space:normal;}
+  .h5-cab > .h5-bt,.h5-cab > button{flex:0 0 auto;}
   .h5-chave button{flex:1;height:44px;padding:0 6px;}
   .h5-frase,.h5-frase.is-longa{font-size:18px;margin:10px 0 12px;}
   .h5-grade{grid-template-columns:minmax(0,1fr);}
@@ -13219,6 +13224,8 @@ function reciclagemEm(lead) {
   if (!dono || dono.foraDoTime) return null;
 
   if (typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.role === 'manager' && String(sessaoAtual.ownerId) === String(lead.ownerId)) return null;
+
+  if (typeof sessaoAtual !== 'undefined' && sessaoAtual && sessaoAtual.visaoDeGestor && String(sessaoAtual.ownerId) === String(lead.ownerId)) return null;
   if (typeof leadTemProximoPasso === 'function' && leadTemProximoPasso(lead)) return null;
   return Math.max(1, RECICLA_DIAS + 1 - dias);
 }
