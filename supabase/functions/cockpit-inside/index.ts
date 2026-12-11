@@ -12,7 +12,7 @@
 // - verify_jwt desligado na publicação: a sessão é conferida no código (401 sem ela).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { diaDoCloser } from 'https://raw.githubusercontent.com/julyanrib/cockpit-unificado/76a2682bf7cc1a0971ec45572b50feb9f0701236/lib/inside.mjs';
+import { diaDoCloser } from 'https://raw.githubusercontent.com/julyanrib/cockpit-unificado/0219a9ff26be6f6ecd0abc5b7a00b115a81ec7b3/lib/inside.mjs';
 
 const LIBERADOS = ['outbound@takeat.app', 'julyan.takeat@gmail.com'];
 const REFERENCIA = '92669210'; // Caio Caiado, closer do Inside
