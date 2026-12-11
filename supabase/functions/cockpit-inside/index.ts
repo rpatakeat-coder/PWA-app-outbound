@@ -12,7 +12,7 @@
 // - verify_jwt desligado na publicação: a sessão é conferida no código (401 sem ela).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { diaDoCloser } from 'https://raw.githubusercontent.com/julyanrib/cockpit-unificado/900028bee459396d7a8df632739898769037b203/lib/inside.mjs';
+import { diaDoCloser } from 'https://raw.githubusercontent.com/julyanrib/cockpit-unificado/76a2682bf7cc1a0971ec45572b50feb9f0701236/lib/inside.mjs';
 
 const LIBERADOS = ['outbound@takeat.app', 'julyan.takeat@gmail.com'];
 const REFERENCIA = '92669210'; // Caio Caiado, closer do Inside
@@ -26,7 +26,7 @@ const CORS = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-// 60 s por dono: a tela relê a cada 90 s e no botão Atualizar (que pede fresco=1)
+// 5 min por dono (429 em 11/12: a cota de busca do HubSpot é da conta inteira); Atualizar pede fresco=1
 const CACHE: Record<string, { em: number; dados: Record<string, unknown> }> = {};
 
 Deno.serve(async (req) => {
@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const owner = /^\d+$/.test(url.searchParams.get('owner') ?? '') ? url.searchParams.get('owner')! : REFERENCIA;
   const guardado = CACHE[owner];
-  if (guardado && Date.now() - guardado.em < 60000 && url.searchParams.get('fresco') !== '1') {
+  if (guardado && Date.now() - guardado.em < 300000 && url.searchParams.get('fresco') !== '1') {
     return json(200, { ok: true, cache: true, ...guardado.dados });
   }
 
