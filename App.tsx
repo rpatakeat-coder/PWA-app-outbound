@@ -92,6 +92,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 // este arquivo ja as passava (radius/minPoints/maxZoom/clusterColor).
 import MapView, { Marker, Polyline, Circle, type MapViewHandle as RNMapView } from './src/map';
 import { leituraRecente, ouvirLeituras, escolherLeitura, RESERVA_IDADE_MS, RESERVA_ERRO_M } from './src/map/leituraDoGps';
+import { checkinEmSerie, type UltimoCheckin } from './src/utils/checkinEmSerie';
 import * as Location from 'expo-location';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CLIENT_LIST_COLUMNS, useClientSearch, useClients } from './src/hooks/useClients';
@@ -4279,12 +4280,12 @@ function MainApp() {
   const perguntasDoPinoFeitasRef = useRef<Set<string>>(new Set());
   // O último check-in deste aparelho (hora, ponto, lead): a regra do check-in em série.
   // Guardado também no aparelho, para recarregar o app não zerar a regra.
-  const ultimoCheckinRef = useRef<{ t: number; lat: number; lon: number; clientId: string } | null>((() => {
+  const ultimoCheckinRef = useRef<UltimoCheckin | null>((() => {
     try { const v = JSON.parse(localStorage.getItem('takeat-ultimo-checkin') || 'null'); return v && typeof v.t === 'number' ? v : null; } catch { return null; }
   })());
-  const marcarUltimoCheckin = (clientId: string, lat: number | null, lon: number | null) => {
+  const marcarUltimoCheckin = (clientId: string, lat: number | null, lon: number | null, pinoLat?: number | null, pinoLon?: number | null) => {
     if (lat == null || lon == null) return;
-    ultimoCheckinRef.current = { t: Date.now(), lat, lon, clientId };
+    ultimoCheckinRef.current = { t: Date.now(), lat, lon, clientId, pinoLat: pinoLat ?? null, pinoLon: pinoLon ?? null };
     try { localStorage.setItem('takeat-ultimo-checkin', JSON.stringify(ultimoCheckinRef.current)); } catch { /* sem storage: vale só nesta sessão */ }
   };
   regiaoRef.current = mapRegion;
@@ -5950,11 +5951,11 @@ function MainApp() {
       // feitos do mesmo ponto (< 50 m) em menos de 3 minutos — o raio de 200 m do banco
       // aceita cada um, mas ninguém visita três restaurantes em três minutos. O segundo
       // em série só entra com a foto da fachada deste lugar, que o gestor vê no Cockpit.
-      const emSerie = (() => {
-        const u = ultimoCheckinRef.current;
-        if (!u || u.clientId === client.id || userLat == null || userLon == null) return false;
-        return (Date.now() - u.t) < 3 * 60_000 && distanceMeters(userLat, userLon, u.lat, u.lon) < 50;
-      })();
+      // 11/12/26: o vizinho de rua na porta não é série (ver src/utils/checkinEmSerie.ts)
+      const emSerie = checkinEmSerie({
+        ultimo: ultimoCheckinRef.current, clientId: client.id, agora: Date.now(),
+        userLat, userLon, precisaoM: fixAccuracy, pinoLat: targetLat, pinoLon: targetLon,
+      });
       if (!fotoProva && emSerie) {
         const r = await perguntar(
           'Foto da fachada',
@@ -6039,7 +6040,7 @@ function MainApp() {
               dealId: client.id_hubspot ?? null, ...(fotoProva ? { foto: fotoProva } : {}) },
           });
           Toast.mostrar(`Sem sinal · check-in em ${nomeDoLead}${fotoProva ? ' com a foto' : ''} na fila, sobe sozinho`, 'fila');
-          marcarUltimoCheckin(client.id, userLat, userLon);
+          marcarUltimoCheckin(client.id, userLat, userLon, corrigirPino ? userLat : targetLat, corrigirPino ? userLon : targetLon);
           /* A FICHA ABRE MESMO SEM SINAL (auditoria 14/10/26): antes o executivo tinha de lembrar de
              voltar depois. Tudo o que ela manda já sabe ir para a fila, atrás do check-in. */
           /* cliente ativo sem sinal: a folha abre igual; a resposta espera o check-in subir (responder_relacionamento) */
@@ -6064,7 +6065,7 @@ function MainApp() {
           return;
         }
       }
-      marcarUltimoCheckin(client.id, userLat, userLon);
+      marcarUltimoCheckin(client.id, userLat, userLon, corrigirPino ? userLat : targetLat, corrigirPino ? userLon : targetLon);
       /* "O RESTAURANTE É AQUI?" (02/11/26, o menor erro de pino). Com GPS de ±40 m e o pino longe dele
          (mais de 100 m se confirmado na porta, 50 m se exato não confirmado, 30 m se aproximado —
          precisaoDoPino.ts), pergunta DEPOIS de a visita estar gravada, também DENTRO do raio de 200/500 m
