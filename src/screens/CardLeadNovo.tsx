@@ -915,9 +915,11 @@ export function TopoCardNovo({ d, a }: { d: DadosCardNovo; a: AcoesCardNovo }) {
         </View>
       )}
       <AcaoPrincipal d={d} a={a} />
+      {/* a etapa e o mover sobem (Julyan, 10/12/26: "isso tanto no cockpit e no app"): ficavam depois da grade e
+          dos fatos, quase no pé da ficha. Mesma ordem da ficha do Cockpit: próximo passo, etapa, o resto. */}
+      <BlocoNegocio d={d} a={a} />
       <GradeEspiada d={d} a={{ ...a, onExpandir: undefined }} />
       <Fatos d={d} />
-      <BlocoNegocio d={d} a={a} />
       <View style={s.linhaInfo}>
         <Text style={s.infoRotulo}>DONO</Text>
         <Text style={[s.infoValor, d.pino.dono === 'sem' && { color: 'var(--amarelo-sem-dono-texto)' }]} numberOfLines={1}>{dono}</Text>
