@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>
-/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@2591e784.
+/* Gerado por scripts/importar-cockpit.cjs a partir de cockpit-unificado@4900ff8e.
    As rotas /api/* do Cockpit viram Edge Functions do APP. */
 (function () {
   /* Sem painel antigo desde 19/10/2026: #/acessos e #/desativar-acesso abrem a aba Acessos do proprio Cockpit. */
@@ -34,7 +34,7 @@
      cortado as 08:47 com a correcao no ar desde 00:30. A pagina compara o commit dela com
      o versao.json publicado (a cada 5 min e quando a aba volta para a frente) e, se mudou,
      mostra uma faixa com "Atualizar". Nao recarrega sozinha: pode haver algo sendo preenchido. */
-  var VERSAO = "2591e784";
+  var VERSAO = "4900ff8e";
   var avisada = false;
   function conferirVersao() {
     if (avisada) return;
@@ -64,6 +64,15 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Cockpit — HubSpot + Daily</title>
+<script>
+
+(function () {
+  try {
+    var s = JSON.parse(localStorage.getItem('sb-mxyjvijclhlxrlafqcrz-auth-token') || 'null');
+    if (s && (s.refresh_token || (s.currentSession && s.currentSession.refresh_token))) document.documentElement.classList.add('tem-sessao');
+  } catch (e) {}
+})();
+</script>
 <script>
 
 (function () {
@@ -119,6 +128,10 @@
      pedida (que é como um texto cai em Arial sem ninguém notar). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Archivo:wght@400..900&family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>
+
+html.tem-sessao #loginGate{display:none;}
+html.tem-sessao body::after{content:"Abrindo o Cockpit…";position:fixed;inset:0;display:grid;place-items:center;
+  font:600 13px var(--font-body, sans-serif);color:var(--muted, #8A8A8A);pointer-events:none;}
   :root{
 
     --bg:#E9E5DC; --panel:#FDFEFF; --panel2:#F7F5F0; --sunk:#F4F1EA;
@@ -10787,6 +10800,7 @@ function encontrarUsuario(email) {
 }
 
 function mostrarApp() {
+  document.documentElement.classList.remove('tem-sessao');
   document.getElementById('loginGate').style.display = 'none';
   document.getElementById('appRoot').style.display = 'block';
   aplicarVisaoPorPapel();
@@ -10797,6 +10811,7 @@ function mostrarApp() {
 }
 
 function mostrarLogin(mensagem, estado) {
+  document.documentElement.classList.remove('tem-sessao');
 
   document.getElementById('loginGate').style.display = 'grid';
   document.getElementById('appRoot').style.display = 'none';
