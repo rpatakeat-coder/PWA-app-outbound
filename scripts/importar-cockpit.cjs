@@ -64,6 +64,20 @@ const git = (args, opts) => execSync('git -C "' + COCKPIT + '" ' + args, Object.
 const commit = git('rev-parse --short ' + REF).toString().trim();
 let html = git('show ' + REF + ':public/index.html').toString('utf8');
 
+// TEMPLATE MAIS NOVO QUE O MONTADO (11/12/26): o #1238 entrou só com o template e a importação
+// publicou o index.html antigo com a versão nova no versao.json — parecia no ar e não estava.
+// O último commit que mexeu no template tem de estar dentro da história do último que mexeu no index.
+{
+  const ultimo = (arq) => git('log -1 --format=%H ' + REF + ' -- ' + arq).toString().trim();
+  const tpl = ultimo('template/cockpit.template.html');
+  const idx = ultimo('public/index.html');
+  if (tpl && idx && tpl !== idx) {
+    let ok = true;
+    try { git('merge-base --is-ancestor ' + tpl + ' ' + idx, { stdio: 'ignore' }); } catch (e) { ok = false; }
+    if (!ok) morrer('o template (' + tpl.slice(0, 8) + ') é mais novo que o public/index.html (' + idx.slice(0, 8) + '): rode o build no Cockpit e commite o index montado.');
+  }
+}
+
 // ---- troca 1: o banco ----
 const reBloco = /"supabase":\{"url":"[^"]*","anonKey":"[^"]*"\}/g;
 const blocos = html.match(reBloco) || [];
